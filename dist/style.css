@@ -570,3 +570,11 @@ button:disabled,#saveShot:not([href]){color:#9c8b92!important;background:#f4f0f1
 main.full[data-strip=finish] #style>:not(#finishing),main.full[data-strip=finish] #finishing>:not(#coatKinds){display:none}
 main.full #panel :is(#finishing,#coatKinds):not([hidden]){display:contents}main.full #coatKinds button{flex:none;padding-inline:14px}
 @media(max-width:800px){#finishes{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;scrollbar-width:none}#finishes button{flex:0 0 auto;padding-inline:13px}}
+
+/* Nothing of the browser answers a long press, a double tap, a pinch or a pull. */
+html,body{touch-action:pan-x pan-y;overscroll-behavior:none}
+html{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+input:not([type=range],[type=color]),textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+img:not(#photograph),a{-webkit-user-drag:none}
+/* iPhones zoom in on fields with smaller letters, and nothing would zoom out again. */
+@media(pointer:coarse){input:not([type=range],[type=color]),select,textarea,#gel select,#area,#artPanel select{font-size:16px!important}}

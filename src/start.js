@@ -27,6 +27,7 @@ import {coats,coloured,sameCoat,shine,coatMesh} from './topcoat.js'
 import {rememberSheet,forgetSheet} from './aftercare.mjs'
 import {triangleAt} from './contact.mjs'
 import {record} from './record.js'
+import {guard} from './touch.js'
 const $=id=>document.getElementById(id), buttons=id=>[...$(id).children], V=(...x)=>new T.Vector3(...x);
 // Rows that move sideways on a phone keep the chosen item in sight.
 const bring=b=>{
@@ -1613,6 +1614,7 @@ const pageUI=pages({$,lib,studio:{
  leave:()=>{++visit;return leaveSpace()},work:()=>({id:workId,name:meta.name||'新しい作品'}),
  rename:name=>{meta.name=name;touched()}
 }})
+guard({working:()=>['make','lesson'].includes(pageUI.page()),told:()=>note('もう一度戻ると、この画面を離れます')})
 changeSide('R');requestAnimationFrame(run);pageUI.show()
 const normstr=t=>t.normalize('NFKC').toLowerCase().replaceAll(/\s/g,'');
 const tag=(t,value)=>{let a=document.createElement(t);a.textContent=value;return a}

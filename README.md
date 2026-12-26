@@ -183,6 +183,7 @@ Node.js 24 で `node tests/service.mjs` と `node tests/verify.mjs` を実行し
 
 - `src/stickers.js` は、シールの柄、重ね方、触れたシールの判定を受け持ちます。シールの上から塗った所は、シールの側に穴として残します。
 - `src/topcoat.js` は、爪の表面に重ねる膜と、飾りの上のツヤを作ります。
+- `src/touch.js` は、長押し、ダブルタップ、2本指の拡大、画面端からのスワイプなど、ブラウザ側の動きを止めます。
 - `src/record.js` は、使った色と飾りを文章にします。
 
-検査は `NODE_PATH=$(npm root -g) node tests/phone.mjs finish` で実行します。
+検査は `NODE_PATH=$(npm root -g) node tests/phone.mjs finish,touch` で実行します。

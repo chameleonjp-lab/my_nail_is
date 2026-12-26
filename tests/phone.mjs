@@ -231,6 +231,31 @@ const parts={
  }],...[small,side,[768,950]].map(size=>[size,async o=>{
   await o.make('sides');for(const k of [2,3,4,5,6,7]){await o.tab(k);await o.kid('sides',2);const all=['#lr','#history','#handling','#panelToggle','#viewbar','#zoom'],hit=[];for(const s of all)if(!await o.apart('#sides',s))hit.push(s);o.check('6-12 重ならない '+k,await o.seen('#sides')&&!hit.length,hit);await o.tap('#panelToggle',350);o.check('6-12 閉じたとき '+k,await o.seen('#sides')&&await o.apart('#sides','#handling')&&await o.apart('#sides','#lr'));await o.tap('#panelToggle',350)}
  }])],
+ touch:[[phone,async o=>{
+  // Gestures of the browser: none may answer. The page says so by refusing the event.
+  const fire=(s,type)=>o.p.$eval(s,(e,type)=>!e.dispatchEvent(new (type==='dblclick'?MouseEvent:Event)(type,{bubbles:true,cancelable:true})),type)
+  await o.make('touch');for(const [s,name] of [['#viewport canvas','爪'],['#back','ボタン'],['#fingers button','指の名前'],['#panel h2','見出し']])for(const type of ['contextmenu','selectstart','dragstart','dblclick','gesturestart'])o.check('8-1 '+name+' '+type,await fire(s,type))
+  o.check('8-1 名前の欄では使える',!await fire('#workNameInput','contextmenu')&&!await fire('#workNameInput','selectstart'));o.check('8-1 写真の長押しは残す',!await fire('#photograph','contextmenu'))
+  await o.tab(3);const zoom=()=>o.p.evaluate(()=>visualViewport.scale),long=await o.on(.5,.5);await o.touch([long],'touchEnd');await o.touch([long]);await o.wait(400);o.check('8-2 ダブルタップで拡大しない',await zoom()===1,await zoom())
+  const cdp=await o.p.context().newCDPSession(o.p),two=async(type,d)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:d?[{x:150-d,y:470,id:1},{x:150+d,y:470,id:2}]:[]});await two('touchStart',20);for(let d=30;d<=120;d+=15)await two('touchMove',d);await two('touchEnd');await o.wait(300);o.check('8-2 道具欄を2本指で広げても拡大しない',await zoom()===1,await zoom())
+  const word=await o.p.$eval('label[for=width]',e=>{const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}});await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[word]});await o.wait(900);await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});o.check('8-2 長押しで文字を選ばない',await o.p.evaluate(()=>getSelection().toString())==='')
+  const n=await o.ask('history.length');await o.draw([.3,.5],[.7,.5]);o.check('8-3 爪にはこれまでどおり描ける',await o.ask('history.length')===n+1)
+  const fields=await o.p.$$eval('input:not([type=range],[type=color]),select',b=>b.filter(e=>parseFloat(getComputedStyle(e).fontSize)<16).map(e=>e.id));o.check('8-3 欄の字は16以上',!fields.length,fields)
+  // The step back of the phone asks once.
+  const at=()=>o.p.evaluate(()=>location.hash+' '+document.body.dataset.page);const here=await at();await o.p.evaluate(()=>window.history.back());o.check('8-4 1回目は残って知らせる',await o.told('もう一度戻る')&&await at()===here,await at())
+  await o.draw([.3,.6],[.7,.6]);await o.p.evaluate(()=>window.history.back());await o.wait(300);o.check('8-4 描き続けたあとも残る',await at()===here);await o.tap('#back',500);o.check('8-4 トップへは1回で戻る',(await at()).endsWith('home'),await at())
+  await o.tap('#resume',900);o.check('8-4 続きを開く',(await at()).endsWith('make'),await at())
+  await o.tap('#tabs button:nth-child(2)');const kept=await at();await o.p.evaluate(()=>window.history.back());await o.wait(300);const once=await at();await o.p.evaluate(()=>window.history.back());await o.wait(700);o.check('8-4 2回目で離れる',once===kept&&(await at()).endsWith('home'),[once,await at()])
+ }],[phone,async o=>{
+  // A phone that turns pages by a swipe inside the page.
+  await o.p.addInitScript(()=>{const is=CSS.supports.bind(CSS);CSS.supports=(...a)=>a[0]==='-webkit-touch-callout'||is(...a);window.refused=[];addEventListener('touchstart',e=>refused.push(e.defaultPrevented))})
+  const last=()=>o.p.evaluate(()=>refused.at(-1));await o.make('edge');await o.tab(2)
+  await o.touch([[6,420],[200,420]]);o.check('8-5 左端からのスワイプを取り消す',await last());await o.touch([[385,420],[180,420]]);o.check('8-5 右端からのスワイプを取り消す',await last());await o.touch([[200,430]]);o.check('8-5 中ほどは触らない',!await last())
+  const y=()=>o.p.$eval('#panel',e=>e.scrollTop);await o.p.$eval('#panel',e=>e.scrollTop=0);await o.touch([[8,560],[8,440]]);o.check('8-5 端でも縦にめくれる',await y()>60&&await last(),await y())
+  const box=await o.p.$eval('#tabs button',e=>{const r=e.getBoundingClientRect();return [r.left+5,r.top+r.height/2]});await o.touch([box]);await o.wait(300);o.check('8-5 端のボタンも押せる',await o.ask('tab')===0&&await last()&&box[0]<24,box)
+  await o.touch([[18,86]]);await o.touch([await o.p.$eval('#back',e=>{const r=e.getBoundingClientRect();return [r.left+6,r.top+r.height/2]})]);await o.wait(700);o.check('8-5 端の「トップ」で戻る',await o.p.evaluate(()=>document.body.dataset.page)==='home')
+  await o.touch([[6,420],[8,300]]);o.check('8-5 トップでは普通にめくれる',!await last())
+ }]],
  finish:[[phone,async o=>{
   // Stickers are separate pieces: choose, move, change, take off.
   const list=()=>o.ask("JSON.stringify((work().seals||[]).map(s=>[s.pattern,+s.x.toFixed(2),+s.y.toFixed(2),s.size,s.color||0]))").then(JSON.parse),steps=()=>o.ask('history.length'),put=async(...line)=>o.touch(await Promise.all(line.map(q=>o.nail(...q))))

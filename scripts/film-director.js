@@ -125,8 +125,8 @@ const guide=[
   await tap(kid('inks',3),2);await stroke([[.5,.42]],2);await tap(kid('tools',1),2);await stroke([[.5,.56],[.46,.66],[.52,.76],[.5,.86]],14)},
  async()=>{caption(5,'間違えたら「戻す」','隣の矢印で、もう一度出せます');await tap('#undo',9);await tap('#redo',9)
   caption(6,'左下の「閉じる」で爪を大きく','色と筆は残るので、続けて描けます');await tap('#panelToggle',14);await tap(kid('inks',1),2);await tap(kid('tools',2),2);for(const v of [.72,.84])await stroke([[v<.8?.3:.7,v]],2);await tap('#rotate');await look([.75,.55],18);await tap('#work');await tap('#panelToggle',10)},
- async()=>{caption(7,'「写す」でほかの指にも同じ絵を','写したい指を選びます');await tap('#openCopy');await tap(q('.copyQuick').children[0]);await tap('#copyGo',0);await until(()=>!$('copyDlg').open,'写す');await frame(26)},
- async()=>{caption(8,'「裏」で爪の裏側も飾れます','点線より下は、指に付けると隠れます');await tap(kid('sides',1),16);await tap(kid('inks',3),2);await tap(kid('tools',2),2);for(const [u,v] of [[.5,.1],[.36,.19],[.64,.19],[.5,.27]])await stroke([[u,v]],2);await tap('#rotate');await look([.7,.6],18);await tap('#work');await tap(kid('sides',0),10)},
+ async()=>{caption(7,'「写す」でほかの指にも同じ絵を','写したい指を選びます');await tap('#openCopy');await tap(q('.copyQuick').children[1]);await tap('#copyGo',0);await until(()=>!$('copyDlg').open,'写す');await frame(26)},
+ async()=>{caption(8,'「裏」で爪の裏側も飾れます','点線より下は、指に付けると隠れます');await tap(kid('sides',1),16);await tap(kid('inks',1),2);await tap(kid('tools',2),2);for(const [u,v] of [[.5,.1],[.36,.19],[.64,.19],[.5,.27]])await stroke([[u,v]],2);await tap('#rotate');await look([.7,.6],18);await tap('#work');await tap(kid('sides',0),10)},
  async()=>{caption(9,'「撮影」でポーズを選びます','「写真を保存」で画像として残せます');await tap('#openShoot',0);await photo();await photo(7);await photo(8);await photo(0)
   const r=$('saveShot').getBoundingClientRect();await glide(r.left+r.width/2,r.top+r.height/2);await frame(16);await tap('#endShoot')},
  async()=>{caption(10,'作品は自動で保存されます','トップから、続き作りも写真もできます');await tap('#back');await until(()=>q('.work img'),'一覧');await reveal(q('.work'));

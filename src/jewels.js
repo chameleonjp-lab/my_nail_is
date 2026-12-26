@@ -2,6 +2,7 @@ import {boxes,overlaps,touchesNail,fingertip} from './clearance.js'
 import * as T from 'three'
 import {triangleAt} from './contact.mjs'
 import {release} from './instruments.js'
+import {coatPart} from './topcoat.js'
 const V=(...p)=>new T.Vector3(...p)
 const tau=Math.PI*2
 export const types=['パール','丸ビーズ','カット石','スクエア','しずく','オーバル','スタッズ','フレーム','ハート','星','月','花','リボン','蝶','葉','チェーン','クロス','結晶']
@@ -161,10 +162,11 @@ export function collision(g,parts,mesh=null,hand=null,id=-1){
  return ''
 }
 export const conflict=(g,parts)=>!!collision(g,parts)
-export function decorateNail(mesh,items=[]){
+export function decorateNail(mesh,items=[],coat=mesh.userData.coat){
  for(const child of [...mesh.children])if(child.userData.jewel)release(child)
  items.forEach((part,index)=>{
   const item=object(part.kind,part.color)
+  coatPart(item,coat)
   item.userData.index=index
   if(!seat(item,mesh.geometry,part)){release(item);return}
   item.userData.covered=!!mesh.userData.covers?.(part)

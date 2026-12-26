@@ -1,6 +1,17 @@
+import {triangleAt} from './contact.mjs'
 import {decorateNail,seat,defaults,types,swatch,palette,colorFor} from './jewels.js'
 
-export function rack({$,list,buttons,on,items,save,mesh,redraw,note,clash,span}){
+// Lines along which ornaments can be set in one go, as points of the nail.
+const curve=(n,f)=>Array.from({length:n+1},(_,i)=>f(i/n))
+const outward=f=>[curve(60,t=>f(.5+t/2)),curve(60,t=>f(.5-t/2))]
+const lines=[
+ ['根元にそって',()=>outward(t=>[.1+.8*t,.935-.42*(t-.5)**2])],
+ ['先端にそって',()=>outward(t=>[.08+.84*t,.085+.2*(t-.5)**2])],
+ ['縦に1列',()=>[curve(80,t=>[.5,.92-.84*t])]],
+ ['ぐるりと囲む',()=>[curve(200,t=>{const a=-2*Math.PI*t,x=Math.sin(a),y=Math.cos(a),e=v=>Math.sign(v)*Math.abs(v)**.6;return [.5+.41*e(x),.5+.42*e(y)]})]],
+ ['全体に散らす',()=>null]
+]
+export function rack({$,list,buttons,on,items,save,mesh,redraw,note,undoNote,clash,span}){
  let selected=-1,style={kind:0,color:colorFor(0),size:defaults[0],angle:0},preview=null
  const node=i=>mesh().children.find(o=>o.userData.jewel&&o.userData.index===i)
  function refresh(){
@@ -11,6 +22,7 @@ export function rack({$,list,buttons,on,items,save,mesh,redraw,note,clash,span})
   $('jTitle').textContent=types[style.kind]+(selected<0?'':' '+(selected+1)+'/'+parts.length);$('partBar').hidden=selected<0
   $('jSize').value=style.size;$('jSizeOut').textContent=style.size.toFixed(1)+' mm'
   $('jAngle').value=style.angle;$('jAngleOut').textContent=style.angle+'°'
+  $('jClear').disabled=!parts.length;$('jClear').textContent='全部外す'+(parts.length?'（'+parts.length+'個）':'')
   $('jRemove').disabled=$('jCopy').disabled=selected<0
   $('jPrevious').disabled=$('jNext').disabled=!parts.length
  }
@@ -39,8 +51,32 @@ export function rack({$,list,buttons,on,items,save,mesh,redraw,note,clash,span})
  $('jPrevious').onclick=()=>pick(selected<0?items().length-1:(selected-1+items().length)%items().length)
  $('jNext').onclick=()=>pick((selected+1)%items().length)
  $('jNew').onclick=()=>{pick(-1);note('空いているところをタップして配置')}
- $('jRemove').onclick=()=>{const parts=items().filter((_,i)=>i!==selected);selected=-1;save(parts);refresh()}
- $('jCopy').onclick=()=>{
+ function take(){
+  const old=items()[selected];if(!old)return
+  const parts=items().filter((_,i)=>i!==selected);selected=-1;save(parts);refresh();undoNote(types[old.kind]+'を外しました')
+ }
+ $('jClear').onclick=()=>{const n=items().length;if(!n)return;selected=-1;save([]);refresh();undoNote('パーツを'+n+'個外しました')}
+ lines.forEach(([name],i)=>$('jLine').add(new Option(name,i)))
+ $('jRow').onclick=()=>{
+  const g=mesh().geometry,at=g.attributes,size=style.size,placed=items(),added=[],spots=[]
+  const point=(u,v)=>{const h=triangleAt(at.position.array,at.uv.array,g.index.array,u,v);return h&&h.point.map(x=>x*1000)}
+  // Neighbours are compared the way the check for touching does, as squares.
+  const far=(p,gap)=>spots.every(q=>Math.max(Math.hypot(p[0]-q[0],p[2]-q[2]),Math.abs(p[1]-q[1]))>=gap)
+  const add=(u,v,gap)=>{const p=point(u,v);if(!p||!far(p,gap)||spots.length>=24)return;spots.push(p);added.push({kind:style.kind,color:style.color,size,angle:style.angle,u,v})}
+  const paths=lines[+$('jLine').value][1]()
+  if(paths)for(const path of paths)path.forEach(([u,v],i)=>{
+   const [a,b]=path[Math.max(0,i-1)],n=Math.max(1,Math.ceil(Math.hypot(u-a,v-b)/.004))
+   for(let k=1;k<=n;k++)add(a+(u-a)*k/n,b+(v-b)*k/n,size*1.08)
+  })
+  else{let seed=17+placed.length;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;for(let i=0;i<260&&spots.length<10;i++)add(.12+.76*rnd(),.08+.84*rnd(),size*1.9)}
+  // Usually all of them fit. Otherwise leave out those that would touch something.
+  let next=[...placed,...added]
+  if(clash(next)){next=placed.slice();for(const p of added)if(!clash([...next,p]))next.push(p)}
+  const n=next.length-placed.length
+  if(!n){note('置ける場所がありません。サイズを小さくするか、今あるパーツを外してください');return}
+  selected=-1;save(next);refresh();undoNote(types[style.kind]+'を'+n+'個並べました')
+ }
+ function double(){
   const p=items()[selected];if(!p)return
   // Look around the part for the nearest place where nothing touches.
   const [W,L]=span()
@@ -96,7 +132,7 @@ export function rack({$,list,buttons,on,items,save,mesh,redraw,note,clash,span})
   const n=node(i)
   if(n&&seat(n,mesh().geometry,next)){str.parts[i]=next;str.mark=true;redraw()}
  }
- return {trace,refresh,selection:()=>node(selected),reset(){selected=-1;preview=null},
+ return {trace,refresh,take,double,selection:()=>node(selected),reset(){selected=-1;preview=null},
   finish(str){if(str.mark){selected=str.moving;save(str.parts);refresh()}},
   cancel(str){decorateNail(mesh(),items());pick(str.prior??-1)}
  }

@@ -79,7 +79,7 @@ if(window===window.top){
    undo();check(work().layer===beforeArt,'見本を戻す');press($('artList'));check(seen($('artShelf')),'一覧へ')
    tabAt(4);check(seen($('sealCards'))&&!seen($('sealTray')),'シール')
    const plain=work().layer;press(buttons('sealCards')[1]);send('pointerdown',.5,.5);send('pointerup',.5,.5)
-   check(work().layer!==plain&&!seals.started(),'すぐ貼る');undo();check(work().layer===plain,'貼ったシールを戻す')
+   check(work().seals?.length===1&&work().layer===plain&&!seals.started(),'すぐ貼る');undo();check(!work().seals?.length&&work().layer===plain,'貼ったシールを戻す')
    press(buttons('sealWay')[1]);check(seen($('sealTray')),'手順どおり')
    {
     const r=$('sealTray').getBoundingClientRect(),y=r.top+r.height/2,fire=(t,x)=>$('sealTray').dispatchEvent(new PointerEvent(t,{clientX:r.left+r.width*x/320,clientY:y,pointerId:57,button:0,bubbles:true}))
@@ -145,7 +145,8 @@ if(window===window.top){
    section('案内')
 
    tabAt(0);press(buttons('wear')[0]);check(!current().cap&&!seen($('shapes')),'自爪')
-   tabAt(1);check(seen($('noColor')),'自爪の色の案内');press($('wearTip'));check(current().cap&&seen($('colors')),'付け爪に替える')
+   tabAt(1);check(seen($('colors')),'自爪でも色を選べる');press(buttons('colors')[4]);check(!current().cap&&current().natural.col===4&&current().natural.sheer===0&&!!getHand().caps[id],'自爪に色を塗る')
+   tabAt(0);press(buttons('wear')[1]);tabAt(1);check(current().cap&&seen($('colors')),'付け爪に替える')
    const beforeReset=sel.R[1].layer
    $('reset').click();check(sel.R[1].layer===beforeReset&&!all,'一度では戻さない')
    $('reset').click();for(let i=0;i<40&&current().layer;i++)await wait(50)

@@ -222,10 +222,12 @@ export function applyOptics(material,state){
 // The studio lights add up to about 1.8 on a nail that faces them. Taken back here,
 // lacquer shows the chosen colour, and white keeps its shading on the white stage.
 // Mirrors reflect with their own colour, so they are left as they are.
-export function trueColour(material){
- material.customProgramCacheKey=()=>'true-colour'
+export function trueColour(material,sheer){
+ material.customProgramCacheKey=()=>'true-colour'+(sheer?'-sheer':'')
  material.onBeforeCompile=s=>{
   s.fragmentShader=s.fragmentShader.replace('#include <lights_physical_fragment>','$&\nmaterial.diffuseColor*=.55;')
+  // Light on a see-through nail is as bright as on a covered one.
+  if(sheer)s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>','diffuseColor.a=min(1.,diffuseColor.a+dot(totalSpecular+(clearcoatSpecularDirect+clearcoatSpecularIndirect)*material.clearcoat,vec3(.4)));\n$&')
  }
 }
 export function syncOptics(material,state){

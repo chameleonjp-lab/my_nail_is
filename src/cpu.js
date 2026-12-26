@@ -6,6 +6,7 @@ export function makeRenderer(){
  if(gl)return new T.WebGLRenderer({canvas:c,context:gl,alpha:true,antialias:true});
  return softwareRenderer()
 }
+const rank=o=>o.material.transparent?1+o.renderOrder:0
 export function softwareRenderer(capture=false){
  let el=document.createElement('canvas'),ctx=el.getContext('2d'),W,H,frame,depth;
  let key="",staticPixels,staticZ;const textures=new WeakMap(),mapped=new WeakMap();
@@ -24,7 +25,7 @@ export function softwareRenderer(capture=false){
  function draw(mesh,scale,camera){
     let geom=mesh.geometry,at=geom.attributes,N=at.position.count,faces=geom.index?.array;
     let skin=mesh.isSkinnedMesh,mat=mesh.material,tex=texel(mat.map),wire=mesh.children.some(a=>a.userData.w&&a.visible);
-    let rgb=mat.color.clone().convertLinearToSRGB(),vertices=mapped.get(geom),gloss=mat.roughness<.48;
+    let rgb=mat.color.clone().convertLinearToSRGB(),vertices=mapped.get(geom),gloss=mat.roughness<.48,thin=mat.transparent,film=mesh.userData.film==='clear';
     if(!vertices){vertices=new Float32Array(N*9);mapped.set(geom,vertices)}
     if(skin)mesh.skeleton.update();
     nmat.getNormalMatrix(mesh.matrixWorld);
@@ -70,14 +71,22 @@ export function softwareRenderer(capture=false){
        for(let x=x0,ii=y*W+x;x<=x1;x++,ii++){
          let s=((by-cy)*(x+.5-cx)+sy)/det,t=((cy-ay)*(x+.5-cx)+ty)/det,u=1-s-t;
          if(s<-.000001||t<-.000001||u<-.000001)continue;
-         let z=s*A[a+2]+t*A[b+2]+u*A[d+2];if(z<=depth[ii])continue;depth[ii]=z;
+         let z=s*A[a+2]+t*A[b+2]+u*A[d+2];if(z<=depth[ii])continue;
          let l=s*A[a+3]+t*A[b+3]+u*A[d+3],spec=s*A[a+4]+t*A[b+4]+u*A[d+4],
-          r=s*A[a+5]+t*A[b+5]+u*A[d+5],g=s*A[a+6]+t*A[b+6]+u*A[d+6],blue;
-         if(tex){let k=((r+.5|0)+(g+.5|0)*tex.w)*4;r=tex.px[k];g=tex.px[k+1];blue=tex.px[k+2]}
+          r=s*A[a+5]+t*A[b+5]+u*A[d+5],g=s*A[a+6]+t*A[b+6]+u*A[d+6],blue,see=mat.opacity;
+         if(tex){let k=((r+.5|0)+(g+.5|0)*tex.w)*4;r=tex.px[k];g=tex.px[k+1];blue=tex.px[k+2];if(thin)see=tex.px[k+3]/255}
          else blue=s*A[a+7]+t*A[b+7]+u*A[d+7];
-         if(mat.userData.opticalCPU)[r,g,blue]=mat.userData.opticalCPU(s*A[a+5]+t*A[b+5]+u*A[d+5],s*A[a+6]+t*A[b+6]+u*A[d+6],r,g,blue,mesh.matrixWorld.elements)
+         if(mat.userData.opticalCPU)[r,g,blue]=mat.userData.opticalCPU((s*A[a+5]+t*A[b+5]+u*A[d+5])*511/(tex.w-1),(s*A[a+6]+t*A[b+6]+u*A[d+6])*895/(tex.h-1),r,g,blue,mesh.matrixWorld.elements)
+         if(!thin)depth[ii]=z;
          let line=wire?Math.max(0,.86-Math.min(s*ds,t*dt,u*du))*.84:0;
          let off=ii*4;
+         // Films add their light to what is already there, and sheer colour lets it through.
+         if(thin){
+          const had=buf[off+3]/255,all=see+(1-see)*had,over=film?1:(1-see)*had/(all||1),on=film?.6:see/(all||1)
+          buf[off]=buf[off]*over+r*l*on+spec*.8;buf[off+1]=buf[off+1]*over+g*l*on+spec*.8;buf[off+2]=buf[off+2]*over+blue*l*on+spec*.8
+          buf[off+3]=255*Math.max(film?had:all,Math.min(1,spec/170))
+          continue
+         }
          buf[off]=(r*l+spec)*(1-line)+60*line;buf[off+1]=(g*l+spec)*(1-line)+22*line;buf[off+2]=(blue*l+spec)*(1-line)+44*line;buf[off+3]=255;
        }
       }
@@ -93,11 +102,11 @@ export function softwareRenderer(capture=false){
     let newkey=dynamic.length?[W,H,scale,...base.map(o=>o.id+'_'+o.geometry.id+'_'+o.matrixWorld.elements.join(',')+'_'+o.children.some(n=>n.userData.w&&n.visible))].join(':'):'';
     if(key&&key===newkey){frame.data.set(staticPixels);depth.set(staticZ)}
     else{
-      depth.fill(-10);frame.data.fill(0);for(let o of base)draw(o,scale,camera);
+      depth.fill(-10);frame.data.fill(0);for(let o of base.sort((a,b)=>rank(a)-rank(b)))draw(o,scale,camera);
       if(newkey){staticPixels=frame.data.slice();staticZ=depth.slice()}else{staticPixels=null;staticZ=null}
       key=newkey
     }
-    for(let o of dynamic)draw(o,scale,camera);ctx.putImageData(frame,0,0)
+    for(let o of dynamic.sort((a,b)=>rank(a)-rank(b)))draw(o,scale,camera);ctx.putImageData(frame,0,0)
   }
  }
 }

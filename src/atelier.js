@@ -134,17 +134,17 @@ export function atelier(api){
  $('artList').onclick=()=>{browse=true;api.front();api.sync();document.querySelector('aside').scrollTop=0}
  $('mat').onchange=()=>{api.front();api.sync()}
  for(const k of ['axis','gap','sprayGap','magShape','aColor'])$(k).oninput=refresh
- function store(a,parts,before){
+ function store(a,parts,before,whole){
   clearTimeout(timer);if(!before)api.save()
   if(id()&&!lock()&&!state().n&&!state().i&&!state().done)nail().artBase={layer:nail().layer,parts:nail().parts}
   if(parts)nail().parts=parts
-  api.commit(a);refresh()
+  api.commit(a,whole);refresh()
  }
  $('sample').onclick=()=>{
   if(lock()||!id())return
   const {a,parts}=demoArt(id()),had=nail().layer||nail().parts?.length
   a.progress.run=run();api.save();flash=id()===29;light()
-  store(a,parts,true);api.turn();msg('見本です。「戻す」で試す前の状態に戻ります。')
+  store(a,parts,true,true);api.turn();msg('見本です。「戻す」で試す前の状態に戻ります。')
   if(had)api.undoNote('見本に替えました。前の絵や飾りは戻せます')
  }
  function action(t){
@@ -158,7 +158,7 @@ export function atelier(api){
     delete nail().artBase
     nail().seq=(nail().seq||0)+1
     clearTimeout(timer);token=''
-    api.commit(before?.layer||null)
+    api.commit(before?.layer||null,true)
     api.front();api.sync()
     return
    }
@@ -193,7 +193,7 @@ export function atelier(api){
    const prev=str.opt||a.optics
    str.opt=optical(prev,'magnet',{...p,...point})
    if(str.opt===prev)return
-   str.mark=true;syncOptics(api.solo().material,str.opt);api.render();return
+   str.mark=true;syncOptics(api.solo().material,api.veil(str.opt));api.render();return
   }
   if(!str.pending)str.pending=requestAnimationFrame(()=>{
    str.pending=0
@@ -203,8 +203,8 @@ export function atelier(api){
    str.revision=str.version
    if(!next)return
    const mat=api.solo().material,tx=mat.map,c=tx.image.getContext('2d')
-   c.drawImage(str.base,0,0);c.drawImage(next,0,0);tx.needsUpdate=true
-   syncOptics(mat,next.optics);api.render()
+   c.clearRect(0,0,512,896);c.drawImage(str.base,0,0);c.drawImage(next,0,0);api.over(c,a,next);tx.needsUpdate=true
+   syncOptics(mat,api.veil(next.optics));api.render()
   })
  }
  function finish(str){

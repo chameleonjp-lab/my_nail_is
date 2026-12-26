@@ -1,59 +1,10 @@
-import {rememberSheet} from './aftercare.mjs'
-import {newSheet,prepFraction,prep,trace,targets,disc,fits,needsTrim,confirm,paths,previewLift} from './transfer.mjs'
-import {optical} from './optics.js'
+import {newSheet,prepFraction,prep,trace,targets,disc,fits,needsTrim,confirm,paths,previewLift,sealOf} from './transfer.mjs'
+import {oval,round,design,enamel,film,motifs,hitSeal,overStroke} from './stickers.js'
+import {palette} from './jewels.js'
 import {copy} from './art.js'
 
 const tau=2*Math.PI
 const by=id=>document.getElementById(id)
-function oval(c,x,y,w,h,color,a=0){
- c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,a,0,tau);c.fill()
-}
-function round(c,x,y,w,h,r,color){
- c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()
-}
-// The three motifs are drawn at the same orientation in the tray and on the nail.
-function design(c,s,x,y,r){
- c.save();c.translate(x,y);c.scale(r/100,r/100);c.rotate(s.angle*Math.PI/180)
- if(s.pattern===0){
-  for(const [ox,oy,f] of [[-21,13,1],[46,-44,.57],[48,49,.36]]){
-   c.save();c.translate(ox,oy);c.scale(f,f)
-   for(let i=0;i<5;i++){
-    c.rotate(tau/5)
-    const g=c.createLinearGradient(0,0,0,-68)
-    g.addColorStop(0,'#9c3b60');g.addColorStop(.64,'#ffc3ca');g.addColorStop(1,'#fffbed')
-    oval(c,0,-35,21,33,g)
-    oval(c,0,-31,1.2,22,'#fff6d5bb')
-   }
-   oval(c,0,0,13,13,'#a7602d');oval(c,-2,-2,9,9,'#ffe488')
-   c.restore()
-  }
- }else if(s.pattern===1){
-  c.rotate(.66)
-  round(c,-2,-89,4,178,2,'#ffdd9b')
-  for(let k=0;k<5;k++){
-   const y=64-k*29
-   for(const sign of [-1,1]){
-    oval(c,23*sign,y-18,27,12,sign<0?'#e7ffee':'#93cec0',-sign*.64)
-    oval(c,22*sign,y-18,28,1.6,'#e7b95c',-sign*.64)
-   }
-  }
- }else{
-  const g=c.createLinearGradient(-95,-65,84,82)
-  g.addColorStop(0,'#c6faff');g.addColorStop(.44,'#fff8e6');g.addColorStop(1,'#d9a342')
-  c.beginPath();c.arc(-9,-3,73,1.01,5.09);c.bezierCurveTo(-58,-48,-25,40,30,59);c.fillStyle=g;c.fill()
-  for(const [u,v,r] of [[43,-28,35],[7,12,14],[60,23,17],[-29,76,10]]){
-   oval(c,u,v,r,4,g);oval(c,u,v,4,r,g,0)
-  }
- }
- c.restore()
-}
-function enamel(c,s,x,y,w,h){
- const g=c.createLinearGradient(x,y,x+w,y+h)
- g.addColorStop(0,'#793965');g.addColorStop(.55,'#e3a1bc');g.addColorStop(1,'#783c59')
- round(c,x,y,w,h,Math.min(w,h)*.1,g)
- design(c,s,x+w*.5,y+h*.48,w*.425)
- for(let i=0;i<18;i++)oval(c,x+w*(.09+(i*17%43)/50),y+h*(.10+.8*i/18),w*.009,w*.006,'#f9de93')
-}
 function tray(c,s,p){
  c.clearRect(0,0,320,92);round(c,0,0,320,92,14,'#f5e7e6')
  const f=prepFraction(s,p)
@@ -95,15 +46,6 @@ function tray(c,s,p){
   c.fillStyle='#275166';c.font='bold 19px system-ui';c.fillText(Math.floor(100*f)+'%',197,53)
  }
 }
-// Guide marks are transient. Only the actual film is committed.
-function film(c,s){
- const {x,y,rx,ry}=disc(s)
- if(s.kind==='gel')enamel(c,s,(x-rx)*512,(y-ry-.13)*896,rx*1024,(2*ry+.13)*896)
- else{
-  oval(c,x*512,y*896,rx*512,ry*896,'#fffdf915')
-  design(c,s,x*512,y*896,rx*490)
- }
-}
 function marks(c,s){
  const {x,y,rx,ry}=disc(s)
  c.lineWidth=5
@@ -129,27 +71,6 @@ function marks(c,s){
   oval(c,a-r*.28,b-r*.3,r*.33,r*.24,dry?'white':'#b1606d')
  }
 }
-export function finishedSheet(s,under){
- if(s.phase!=='done'||under?.reserve||!fits(s))return null
- const layer=copy(under),ctx=layer.getContext('2d'),stencil=copy()
- film(stencil.getContext('2d'),s)
- const maskCtx=document.createElement('canvas')
- maskCtx.width=256;maskCtx.height=448
- const m=maskCtx.getContext('2d')
- m.drawImage(stencil,0,0,256,448);ctx.drawImage(stencil,0,0)
- const rgba=m.getImageData(0,0,256,448).data,mask=new Uint8Array(256*448)
- const h=layer.heightMap=under?.heightMap?.slice()||new Uint16Array(mask.length)
- const depth={water:48,sticker:65,gel:135}[s.kind]
- for(let i=0;i<h.length;i++){
-  const a=rgba[i*4+3]
-  if(a)h[i]=Math.min(2400,h[i]+depth)
-  if(a>=155)mask[i]=a
- }
- if(under?.optics)layer.optics=optical(optical(under.optics,'cure'),'paint',{kind:'clear',mask})
- delete layer.wet;delete layer.adhesive;delete layer.progress;delete layer.transfer
- stencil.width=maskCtx.width=0
- return layer
-}
 const instructions={
  cut:'下の点線を左から右へなぞり、柄を切り出します。',
  soak:'水に浮かぶ絵柄を100%まで長押しして離します。',
@@ -172,32 +93,92 @@ export function transfers(api){
  // The quick way puts a finished sheet where the nail is pressed. The way with
  // every step stays as practice.
  let way=0,quick=null
- const cards=['water','gel'].flatMap(kind=>['花','葉','月'].map((name,pattern)=>({kind,pattern,name:kind==='gel'?'全面の'+name:name})))
- for(const c of cards){
+ const cards=[...motifs.map((name,pattern)=>({kind:'water',pattern,name})),...motifs.slice(0,3).map((name,pattern)=>({kind:'gel',pattern,name:'全面の'+name}))]
+ const picture=(s,label)=>{
   const b=document.createElement('button'),p=document.createElement('canvas'),t=document.createElement('span')
   p.width=p.height=96
-  if(c.kind==='gel')enamel(p.getContext('2d'),{pattern:c.pattern,angle:0},21,3,54,90)
-  else design(p.getContext('2d'),{pattern:c.pattern,angle:0},48,48,45)
-  t.textContent=c.name;b.append(p,t);by('sealCards').append(b)
+  if(s.kind==='gel')enamel(p.getContext('2d'),{pattern:s.pattern,angle:0},21,3,54,90)
+  else design(p.getContext('2d'),{pattern:s.pattern,angle:0},48,48,45)
+  t.textContent=label;b.append(p,t);return b
  }
- // The nearest place where the whole motif stays on the nail.
- function settled(p){
-  const s={...quick},{rx,ry}=disc({...s,x:.5,y:.5}),clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
-  return s.kind==='gel'?{...s,x:.5,y:.93}:{...s,x:clamp(p.x,.012+rx,.988-rx),y:clamp(p.y,s.edge+.014+ry,.988-ry)}
- }
- function show(s){
+ for(const c of cards)by('sealCards').append(picture(c,c.name))
+ const nameOf=s=>(s.kind==='gel'?'全面の':'')+motifs[s.pattern]
+ const placed=()=>api.work().seals||[]
+ // Which sticker on the nail the sliders and the buttons act on.
+ let chosen=-1,preview=null
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
+ function show(list){
+  if(!base)return
   const tx=api.solo().material.map,c=tx.image.getContext('2d')
-  c.drawImage(base,0,0)
-  if(s){film(c,s);c.drawImage(base,0,0,5,5,0,0,5,5)}
+  c.clearRect(0,0,512,896);c.drawImage(base,0,0);overStroke(c,list,api.ratio())
+  // The side of the nail takes its colour from this corner.
+  c.clearRect(0,0,5,5);c.drawImage(base,0,0,5,5,0,0,5,5)
   tx.needsUpdate=true;api.render()
  }
  function face(){
   const q=!!quick
   panel.classList.toggle('quick',q);api.on('sealWay',way)
   api.on('sealCards',q?cards.findIndex(c=>c.kind===quick.kind&&c.pattern===quick.pattern):-1)
-  if(q){by('sealAngleRow').hidden=false;by('sealAngle').value=quick.angle;by('sealDeg').textContent=quick.angle+'°'}
+  if(!q){api.bar(null);return}
+  const list=placed();if(!list[chosen])chosen=-1
+  by('sealAngleRow').hidden=false;by('sealSizeRow').hidden=quick.kind==='gel'
+  by('sealAngle').value=quick.angle;by('sealDeg').textContent=quick.angle+'°'
+  by('sealSize').value=quick.size;by('sealSizeOut').textContent=Math.round(quick.size*100)+'%'
+  api.on('sealHue',quick.color?palette.indexOf(quick.color)+1:0)
+  by('sealOn').hidden=!list.length
+  by('sealPlaced').replaceChildren(...list.map((s,i)=>{const b=picture(s,nameOf(s));b.onclick=()=>pick(i);return b}))
+  api.on('sealPlaced',chosen)
+  by('sealSay').textContent=chosen<0?'柄を選んで、貼りたい所を爪の上で押します。':'選んでいるシールの向き・大きさ・色を変えられます。爪の上で押したまま動かすと、場所が変わります。'
+  api.bar(chosen<0?null:nameOf(list[chosen])+' '+(chosen+1)+'/'+list.length)
  }
- api.click('sealCards',i=>{if(quick){Object.assign(quick,{kind:cards[i].kind,pattern:cards[i].pattern});face()}})
+ function pick(i){
+  chosen=i;preview=null
+  const s=placed()[i]
+  if(s)Object.assign(quick,{kind:s.kind,pattern:s.pattern,angle:s.angle,size:s.size,color:s.color})
+  show(placed());face()
+ }
+ function keep(list,fresh){
+  if(api.work().layer?.reserve){show(placed());api.note('アートの型を外してから貼ってください');return false}
+  api.save();api.put(list)
+  if(fresh)api.cure()
+  return true
+ }
+ function change(values,live){
+  Object.assign(quick,values)
+  const list=placed()
+  if(list[chosen]){
+   const next=list.slice();next[chosen]={...list[chosen],...values,cut:null}
+   if(live){preview=next;show(next)}
+   else{preview=null;keep(next)}
+  }
+  face()
+ }
+ const settle=()=>{if(preview){const next=preview;preview=null;if(keep(next))face()}}
+ function take(){
+  const list=placed();if(!list[chosen])return
+  const name=nameOf(list[chosen]),next=list.filter((_,i)=>i!==chosen);chosen=-1
+  if(keep(next)){show(next);face();api.undoNote(name+'のシールをはがしました')}
+ }
+ function double(){
+  const s=placed()[chosen];if(!s)return
+  if(s.kind==='gel'){api.note('全面のシールは、1枚で爪全体をおおいます');return}
+  const y=s.y>.6?s.y-.2:s.y+.2,next=[...placed(),{...s,x:clamp(s.x+.06,.03,.97),y,cut:null}]
+  if(keep(next,true)){chosen=next.length-1;show(next);face()}
+ }
+ // The next sticker is chosen here. What already sits on the nail stays.
+ api.click('sealCards',i=>{if(quick){chosen=-1;Object.assign(quick,{kind:cards[i].kind,pattern:cards[i].pattern});show(placed());face()}})
+ by('sealHue').replaceChildren(...['もとの色','アイボリー','ゴールド','シルバー','ピンク','ルビー','紫','青緑','ネイビー'].map((name,i)=>{
+  const b=document.createElement('button');b.title=name;b.ariaLabel=name
+  if(i)b.style.backgroundColor=palette[i-1];else b.textContent='もと'
+  return b
+ }))
+ api.click('sealHue',i=>{if(quick)change({color:i?palette[i-1]:null})})
+ by('sealSize').oninput=()=>{if(quick)change({size:+by('sealSize').value},true)}
+ by('sealSize').onchange=settle;by('sealAngle').onchange=settle
+ by('sealClear').onclick=()=>{
+  const n=placed().length;if(!quick||!n)return
+  chosen=-1;if(keep([])){show([]);face();api.undoNote('シールを'+n+'枚はがしました')}
+ }
  api.click('sealWay',i=>{way=i;if(state||quick)open()})
  function update(message){
   if(!state)return
@@ -250,9 +231,9 @@ export function transfers(api){
  let last={}
  function close(){
   dropPointer()
-  if(quick)last={kind:quick.kind,pattern:quick.pattern,angle:quick.angle}
-  if(base){if(quick)show(null);else draw(null);base.width=0;base=null}
-  state=rest=quick=null;started=false;panel.hidden=true
+  if(quick)last={kind:quick.kind,pattern:quick.pattern,angle:quick.angle,size:quick.size,color:quick.color}
+  if(base){if(quick){if(api.solo())show(placed())}else draw(null);base.width=0;base=null}
+  state=rest=quick=preview=null;chosen=-1;started=false;panel.hidden=true;api.bar(null)
   by('studio').classList.remove('sealInProgress')
  }
  function open(){
@@ -261,12 +242,12 @@ export function transfers(api){
   let edge=0
   for(let i=49*54;i<49*55;i++)edge=Math.max(edge,uv.getY(i))
   if(!way){
-   quick={...newSheet('water',Math.min(.46,edge)),pattern:0,angle:0,...last,edge:Math.min(.46,edge)}
-   base=copy(api.solo().material.map.image);panel.hidden=false
+   quick={...newSheet('water',Math.min(.46,edge)),pattern:0,angle:0,size:1,color:null,...last,edge:Math.min(.46,edge)}
+   base=api.plain();panel.hidden=false
    api.front();face();return
   }
   face()
-  state={...newSheet(by('sealType').value,Math.min(.46,edge)),pattern:by('sealMotif').selectedIndex}
+  state={...newSheet(by('sealType').value,Math.min(.46,edge)),pattern:by('sealMotif').selectedIndex,ratio:api.ratio()}
   const position=api.solo().geometry.attributes.position
   if(state.kind==='gel'&&position)rest=Float32Array.from({length:49*55},(_,i)=>position.getZ(i))
   base=copy(api.solo().material.map.image)
@@ -279,7 +260,7 @@ export function transfers(api){
   state={...state,pattern:by('sealMotif').selectedIndex};draw(state);update()
  }
  by('sealAngle').oninput=()=>{
-  if(quick){quick.angle=+by('sealAngle').value;by('sealDeg').textContent=quick.angle+'°';return}
+  if(quick){change({angle:+by('sealAngle').value},true);return}
   if(state?.phase!=='place')return
   state={...state,angle:+by('sealAngle').value};draw(state);update()
  }
@@ -288,11 +269,10 @@ export function transfers(api){
   const after=confirm(state)
   if(after===state)return
   if(after.phase==='done'){
-   const layer=finishedSheet(after,api.work().layer)
-   if(!layer){update('アートの型を外してから、もう一度試してください。');return}
+   const seal=sealOf(after)
+   if(!seal||api.work().layer?.reserve){update('アートの型を外してから、もう一度試してください。');return}
    api.save();base.width=0;base=null
-   if(after.kind==='gel')rememberSheet(api.work())
-   api.commit(layer)
+   api.put([...placed(),seal])
    api.cure();api.turn()
   }
   state=after;draw(state);update()
@@ -333,7 +313,24 @@ export function transfers(api){
  window.addEventListener('blur',interrupt)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)interrupt()})
  function touch(str,p){
-  if(quick){if(p)show(str.sheet=settled(p));return}
+  if(quick){
+   if(!str.begun){
+    if(!p)return
+    str.begun=p
+    const i=hitSeal(placed(),api.ratio(),p)
+    if(i>=0){pick(i);str.at=i;return}
+    const gel=quick.kind==='gel',{kind,pattern,angle,size,color,edge}=quick
+    str.at=placed().length;str.fresh=str.mark=true
+    str.list=[...placed(),{kind,pattern,angle,size,color,edge,x:gel?.5:clamp(p.x,.03,.97),y:gel?.93:clamp(p.y,.02,.98)}]
+   }else{
+    const from=(str.list||placed())[str.at]
+    if(!p||from.kind==='gel'||!str.mark&&Math.hypot(p.x-str.begun.x,(p.y-str.begun.y)*1.75)<.025)return
+    const own=str.fresh?null:placed()[str.at]
+    str.list=(str.list||placed()).slice();str.mark=true
+    str.list[str.at]={...from,cut:null,x:clamp(p.x+(own?own.x-str.begun.x:0),.03,.97),y:clamp(p.y+(own?own.y-str.begun.y:0),.02,.98)}
+   }
+   show(str.list);return
+  }
   if(!state||!table.hidden||state.phase==='cure'||state.phase==='done')return
   str.sheetPoints??=[]
   if(str.sheetPoints.length<256)str.sheetPoints.push(p)
@@ -342,17 +339,15 @@ export function transfers(api){
  }
  function finish(str){
   if(quick){
-   if(!str.sheet)return
-   const layer=finishedSheet({...str.sheet,phase:'done'},api.work().layer)
-   if(!layer){show(null);api.note('アートの型を外してから貼ってください');return}
-   api.save();if(quick.kind==='gel')rememberSheet(api.work())
-   api.commit(layer);api.cure()
-   base.width=0;base=copy(api.solo().material.map.image)
-   api.note(quick.kind==='gel'?'爪全体に貼りました':'貼りました。続けて、別の所にも貼れます');return
+   if(!str.mark||!keep(str.list,str.fresh))return
+   chosen=str.at;show(str.list);face()
+   api.note(!str.fresh?'シールを動かしました':quick.kind==='gel'?'爪全体に貼りました。画面の下の「外す」で、はがせます':'貼りました。押したまま動かすと、場所を変えられます');return
   }
   if(!state||!str.sheetPoints)return
   state=trace(state,str.sheetPoints)
   draw(state);update()
  }
- return {open,close,touch,finish,started:()=>started,active:()=>!!(state||quick),quick:()=>!way,cancel:()=>quick?show(null):draw(state)}
+ return {open,close,touch,finish,started:()=>started,active:()=>!!(state||quick),quick:()=>!way,cancel:()=>quick?show(placed()):draw(state),
+  take,double,refresh:()=>{if(quick)face()},
+  focus:()=>{const s=quick&&placed()[chosen];return s&&s.kind!=='gel'?s:null}}
 }

@@ -51,7 +51,7 @@ const colour=async(id,value)=>{const el=$(id);await reveal(el);const r=el.getBou
 const send=(el,type,x,y,kind='touch')=>el.dispatchEvent(new (app.contentWindow.PointerEvent)(type,{clientX:x,clientY:y,pointerId:7,pointerType:kind,button:0,buttons:type==='pointerup'?0:1,bubbles:true}))
 // One stroke through nail coordinates. The finger stays below the brush, as in use.
 async function stroke(points,n=12){
- const stage=$('viewport'),lift=rig().lift(),long=[0]
+ const stage=$('viewport'),lift=($('jewels').getClientRects().length||$('sealPanel').classList.contains('quick')&&$('sealPanel').getClientRects().length?0:rig().lift()),long=[0]
  const spot=([u,v])=>{const p=rig().point(u,v);return [p[0],p[1]+lift]}
  for(let i=1;i<points.length;i++)long.push(long[i-1]+Math.hypot(points[i][0]-points[i-1][0],1.6*(points[i][1]-points[i-1][1])))
  const total=long.at(-1),pos=s=>{let i=1;while(i<points.length-1&&long[i]<s)i++;const t=(s-long[i-1])/((long[i]-long[i-1])||1);return points[i-1].map((v,k)=>v+(points[i][k]-v)*t)}
@@ -126,10 +126,12 @@ const guide=[
  async()=>{caption(5,'間違えたら「戻す」','隣の矢印で、もう一度出せます');await tap('#undo',9);await tap('#redo',9)
   caption(6,'左下の「閉じる」で爪を大きく','色と筆は残るので、続けて描けます');await tap('#panelToggle',14);await tap(kid('inks',1),2);await tap(kid('tools',2),2);for(const v of [.72,.84])await stroke([[v<.8?.3:.7,v]],2);await tap('#rotate');await look([.75,.55],18);await tap('#work');await tap('#panelToggle',10)},
  async()=>{caption(7,'「写す」でほかの指にも同じ絵を','写したい指を選びます');await tap('#openCopy');await tap(q('.copyQuick').children[1]);await tap('#copyGo',0);await until(()=>!$('copyDlg').open,'写す');await frame(26)},
- async()=>{caption(8,'「裏」で爪の裏側も飾れます','点線より下は、指に付けると隠れます');await tap(kid('sides',1),16);await tap(kid('inks',1),2);await tap(kid('tools',2),2);for(const [u,v] of [[.5,.1],[.36,.19],[.64,.19],[.5,.27]])await stroke([[u,v]],2);await tap('#rotate');await look([.7,.6],18);await tap('#work');await tap(kid('sides',0),10)},
- async()=>{caption(9,'「撮影」でポーズを選びます','「写真を保存」で画像として残せます');await tap('#openShoot',0);await photo();await photo(7);await photo(8);await photo(0)
+ async()=>{caption(8,'「仕上げ」で全体にコートします','絵もシールもパーツも、上からおおえます');await tab(6);await finger(4);await finger(0);await tap(kid('viewbar',4),10);await tap(kid('coatKinds',4),16);await tap(kid('coatKinds',1),6);await tap(kid('coatDeep',1),16);await reveal($('offs'))
+  caption(8,'外したいものは、ここで外せます','パーツ・シール・絵を、分けて外せます');await tap('#offArt',18);await tap('#undo',12);await tap(kid('viewbar',0),4);await tap(kid('fingers',4));await tab(2)},
+ async()=>{caption(9,'「裏」で爪の裏側も飾れます','点線より下は、指に付けると隠れます');await tap(kid('sides',1),16);await tap(kid('inks',1),2);await tap(kid('tools',2),2);for(const [u,v] of [[.5,.1],[.36,.19],[.64,.19],[.5,.27]])await stroke([[u,v]],2);await tap('#rotate');await look([.7,.6],18);await tap('#work');await tap(kid('sides',0),10)},
+ async()=>{caption(10,'「撮影」でポーズを選びます','「写真を保存」で画像として残せます');await tap('#openShoot',0);await photo();await photo(7);await photo(8);await photo(0)
   const r=$('saveShot').getBoundingClientRect();await glide(r.left+r.width/2,r.top+r.height/2);await frame(16);await tap('#endShoot')},
- async()=>{caption(10,'作品は自動で保存されます','トップから、続き作りも写真もできます');await tap('#back');await until(()=>q('.work img'),'一覧');await reveal(q('.work'));
+ async()=>{caption(11,'作品は自動で保存されます','トップから、続き作りも写真もできます');await tap('#back');await until(()=>q('.work img'),'一覧');await reveal(q('.work'));
   const w=app.contentWindow,y=q('.work').getBoundingClientRect().bottom-700;for(let i=1;i<=10;i++){w.scrollTo(0,Math.max(0,y*ease(i/10)));await frame()}
   await frame(30);await tap('.workPhoto',0);await photo();await finale('さあ、作りましょう','「作る」を押すと始まります',50)}
 ]
@@ -148,7 +150,8 @@ const films={guide,technique:[
   await tap(kid('jTypes',4));await tap(kid('jPalette',4),2);await slide('jSize',4.2,7);await stroke([[.5,.56]],1)
   await tap(kid('jTypes',0));await slide('jSize',1.5,6)
   for(const [u,v] of [[.27,.72],[.4,.79],[.6,.79],[.73,.72]])await stroke([[u,v]],1)
-  await tap(kid('jTypes',9));await slide('jSize',2.2,5);await stroke([[.5,.28]],1);await frame(8)},
+  await tap(kid('jTypes',9));await slide('jSize',2.2,5);await stroke([[.5,.28]],1);await frame(8)
+  set('text','上から「ぷっくり」のコートで包みます');await tab(6);await tap(kid('coatKinds',1));await tap(kid('coatDeep',1),6);await tap(kid('viewbar',4),16);await tap(kid('viewbar',0),2)},
  async()=>{caption(5,'ミラー粉','粉をこすって、鏡のような金属の光にします');await tab(1);await finger(5);await tap(kid('colors',7));await tab(3);await technique(30,{say:{3:'余分な粉を払って、もう一度固めます'}})},
  async()=>{caption(6,'色を作って、マットにする','色番号から、好きな色を作れます');await tap(kid('lr',1),0);await until(()=>$('load').hidden,'左手');await frame(5);await tab(1);await finger(1);await tap('#mixBase')
   const code=$('code'),r=code.getBoundingClientRect();await glide(r.left+30,r.top+15);for(let i=1;i<=7;i++){code.value='#8f6a86'.slice(0,i);await frame(2)}code.dispatchEvent(new Event('input',{bubbles:true}));code.dispatchEvent(new Event('change',{bubbles:true}));await frame(6)

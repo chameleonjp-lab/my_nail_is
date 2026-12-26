@@ -187,3 +187,13 @@ Node.js 24 で `node tests/service.mjs` と `node tests/verify.mjs` を実行し
 - `src/record.js` は、使った色と飾りを文章にします。
 
 検査は `NODE_PATH=$(npm root -g) node tests/phone.mjs finish,touch` で実行します。
+
+## 第16版　合わせてから、描く・置く
+
+「合わせる」の間は、指の動きで見本だけを動かします。付けるのは、下のボタン、もう1本の指のタップ、マウスの1回押しのどれかです。
+
+- `src/outline.mjs` は、パーツを上から見た輪郭で重なりを調べます。`src/jewels.js` の `nestle` が、いちばん近い空いた所を探します。
+- `src/stroke.mjs` は、手ぶれ補正、曲線、両端を細くする計算、直線と円への整え、対称、塗りつぶしを受け持ちます。
+- `src/start.js` の `startSight` から `press` までが、合わせる操作です。`trial` と `trialArt` が、筆と素材の見本を描きます。
+
+検査は `NODE_PATH=$(npm root -g) node tests/phone.mjs paint` と `node tests/stroke.mjs` で実行します。

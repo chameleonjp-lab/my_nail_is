@@ -1,5 +1,6 @@
 import {boxes,overlaps,touchesNail,fingertip} from './clearance.js'
 import * as T from 'three'
+import {oval,footing,crowded,holds} from './outline.mjs'
 import {triangleAt} from './contact.mjs'
 import {release} from './instruments.js'
 import {coatPart} from './topcoat.js'
@@ -23,15 +24,20 @@ function object(type,color){
  }
  function bead(x,y,z,w,h,d,col=color,metal=.2){
   let b=add(new T.SphereGeometry(1,20,14),x,y,z,col,metal)
-  b.scale.set(w,h,d);return b
+  b.scale.set(w,h,d);b.userData.plan=()=>({edge:oval(x,y,w,h,b.rotation.z)});return b
  }
- function ring(x,y,z,r,w,col=color){return add(new T.TorusGeometry(r,w,10,32),x,y,z,col,.73)}
+ function ring(x,y,z,r,w,col=color){
+  const m=add(new T.TorusGeometry(r,w,10,32),x,y,z,col,.73)
+  m.userData.plan=()=>({edge:oval(x,y,(r+w)*m.scale.x,(r+w)*m.scale.y),hole:type===7?oval(x,y,r-w,r-w):null})
+  return m
+ }
  function shape(points,col=color,d=.105,z=.026){
   const outline=new T.Shape(points.map(([x,y])=>new T.Vector2(x,y)))
   const g=new T.ExtrudeGeometry(outline,{depth:d,bevelThickness:.026,bevelSize:.018,bevelSegments:2,steps:1})
   const plate=add(g,0,0,z,col,.55,.72)
   // A flat face would flash white all at once if it were polished like a bead.
   plate.material.clearcoat=.12;plate.material.clearcoatRoughness=.6
+  plate.userData.plan=()=>{const c=Math.cos(plate.rotation.z),s=Math.sin(plate.rotation.z);return {edge:points.map(([x,y])=>[x*c-y*s,x*s+y*c])}}
   return plate
  }
  function crystal(n=10,ratio=1,drop=false){
@@ -47,6 +53,7 @@ function object(type,color){
   const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geom.setIndex(faces)
   const faceted=geom.toNonIndexed();faceted.computeVertexNormals();geom.dispose()
   const item=add(faceted,0,0,.02,color,.33,.12);item.material.flatShading=true
+  item.userData.plan=()=>({edge:Array.from({length:n},(_,i)=>vertices.slice(3*(n+i),3*(n+i)+2))})
   // A central facet catches light from a different angle.
   if(n!==4)ring(0,0,.05,.46,.038,'#f1c47f').scale.x=ratio*(drop?.78:1)
  }
@@ -134,6 +141,40 @@ export function seat(item,g,part){
  }
  return true
 }
+const plans=[]
+// The outlines belong to the kind alone. They are read once from its own meshes.
+function outlines(kind){
+ if(!plans[kind]){
+  const item=object(kind,palette[0]);plans[kind]=item.children.map(m=>m.userData.plan?.()).filter(Boolean);release(item)
+ }
+ return plans[kind]
+}
+const dummy=new T.Group()
+function stand(g,part){
+ dummy.children.length=0
+ if(!seat(dummy,g,{...part,kind:-1,angle:part.angle??0}))return null
+ const axis=v=>v.applyQuaternion(dummy.quaternion).toArray()
+ const place=[dummy.position.toArray().map(v=>v*1000),axis(V(1,0,0)),axis(V(0,1,0)),axis(V(0,0,1))]
+ return footing(outlines(part.kind),place,part)
+}
+// The nearest spot where a part has room, for one that was put onto its neighbours.
+export function nestle(g,parts,i,[W,L],limit=1,from=0){
+ const others=parts.filter((_,k)=>k!==i).map(p=>stand(g,p)).filter(Boolean),p=parts[i]
+ const free=q=>{const s=stand(g,q);return s&&!others.some(o=>crowded(o,s))}
+ if(!from&&free(p))return p
+ const step=Math.max(.05,p.size*.025)
+ for(let r=Math.max(step,from);r<=p.size*limit;r+=step)for(let k=0;k<36;k++){
+  const a=k*tau/36,q={...p,u:p.u+r*Math.cos(a)/W,v:p.v+r*Math.sin(a)/L}
+  if(q.u>.02&&q.u<.98&&q.v>.02&&q.v<.98&&free(q))return q
+ }
+ return null
+}
+// Whether a point of the nail lies on the part itself. A little is added around it.
+export function onPart(part,[W,L],u,v,under=false){
+ const x=(u-part.u)*W*(under?-1:1),y=(part.v-v)*-L,a=part.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a),r=part.size*1.06
+ const p=[(x*c-y*s)/r,(x*s+y*c)/r]
+ return outlines(part.kind).some(o=>holds(o.edge,p)&&!(o.hole&&holds(o.hole,p)))
+}
 export function collision(g,parts,mesh=null,hand=null,id=-1){
  const own=[],others=[]
  if(mesh)mesh.updateWorldMatrix(true,false)
@@ -152,12 +193,13 @@ export function collision(g,parts,mesh=null,hand=null,id=-1){
   const hull=valid?boxes(item,transform):[]
   release(item)
   if(!valid)return '飾りの中心を爪の上に戻してください。'
-  if(own.some(other=>overlaps(hull,other)))return '飾りが重なります。位置・角度・サイズを調整してください。'
+  const ground=stand(g,p)
+  if(own.some(other=>crowded(other,ground)))return '飾りが重なります。位置・角度・サイズを調整してください。'
   for(const {nail,items,skin} of others){
    if(overlaps(hull,[skin])||items.some(b=>overlaps(hull,b))||hull.some(box=>touchesNail(box,nail)))
     return 'ほかの指か飾りに触れています。位置や角度を変えてください。'
   }
-  own.push(hull)
+  own.push(ground)
  }
  return ''
 }
@@ -173,6 +215,16 @@ export function decorateNail(mesh,items=[],coat=mesh.userData.coat){
   item.visible=!item.userData.covered||!!mesh.userData.off
   mesh.add(item)
  })
+}
+// How a part would look before it is put down. It is no part of the nail yet.
+export function phantom(mesh,part){
+ for(const child of [...mesh.children])if(child.userData.phantom)release(child)
+ if(!part)return null
+ const item=object(part.kind,part.color)
+ item.userData.jewel=false;item.userData.phantom=true
+ if(!seat(item,mesh.geometry,part)){release(item);return null}
+ item.traverse(o=>{if(o.material){o.material.transparent=true;o.material.opacity=.66}})
+ mesh.add(item);return item
 }
 export function swatch(k,color){
  const dark='#643144'

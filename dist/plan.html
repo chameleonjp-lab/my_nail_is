@@ -1,5 +1,55 @@
-<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Nail Studio 第15版｜実装計画と検証結果</title><style>
-body{font:16px/1.82 -apple-system,BlinkMacSystemFont,sans-serif;margin:auto;max-width:840px;background:#fcf8f6;color:#382d34;padding:24px 5vw 80px;overflow-wrap:anywhere}a{color:#91345c;text-underline-offset:4px}h1{font:600 1.48rem/1.55 serif;color:#60213c;margin:25px 0}h2{font-size:1.13rem;line-height:1.6;margin-top:28px}header{letter-spacing:.09em;color:#853552;font-weight:650;border-bottom:1px solid #dfc5ca;padding-bottom:16px}section{border-top:1px solid #dfc5ca;margin-top:28px;padding-top:10px}table{border-collapse:collapse;width:100%;font-size:.93rem}td,th{padding:10px;border:1px solid #ebd5da;text-align:left}th{background:#f3e3e8}details{border-top:1px solid #eddadd;padding:12px 0}summary{color:#782744;cursor:pointer;font-weight:600}nav{display:flex;gap:15px;flex-wrap:wrap}li{margin-bottom:10px}#qa{background:white;border:1px solid #ebd5da;border-radius:16px;padding:0 19px}strong{color:#782744} @media(max-width:600px){table,tbody,tr,td{display:block}thead{display:none}tr{margin-bottom:15px}td:first-child{background:#f4e5e9;font-weight:650}#qa{padding:0 12px}td{font-size:.95rem}td{border-bottom:0}td:last-child{border-bottom:1px solid #ebd5da}}</style><header>NAIL STUDIO　 /　11</header><p><a href="./">施術画面に戻る</a></p><nav><a href="#plan">実装計画</a><a href="#qa">検証結果</a><a href="#arts">44種の工程</a><a href="#research">調査資料</a></nav><div id="plan"><h1>Nail Studio 第15版　外す、上からおおう</h1>
+<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Nail Studio 第16版｜実装計画と検証結果</title><style>
+body{font:16px/1.82 -apple-system,BlinkMacSystemFont,sans-serif;margin:auto;max-width:840px;background:#fcf8f6;color:#382d34;padding:24px 5vw 80px;overflow-wrap:anywhere}a{color:#91345c;text-underline-offset:4px}h1{font:600 1.48rem/1.55 serif;color:#60213c;margin:25px 0}h2{font-size:1.13rem;line-height:1.6;margin-top:28px}header{letter-spacing:.09em;color:#853552;font-weight:650;border-bottom:1px solid #dfc5ca;padding-bottom:16px}section{border-top:1px solid #dfc5ca;margin-top:28px;padding-top:10px}table{border-collapse:collapse;width:100%;font-size:.93rem}td,th{padding:10px;border:1px solid #ebd5da;text-align:left}th{background:#f3e3e8}details{border-top:1px solid #eddadd;padding:12px 0}summary{color:#782744;cursor:pointer;font-weight:600}nav{display:flex;gap:15px;flex-wrap:wrap}li{margin-bottom:10px}#qa{background:white;border:1px solid #ebd5da;border-radius:16px;padding:0 19px}strong{color:#782744} @media(max-width:600px){table,tbody,tr,td{display:block}thead{display:none}tr{margin-bottom:15px}td:first-child{background:#f4e5e9;font-weight:650}#qa{padding:0 12px}td{font-size:.95rem}td{border-bottom:0}td:last-child{border-bottom:1px solid #ebd5da}}</style><header>NAIL STUDIO　 /　11</header><p><a href="./">施術画面に戻る</a></p><nav><a href="#plan">実装計画</a><a href="#qa">検証結果</a><a href="#arts">44種の工程</a><a href="#research">調査資料</a></nav><div id="plan"><h1>Nail Studio 第16版　合わせてから、描く・置く</h1>
+<p>置いてみないと大きさや向きが分からない、飾りを詰めて並べられない、という指摘を受けて直しました。描く機能は、Procreate、Illustrator、アイビスペイントの公式の説明を調べ、爪に描くときに役立つものを選びました。</p>
+<table>
+<thead>
+<tr>
+<th>困っていたこと</th>
+<th>実装と合格の条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>置くまで大きさと向きが分からない</td>
+<td>パーツとシールは、爪の上に薄い見本を出す。大きさ、向き、色を変えると見本も変わり、まだ作品には入らない。</td>
+</tr>
+<tr>
+<td>描くまで太さと色が分からない</td>
+<td>筆の設定を変えると、同じ塗り方の見本の線を約2秒だけ爪に出す。太さの横にも実寸の見本を置く。アートの道具でも見本を出す。</td>
+</tr>
+<tr>
+<td>触れた所にすぐ付く</td>
+<td>「合わせる」を加える。指で見本や丸い印を動かし、下のボタンか、もう1本の指の軽いタップで、置く・描き始める。パーツとシールは最初から「合わせる」、描くとアートは最初は「描く」にする。選び方は別々に覚える。</td>
+</tr>
+<tr>
+<td>パーツを詰めて並べられない</td>
+<td>四角い枠ではなく、上から見た輪郭で重なりを調べる。重なる場所を選んだら、いちばん近い空いた所へずらす。間をあける選択も残す。</td>
+</tr>
+<tr>
+<td>線がゆれる</td>
+<td>手ぶれ補正を、なし・弱・強から選べる。描いたまま指を止めると、直線・円・だ円に整える。</td>
+</tr>
+<tr>
+<td>同じ形を何度も描く</td>
+<td>左右と、まわりの5・6・8か所に同じ線を写す。</td>
+</tr>
+<tr>
+<td>はみ出す、後ろに塗れない</td>
+<td>描く場所を「絵の上」「今の絵の中だけ」「今の絵の下」から選べる。</td>
+</tr>
+<tr>
+<td>道具が足りない</td>
+<td>塗りつぶし、色をなじませる道具、爪の上から色を取る道具、線の両端を細くする設定を加える。</td>
+</tr>
+<tr>
+<td>戻すのが遠い</td>
+<td>2本の指で同時に軽く押すと戻り、3本の指で進む。</td>
+</tr>
+</tbody>
+</table>
+<p>絵を何枚もの層に分ける機能は入れていません。小さい画面では操作が増えるため、「今の絵の中だけ」「今の絵の下」で代えています。</p>
+<p>参考にした公式の説明は、<a href="https://help.procreate.com/procreate/handbook/guides/quickshape">Procreateの図形を整える機能</a>、<a href="https://help.procreate.com/procreate/handbook/interface-gestures/gestures">Procreateの指の操作</a>、<a href="https://helpx.adobe.com/illustrator/desktop/draw-shapes-and-paths/learn-drawing-basics/drawing-modes-overview.html">Illustratorの描画モード</a>、<a href="https://ibispaint.com/lecture/index.jsp?no=50&amp;lang=ja">アイビスペイントの手ぶれ補正</a>です。</p>
+<h1>Nail Studio 第15版　外す、上からおおう</h1>
 <p>「作る」で足した飾りを1つずつ外せるようにし、仕上げのコートを加えました。調査資料（器具・材料161項目、用語69項目、技法、コース）と「作る」の機能を突き合わせ、足りないものを次のように分けました。</p>
 <table>
 <thead>
@@ -227,7 +277,38 @@ body{font:16px/1.82 -apple-system,BlinkMacSystemFont,sans-serif;margin:auto;max-
 OPI French Illusion は土台と先端の固定を分け、Magnet Ombre Effect は左右の色を固定前になじませる。Daily Charme Blooming Gel は未硬化の下地で広がり、Maniology は版から拾って移す。操作用の距離や時間、強度、判定幅は近似。化学反応や製品の安全性を予測するものではない。</p>
 </details>
 </details>
-</div><section id="qa"><h1>第15版の検証結果</h1>
+</div><section id="qa"><h1>第16版の検証結果</h1>
+<p>置く・描く前の見本、場所を合わせる操作、飾りを詰めて並べる判定、描き方の機能を加えました。練習コースの手順と、工程の判定は変えていません。</p>
+<p><strong>飾りを詰められなかった理由。</strong> 飾りを四角い枠で囲んで重なりを調べていたため、丸い飾りの角の何もない所まで「重なり」と数えていました。上から見た輪郭で調べる形に変えました。重なる場所を選ぶと、いちばん近い空いた所へずれます。</p>
+<table>
+<thead>
+<tr>
+<th>検査</th>
+<th>結果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>新しい操作</td>
+<td><code>tests/phone.mjs paint</code> の61件が通りました。置く前の見本、見本だけを動かすこと、ボタン・2本目の指・マウスで置くこと、7個のパールが隣り合うこと、対称、描く場所、塗りつぶし、なじませる、色を取る、線の両端、直線と円への整え、2本指と3本指のタップを調べます。</td>
+</tr>
+<tr>
+<td>数値の検査</td>
+<td><code>scripts/verify.sh</code> の19組が通りました。手ぶれ補正、曲線、整える判定、塗りつぶし、輪郭での重なりを調べる1組を加えました。</td>
+</tr>
+<tr>
+<td>スマホの操作</td>
+<td>390×664、320×500、750×330、740×360、768×950と、1280×760の画面で、これまでの検査も通りました。</td>
+</tr>
+<tr>
+<td>もとからの機能</td>
+<td>画面検査28本（18コース、アート44種、シール74項目、電動マシン、立体造形、作る流れ、指の位置、撮影、画面の幅など）がすべて完了し、不合格は0件でした。</td>
+</tr>
+</tbody>
+</table>
+<p>検査の途中で、もとからあった問題を2つ見つけて直しました。作品を開き直した直後に、読み込み終わる前の飾りのない手が一瞬見えることがありました。また、休まず操作を続けると、自動の保存が先延ばしになり続けました。いまは最長でも5秒ごとに保存します。</p>
+<p>ほかの指との重なりは、これまでどおり箱の形で大まかに調べています。確認はパソコン上のブラウザで行いました。2本目の指のタップは、指の動きをまねた信号で確かめたものです。実際のスマホでの感触と動きの速さは確かめていません。</p>
+<h2>第15版の検証結果</h2>
 <p>シールとパーツを外す操作、上から全体をおおうコート、透ける色、自爪への色塗りなどを加えました。練習コースの手順と、工程の判定は変えていません。</p>
 <table>
 <thead>

@@ -8,7 +8,7 @@ import {trueColour,applyOptics, optical} from './optics.js'
 import {specialTool} from './special.js'
 import {contact,stamp as sweep,mapping,isFace,cutFile,fileEdge,fileContact,COUNT} from './contact.mjs'
 import {instrument,mountTool,release,demoApplicator} from './instruments.js'
-import {decorateNail,seat,collision} from './jewels.js'
+import {decorateNail,seat,collision,phantom} from './jewels.js'
 import {rack} from './accessories.js'
 import {controller} from './guided.js'
 import {sculpt,radii,frenchLimit} from './treatment.mjs'
@@ -28,6 +28,9 @@ import {rememberSheet,forgetSheet} from './aftercare.mjs'
 import {triangleAt} from './contact.mjs'
 import {record} from './record.js'
 import {guard} from './touch.js'
+import {copy as copyLayer} from './art.js'
+import {syncOptics} from './optics.js'
+import {follow,bend as arc,slim,tidy,around,flood,lengthOf} from './stroke.mjs'
 const $=id=>document.getElementById(id), buttons=id=>[...$(id).children], V=(...x)=>new T.Vector3(...x);
 // Rows that move sideways on a phone keep the chosen item in sight.
 const bring=b=>{
@@ -46,7 +49,7 @@ import {coach} from './coach.js'
 import {pages,LOOK} from './pages.js'
 import {cloneAll,changedNails,designFor} from './designs.mjs'
 import {copier} from './copy.js'
-const paths={coat:'M4 9Q12 3 20 9M4 9V13Q12 7 20 13V9M6 16Q12 12 18 16V19Q12 15 6 19Z',save:'M12 3V14M7.5 10L12 14.5L16.5 10M4 15V20H20V15',down:'M5 9L12 16L19 9',up:'M5 15L12 8L19 15',back:'M15 5L8 12L15 19',help:'M9 9.5a3 3 0 1 1 4.6 2.5Q12 13 12 14.6M12 18h.01M21.5 12a9.5 9.5 0 1 1-19 0a9.5 9.5 0 1 1 19 0',more:'M5 12h.01M12 12h.01M19 12h.01',undo:'M9 5L4 10L9 15M4 10H14a5.5 5.5 0 0 1 0 11H10',redo:'M15 5L20 10L15 15M20 10H10a5.5 5.5 0 0 0 0 11H14',eye:'M2 12Q12 2 22 12Q12 22 2 12ZM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0',turn:'M20 5V11H14M19.5 11A8 8 0 1 0 20 14',copy:'M9 9H20V20H9ZM5 15H4V4H15V5',shape:'M7 20V10Q7 4 12 2Q17 4 17 10V20Q12 23 7 20ZM7 16Q12 13 17 16',bottle:'M9.5 2H14.5V9H9.5ZM7 21V13Q7 9 10 9H14Q17 9 17 13V21Z',brush:'M21 3L11 13M11 12Q6 12 6 16Q6 20 3 21Q11 22 13 17Q13 14 11 12',spark:'M11 4L13 11L20 13L13 15L11 22L9 15L2 13L9 11ZM19 2V7M16.5 4.5H21.5',sticker:'M4 4H20V13L13 20H4ZM20 13H13V20',gem:'M6 4H18L22 10L12 21L2 10ZM2 10H22M6 4L9 10L12 21L15 10L18 4',camera:'M3 7H7L9 4H15L17 7H21V20H3ZM16 13a4 4 0 1 1-8 0a4 4 0 1 1 8 0',book:'M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20',fit:'M3 9V4H8M16 4H21V9M21 15V20H16M8 20H3V15',reset:'M3 4V10H9M3.5 10A9 9 0 1 1 5 18',mesh:'M12 2L22 8V17L12 22L2 17V8ZM12 2V22M2 8L12 14L22 8M2 17L12 14L22 17M2 8L8 5L12 14L16 5L22 8',hand:'M7 13V5a1.6 1.6 0 0 1 3.2 0v6-8a1.6 1.6 0 0 1 3.2 0v8-6a1.6 1.6 0 0 1 3.2 0v7-4a1.6 1.6 0 0 1 3.2 0v7q0 7-7 7q-4 0-7-4l-3-5q-1-4 2-2l2.2 2',play:'M7 4L20 12L7 20Z',pause:'M8 5V19M16 5V19'};
+const paths={aim:'M19 12a7 7 0 1 1-14 0a7 7 0 1 1 14 0M12 2V8M12 16V22M2 12H8M16 12H22',coat:'M4 9Q12 3 20 9M4 9V13Q12 7 20 13V9M6 16Q12 12 18 16V19Q12 15 6 19Z',save:'M12 3V14M7.5 10L12 14.5L16.5 10M4 15V20H20V15',down:'M5 9L12 16L19 9',up:'M5 15L12 8L19 15',back:'M15 5L8 12L15 19',help:'M9 9.5a3 3 0 1 1 4.6 2.5Q12 13 12 14.6M12 18h.01M21.5 12a9.5 9.5 0 1 1-19 0a9.5 9.5 0 1 1 19 0',more:'M5 12h.01M12 12h.01M19 12h.01',undo:'M9 5L4 10L9 15M4 10H14a5.5 5.5 0 0 1 0 11H10',redo:'M15 5L20 10L15 15M20 10H10a5.5 5.5 0 0 0 0 11H14',eye:'M2 12Q12 2 22 12Q12 22 2 12ZM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0',turn:'M20 5V11H14M19.5 11A8 8 0 1 0 20 14',copy:'M9 9H20V20H9ZM5 15H4V4H15V5',shape:'M7 20V10Q7 4 12 2Q17 4 17 10V20Q12 23 7 20ZM7 16Q12 13 17 16',bottle:'M9.5 2H14.5V9H9.5ZM7 21V13Q7 9 10 9H14Q17 9 17 13V21Z',brush:'M21 3L11 13M11 12Q6 12 6 16Q6 20 3 21Q11 22 13 17Q13 14 11 12',spark:'M11 4L13 11L20 13L13 15L11 22L9 15L2 13L9 11ZM19 2V7M16.5 4.5H21.5',sticker:'M4 4H20V13L13 20H4ZM20 13H13V20',gem:'M6 4H18L22 10L12 21L2 10ZM2 10H22M6 4L9 10L12 21L15 10L18 4',camera:'M3 7H7L9 4H15L17 7H21V20H3ZM16 13a4 4 0 1 1-8 0a4 4 0 1 1 8 0',book:'M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20',fit:'M3 9V4H8M16 4H21V9M21 15V20H16M8 20H3V15',reset:'M3 4V10H9M3.5 10A9 9 0 1 1 5 18',mesh:'M12 2L22 8V17L12 22L2 17V8ZM12 2V22M2 8L12 14L22 8M2 17L12 14L22 17M2 8L8 5L12 14L16 5L22 8',hand:'M7 13V5a1.6 1.6 0 0 1 3.2 0v6-8a1.6 1.6 0 0 1 3.2 0v8-6a1.6 1.6 0 0 1 3.2 0v7-4a1.6 1.6 0 0 1 3.2 0v7q0 7-7 7q-4 0-7-4l-3-5q-1-4 2-2l2.2 2',play:'M7 4L20 12L7 20Z',pause:'M8 5V19M16 5V19'};
 const icon=n=>'<svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="'+paths[n]+'"/></svg>';
 document.querySelectorAll('i[data-icon]').forEach(i=>i.innerHTML=icon(i.dataset.icon));
 const colors=['#e8b7ab','#cf8691','#a93558','#8b1636','#c23731','#a38ab6','#547270','#372d40'],labels=['シェルピンク','ダスティローズ','ラズベリー','ボルドー','ポピー','ライラック','ユーカリ','プラム'];
@@ -97,7 +100,7 @@ let pivot=new T.Group(),space=new T.Group(),framing=new T.Group();scene.add(fram
 const loader=new GLTFLoader(),cache={},reach=new Map();
 async function load(s){
  // The hand and its fitting data belong together: never mix one from an old cache.
- if(!cache[s])cache[s]=Promise.all([loader.loadAsync('./Salon_'+s+'.glb?v=15'),fetch('./'+s+'.json?v=15').then(r=>r.json())]).then(([model,spec])=>{
+ if(!cache[s])cache[s]=Promise.all([loader.loadAsync('./Salon_'+s+'.glb?v=16'),fetch('./'+s+'.json?v=16').then(r=>r.json())]).then(([model,spec])=>{
  let root=model.scene,skin=root.getObjectByName(s+'_Skin'),nails=spec.map(p=>root.getObjectByName(s+'_Nail_'+p.name));
  let mixer=new T.AnimationMixer(root),act=mixer.clipAction(model.animations[0]);act.play();
  skin.material.roughness=.71;skin.material.color.setRGB(1,.94,.95);skin.material.envMapIntensity=.37;
@@ -384,7 +387,7 @@ function sync(){
  $('pose').innerHTML=icon('hand')+(want?'指を伸ばす':'指を曲げる');$('pose').classList.toggle('on',!!want)
  list('viewbar',whole?['手の甲','手のひら','側面','先端','爪拡大']:['正面','側面','先端','裏側',...(mode===3&&!practice?['手全体']:[])],v=>{
   if(!practice&&(v===0&&under&&mode||v===3&&mode===3&&a.cap)){setUnder(v===3);return}
-  if(mode===3){turn=v!==0;anchor=alignPlaced=false;refreshTools();guideUI.inspect(v)}if(v===4&&(want||bend)){bend=want=0;h.mixer.setTime(0);sync()}aim(v)})
+  if(mode===3){turn=v!==0;anchor=alignPlaced=armed=picking=false;refreshTools();guideUI.inspect(v)}if(v===4&&(want||bend)){bend=want=0;h.mixer.setTime(0);sync()}aim(v)})
  on('viewbar',view);refreshHistory();stripMode();render=true
 }
 function cleanDemo(){
@@ -406,7 +409,7 @@ function show(reset=true){
  // A practice course is confirmed as a whole, so it keeps its own list of steps.
  if(practised||guideUI.session()){history=[];future=[];merging=''}
  practised=!!guideUI.session()
- release(handle);handle=null;turn=false;align=anchor=false;cursor={u:grip>0?.76:.24,v:.45};alignPlaced=false;artMode=false;partsMode=false;rackUI.reset();cleanDemo();unmount();
+ release(handle);handle=null;turn=false;align=anchor=armed=picking=false;cursor={u:grip>0?.76:.24,v:.45};alignPlaced=false;artMode=false;partsMode=false;rackUI.reset();cleanDemo();unmount();
  Object.values(hands).forEach(a=>{a.root.visible=(a===h&&(mode!==1));a.caps.forEach(n=>{if(n)n.visible=true})});
  if(mode!==0){bend=want=0;h.mixer.setTime(0);all=false}
  if((mode===1||mode===3)){mountSolo()}
@@ -422,7 +425,9 @@ const unstuck='貼りかけのシールは、貼る前に戻りました'
 let seq=0;
 async function changeSide(s){
  let my=++seq;$('load').hidden=false;
- try{await load(s);if(my!==seq)return;side=s;$('load').hidden=true;show()}
+ try{await load(s);if(my!==seq)return;side=s;
+  // The bare hand stays covered while a saved work is still being read.
+  $('load').hidden=opening!==visit;show()}
  catch(error){console.error(error);$('load').textContent='読み込めませんでした。再読み込みしてください。'}
 }
 const aimed=()=>[0,1,2,3,4].filter(k=>(all&&mode===0||id===k)&&!busyNail(side+k)&&(!under||sel[side][k].cap))
@@ -534,6 +539,23 @@ $('reset').onclick=e=>{
 function sureReset(yes){$('reset').dataset.sure=yes?'1':'';$('reset').lastChild.textContent=yes?'もう一度押すと、10本とも最初に戻します':'最初に戻す'}
 $('center').onclick=()=>{if(mode===3){turn=false;refreshTools();guideUI.inspect(0)}aim()};function mag(f){zoom=T.MathUtils.clamp(zoom*f,.51,6);size()}
 $('zplus').onclick=()=>mag(1.24);$('zminus').onclick=()=>mag(1/1.24);
+// A short tap with two fingers takes the last change back, with three it returns.
+const fingers=new Map();let taps=null
+stage.addEventListener('pointerdown',e=>{
+ if(e.pointerType!=='touch')return
+ if(!fingers.size)taps={at:e.timeStamp,n:0,still:true}
+ fingers.set(e.pointerId,[e.clientX,e.clientY]);taps.n++
+ if(e.timeStamp-taps.at>170)taps.still=false
+},true)
+stage.addEventListener('pointermove',e=>{const q=fingers.get(e.pointerId);if(q&&taps&&Math.hypot(e.clientX-q[0],e.clientY-q[1])>9)taps.still=false},true)
+for(const ev of ['pointerup','pointercancel'])stage.addEventListener(ev,e=>{
+ if(!fingers.delete(e.pointerId)||fingers.size)return
+ const t=taps;taps=null
+ if(ev==='pointerup'&&t?.still&&t.n>1&&t.n<4&&e.timeStamp-t.at<340&&mode===3&&!guideUI.session()&&!machine.active()){
+  const b=$(t.n===2?'undo':'redo')
+  if(!b.disabled){b.click();note(t.n===2?'1つ戻しました':'1つ進めました')}
+ }
+})
 const pts=new Map();let down,prev=0;
 function distance(){const [a,b]=pts.values();return Math.hypot(a.x-b.x,a.y-b.y)}
 stage.onpointerdown=e=>{stage.setPointerCapture(e.pointerId);pts.set(e.pointerId,e);down=pts.size===1?e:null;if(pts.size===2)prev=distance()}
@@ -640,7 +662,7 @@ $('scope').onclick=()=>{
 }
 let ink='#fff0dc',tool=0,turn=false,stroke=null,handle=null,history=[],future=[]
 // Each tool keeps the width it was last given. The file is the seventh.
-const standard=[2.6,.35,1.15,2.3,1.65,1.55,4],widths=[...standard],widthOf=k=>(guideUI.session()?standard:widths)[k],toolNames=['平筆','細筆','ドット','ぼかし','ラメ','消しゴム']
+const SMUDGE=7,FILL=8,standard=[2.6,.35,1.15,2.3,1.65,1.55,4,2.2,1.15],widths=[...standard],widthOf=k=>(guideUI.session()?standard:widths)[k],toolNames=['平筆','細筆','ドット','ぼかし','ラメ','消しゴム','なじませる','塗りつぶし'],toolAt=k=>k<6?k:k+1,placeOf=t=>t<6?t:t===6?-1:t-1
 const inks=[['アイボリー','#fff0dc'],['白','#ffffff'],['黒','#2b2026'],['金','#d9ae5a'],['赤','#c22f45'],['ピンク','#f09cb2'],['水色','#8dbede'],['紫','#8d74b8']]
 function listInks(){
  list('inks',inks.map(c=>c[0]),k=>{setInk(inks[k][1])})
@@ -660,6 +682,13 @@ $('ink').onclick=$('mixBase').onclick=mixNow
 click('surface',finish=>update({finish}))
 let artMode=false,desk,partsMode=false,grip=1,flipped=false,align=false,anchor=false
 let cursor={u:.76,v:.45},alignPlaced=false
+// Aiming and working are two separate things. While `sighting` is on, one finger
+// moves the sample, and a tap of a second finger or the button puts it down.
+let armed=false,picking=false
+const habit={put:recall('aimPut')!=='0',draw:recall('aimDraw')==='1'}
+const putting=()=>partsMode||seals.active()
+const canSight=()=>mode===3&&!guideUI.session()&&!machine.active()&&!(seals.active()&&!seals.quick())&&!(artMode&&!desk.drawable())
+const sighting=()=>canSight()&&habit[putting()?'put':'draw']
 // Numbers about the brush are for those who ask for them.
 let figures=recall('figures')==='1'
 $('figures').checked=figures;$('figures').onchange=()=>{figures=$('figures').checked;remember('figures',Number(figures));render=true}
@@ -670,7 +699,7 @@ const rackUI=rack({$,list,buttons,on,items:()=>work().parts||[],save:parts=>{
  const more=under&&parts.length>(work().parts?.length||0)&&solo.userData.covers(parts.at(-1))
  saveState();work().parts=parts;commitLayer(work().layer)
  if(more)note('この場所は、指に付けると隠れます')
-},mesh:()=>solo,redraw:()=>render=true,note,undoNote,clash:parts=>partError(parts),
+},mesh:()=>solo,redraw:()=>render=true,note,undoNote,clash:parts=>partError(parts),ready:()=>partsMode&&mode===3&&!turn&&!stroke,under:()=>under,
  span:()=>{const p=getHand().spec[id],s=outer();return [p.W,p.L+s.E]}})
 const machine=drill({
  $,on,click,sheet,cpu:!renderer.isWebGLRenderer,side:()=>side,id:()=>id,
@@ -740,14 +769,14 @@ const seals=transfers({
  front:()=>{turn=false;aim(0,false);refreshTools()},
  turn:()=>{turn=true;refreshTools()},
  cure:()=>{$('stage').classList.add('activeLight');setTimeout(()=>$('stage').classList.remove('activeLight'),550)},
- note,on,click,out:()=>under?-1:1
+ note,on,click,out:()=>under?-1:1,ready:()=>!turn&&(!stroke||stroke.action==='sight')
 })
 // Each tab of the workbench owns one kind of decoration.
 function useTools(k){
  const sealing=seals.started()
  machine.close()
  if(k===2)$('width').value=widthOf(tool)
- partsMode=k===5;artMode=k===3;turn=false;alignPlaced=align=anchor=false
+ partsMode=k===5;artMode=k===3;turn=false;alignPlaced=align=anchor=armed=picking=false
  if(k===4)seals.open()
  else seals.close()
  if(artMode)desk.open()
@@ -775,6 +804,7 @@ function syncWorkbench(){
  on('grip',grip===1?0:1);on('demoGrip',grip===1?0:1);$('demoGrip').hidden=mode!==2||demo===0;refreshFacing()
  if(partsMode)rackUI.refresh();else if(seals.active()&&seals.quick())seals.refresh();else $('partBar').hidden=true
  if(mode===3)refreshTools()
+ aimBar()
  stripMode()
  render=true
 }
@@ -786,14 +816,19 @@ function refreshTools(){
  $('file').classList.toggle('on',tool===6&&!turn&&!machine.active());$('file').setAttribute('aria-disabled',!current().cap)
  $('filing').hidden=tool!==6;$('flow').disabled=tool===6
  $('work').lastElementChild.textContent=machine.active()||tool===6&&!artMode&&!partsMode&&!seals.active()?'削る':partsMode||seals.active()?'置く':'描く'
- $('work').classList.toggle('on',!turn);$('work').setAttribute('aria-pressed',!turn);$('rotate').setAttribute('aria-pressed',turn)
+ const aims=sighting();$('sight').hidden=!canSight();$('sight').classList.toggle('on',!turn&&aims);$('sight').setAttribute('aria-pressed',!turn&&aims)
+ $('work').classList.toggle('on',!turn&&!aims);$('work').setAttribute('aria-pressed',!turn&&!aims);$('rotate').setAttribute('aria-pressed',turn)
  $('rotate').classList.toggle('on',turn)
  $('wval').textContent=(+$('width').value).toFixed(2)+' mm'
  $('fval').textContent=$('flow').value+'%'
  refreshHistory()
  if(lifted!==offFinger())arrange()
  $('dToggle').classList.toggle('on',machine.active())
- on('tools',turn||machine.active()?-1:tool);render=true
+ on('tools',turn||machine.active()?-1:placeOf(tool))
+ $('ways').hidden=!!guideUI.session()||artMode||tool>5
+ $('widthLine').hidden=tool===FILL&&!artMode;$('pick').classList.toggle('on',picking);$('pick').setAttribute('aria-pressed',picking);$('pick').hidden=!!guideUI.session()||artMode
+ if(partsMode)rackUI.refresh();else if(seals.active()&&seals.quick())seals.repaint()
+ aimBar();trial();render=true
 }
 function makeTool(){
  if(machine.active()){
@@ -806,7 +841,7 @@ function makeTool(){
 
  const act=guideUI?.gesture(),t=artMode?desk.tool():''
  const kind=['magnet','spray','stamp','reverse','stencil','sticker','foil'].includes(t)?t:null
- const key=act==='rub'?(guideUI.job()?.careTool??(tool===3?7:8)):kind?kind+(t==='magnet'?$('magShape').value:''):artMode?(['dot','drop','bloom','glue','jewel'].includes(t)?2:['sponge','aurora','mirror','polar'].includes(t)?3:1):tool
+ const key=act==='rub'?(guideUI.job()?.careTool??(tool===3?7:8)):kind?kind+(t==='magnet'?$('magShape').value:''):artMode?(['dot','drop','bloom','glue','jewel'].includes(t)?2:['sponge','aurora','mirror','polar'].includes(t)?3:1):tool===SMUDGE?3:tool===FILL?2:tool
  if(mode!==3||handle?.userData.key===key)return
  release(handle);handle=kind?specialTool(kind,$('magShape').value):instrument(key);handle.userData.key=key;scene.add(handle)
  render=true
@@ -852,7 +887,7 @@ function hitNail(ray){
 }
 function positionTool(){
  const filing=tool===6&&!artMode&&!partsMode&&!turn
- $('hud').classList.toggle('quiet',!(figures||inLesson()||machine.active()||align||filing||turn&&view===4||!turn&&artMode&&!desk.browsing()&&desk.tool()==='magnet'))
+ $('hud').classList.toggle('quiet',!$('aimBar').hidden||!(figures||inLesson()||machine.active()||align||filing||turn&&view===4||!turn&&artMode&&!desk.browsing()&&desk.tool()==='magnet'))
  $('hud').classList.toggle('plain',!figures&&filing&&!inLesson())
  const dot=$('touchPoint')
  dot.hidden=stroke?.pointer.pointerType!=='touch'||turn||mode!==3||!stroke.insideStage
@@ -872,11 +907,18 @@ function positionTool(){
   const item=rackUI.selection()
   if(item&&item.visible){
    const point=item.getWorldPosition(V()),scale=stage.clientHeight/(camera.top-camera.bottom)
-   const d=item.scale.x*scale+9
+   const d=item.scale.x*scale+4
    focus.hidden=false
    Object.assign(focus.style,{left:stage.clientWidth/2+point.x*scale+'px',top:stage.clientHeight/2-point.y*scale+'px',width:d+'px',height:d+'px'})
   }
  }
+ const sample=mode===3&&!turn&&solo&&partsMode&&rackUI.sampleNode(),hold=focus.hidden&&sample||null
+ if(hold){
+  const q=hold.getWorldPosition(V()),scale=stage.clientHeight/(camera.top-camera.bottom),d=hold.scale.x*scale+4;focus.hidden=false
+  Object.assign(focus.style,{left:stage.clientWidth/2+q.x*scale+'px',top:stage.clientHeight/2-q.y*scale+'px',width:d+'px',height:d+'px'})
+ }
+ focus.classList.toggle('sample',!!hold||!!sheetAt&&!!seals.ghost())
+ axisGuide()
  if(mode!==3||!solo||turn||partsMode||seals.active()||act==='camera'||artMode&&!desk.drawable()){
   ring.hidden=true;if(handle)handle.visible=false
   if(artMode){$('film').textContent='';$('contactStatus').textContent=$('aTitle').textContent}
@@ -891,6 +933,7 @@ function positionTool(){
  if(handle.userData.align)handle.userData.align(+$('axis').value+(flipped?180:0),+$('gap').value,grip)
  if(artMode&&desk.tool()==='magnet')$('film').textContent='磁石 '+$('gap').value+' mm'
  ring.hidden=false
+ if(stroke?.action!=='pick')ring.style.background=sighting()&&!stroke?.mark&&tool!==6&&act==='draw'&&!artMode&&![5,SMUDGE].includes(tool)?ink+(tool===3?'70':'b0'):''
  ring.className=[inside?'':'out',align?'aim':'',tool===6&&act==='draw'?'file':''].join(' ')
  Object.assign(ring.style,{left:cursor.u*100+'%',top:cursor.v*100+'%',width:foot.rx*2*scale+'px',height:foot.ry*2*scale+'px'})
  if(machine.active()){
@@ -906,6 +949,14 @@ function positionTool(){
  const txt=artMode&&desk.tool()==='magnet'?(+$('gap').value?'非接触 ・ ':'接触 ・ 停止中　')+$('axis').value+'°　距離 '+$('gap').value+' mm':rasping&&!figures&&!inLesson()?prefix:prefix+'　'+(act==='light'?'反射位置':tool===6&&act==='draw'?'削り幅 ': '接触幅 ')+(act==='light'?'':size)
  if($('contactStatus').textContent!==txt)$('contactStatus').textContent=txt
 }
+// Where copies of the line will appear.
+function axisGuide(){
+ const line=$('mirrorAxis'),w=mode===3&&solo&&!turn&&!artMode&&!putting()&&!machine.active()&&tool<8&&tool!==6?ways().mirror:''
+ line.hidden=!w;if(!w)return
+ const a=screenAt(.5,w==='side'?.03:.47),b=screenAt(.5,w==='side'?.95:.53);if(!a||!b){line.hidden=true;return}
+ line.classList.toggle('point',w!=='side')
+ Object.assign(line.style,{left:(a.u+b.u)*50+'%',top:Math.min(a.v,b.v)*100+'%',height:Math.abs(a.v-b.v)*100+'%'})
+}
 function pointerCursor(e,str){
  const b=stage.getBoundingClientRect()
  const u=(e.clientX-b.left)/b.width+(str?.dx||0),v=(e.clientY-b.top)/b.height+(str?.dy||0)
@@ -914,13 +965,13 @@ function pointerCursor(e,str){
  return u>=0&&u<=1&&v>=0&&v<=1
 }
 function putDownMachine(){if(machine.active()){machine.close();syncWorkbench()}}
-list('tools',toolNames,k=>{putDownMachine();tool=k;facingFront();$('width').value=widthOf(k);refreshTools();makeTool()})
+list('tools',toolNames,i=>{const k=toolAt(i);putDownMachine();tool=k;armed=picking=false;facingFront();$('width').value=widthOf(k);refreshTools();makeTool()})
 buttons('tools').forEach((b,k)=>{
- let tips=['M9 36H21L23 52Q15 54 7 52Z','M11 36H19Q18 49 15 56Q12 49 11 36','M14 36H16V46H14Z M20 50A5 5 0 1 1 10 50A5 5 0 1 1 20 50','M10 36Q1 53 15 54Q29 53 20 36Z','M11 36L4 50Q15 55 26 50L19 36Z','M9 36H21V51Q15 56 9 51Z']
+ let tips=['M9 36H21L23 52Q15 54 7 52Z','M11 36H19Q18 49 15 56Q12 49 11 36','M14 36H16V46H14Z M20 50A5 5 0 1 1 10 50A5 5 0 1 1 20 50','M10 36Q1 53 15 54Q29 53 20 36Z','M11 36L4 50Q15 55 26 50L19 36Z','M9 36H21V51Q15 56 9 51Z','M10 36Q3 47 9 54Q15 58 21 54Q27 47 20 36Z','M15 34Q26 47 15 56Q4 47 15 34Z']
  b.innerHTML='<svg viewBox="0 0 30 58"><defs><linearGradient id="metal'+k+'"><stop stop-color="#986043"/><stop offset=".4" stop-color="#fff1ce"/><stop offset="1" stop-color="#a05c3c"/></linearGradient></defs><rect x="10" y="1" width="10" height="30" rx="4" fill="#472034"/><path fill="'+['#8d4a39','#672538','#ba8862','#e8b499','#be974e','#e5a6b0'][k]+'" d="'+tips[k]+'"/><path fill="url(#metal'+k+')" d="M10 23H20L22 38H8Z"/></svg>'+toolNames[k]
 })
 $('fileAngle').oninput=$('eta').onchange=$('flow').oninput=refreshTools
-$('width').oninput=()=>{if(!artMode&&!guideUI.session())widths[tool]=+$('width').value;refreshTools()}
+$('width').oninput=()=>{if(!artMode&&!guideUI.session())widths[tool]=+$('width').value;refreshTools();trial(true)}
 // Drawing on the whole-hand view would be too small to aim, so return to the finger.
 function facingFront(){
  const was=turn;turn=false
@@ -931,8 +982,15 @@ function facingFront(){
   if(solo.matrixWorld.elements[10]*(under?-1:1)<-300e-3)setUnder(!under)
  }
 }
-$('rotate').onclick=()=>{if(turn)facingFront();else turn=true;anchor=alignPlaced=false;refreshTools()}
-$('work').onclick=()=>{if(turn)$('rotate').click()}
+$('rotate').onclick=()=>{if(turn)facingFront();else turn=true;anchor=alignPlaced=armed=picking=false;refreshTools()}
+function choose(aims){
+ const k=putting()?'put':'draw';habit[k]=aims;remember(k==='put'?'aimPut':'aimDraw',Number(aims));armed=false
+ if(turn)$('rotate').click();else if(canSight()&&view)aim(0)
+ if(aims&&!putting())seekNail()
+ refreshTools();askArt()
+}
+$('work').onclick=()=>{if(!canSight()){if(turn)$('rotate').click()}else choose(false)}
+$('sight').onclick=()=>{choose(true);if(!recall('sighted')){remember('sighted',1);note(putting()?'見本を動かして、下のボタンで付けます':'丸い印を動かして、下のボタンで描き始めます')}}
 {
  for(const [k,el] of [$('file'),$('dToggle')].entries())el.firstElementChild.innerHTML='<svg viewBox="0 0 30 58"><rect x="10" y="1" width="10" height="24" rx="4" fill="'+['#dcb9a4','#472034'][k]+'"/><path fill="'+['#b98a78','#b7a9ad'][k]+'" stroke="#7b5a55" stroke-width=".8" d="'+[ 'M9 22H21V52Q15 57 9 52Z','M8 24H22L19 40H17V54Q15 57 13 54V40H11Z'][k]+'"/></svg>'
 }
@@ -942,7 +1000,7 @@ function sheet(){
  let a=document.createElement('canvas');a.width=512;a.height=896;return a
 }
 document.addEventListener('pointerdown',e=>{
- if(stroke&&!stage.contains(e.target))cancelTouch()
+ if(stroke&&!stage.contains(e.target)&&!$('aimGo').contains(e.target))cancelTouch()
 },true)
 // Shapes, colours and every kind of decoration share one list of changes.
 let merging=''
@@ -1072,7 +1130,7 @@ for(let key of ['force','angle']){
 }
 const count=COUNT
 let lastFilm
-function filmLayer(field,old,color,passes,reuse){
+function filmLayer(field,old,color,passes,reuse,behind=false){
  if(passes){
   // Level inside the swept area. Paint cannot creep beyond the indicated contact.
   const prior=field.slice();settle(field,256,passes)
@@ -1091,8 +1149,9 @@ function filmLayer(field,old,color,passes,reuse){
   pixels.data[j]=rgb[0];pixels.data[j+1]=rgb[1];pixels.data[j+2]=rgb[2];pixels.data[j+3]=255*absorb(add)
  }
  c.putImageData(pixels,0,0)
- if(old)ctx.drawImage(old,0,0)
+ if(old&&!behind)ctx.drawImage(old,0,0)
  ctx.drawImage(mask,0,0,512,896)
+ if(old&&behind)ctx.drawImage(old,0,0)
  return layer
 }
 $('coat').onclick=()=>{
@@ -1108,16 +1167,48 @@ $('file').onclick=()=>{
  if(!current().cap){note('ヤスリは付け爪で使えます',guideUI.session()?null:['付け爪に替える',()=>update({cap:true})]);return}
  putDownMachine();tool=6;facingFront();$('width').value=widthOf(6);refreshTools();makeTool()
 }
-function paintTexels(from,to,film){
- const str=stroke,gel=tool<2,guide=guideUI.guidedTip()&&tool!==5
+// How lines are drawn. A lesson uses the plain way for every step.
+function ways(){
+ if(guideUI.session())return {mirror:'',steady:0,where:'',tidy:false,taper:false}
+ return {mirror:$('mirror').value,steady:+$('steady').value,where:$('where').value,tidy:$('tidy').checked,taper:$('taper').checked}
+}
+for(const k of ['mirror','steady','where','tidy','taper']){
+ const el=$(k),was=recall(k),box=el.type==='checkbox'
+ if(was!=null){if(box)el.checked=was==='1';else if([...el.options].some(o=>o.value===was))el.value=was}
+ el.onchange=()=>{remember(k,box?Number(el.checked):el.value);trial(true);render=true}
+}
+// Which places of the nail may take paint, when only the drawing itself is painted.
+function drawnOn(layer){
+ const m=document.createElement('canvas');m.width=256;m.height=448
+ const c=m.getContext('2d',{willReadFrequently:true});c.drawImage(layer,0,0,256,448)
+ const px=c.getImageData(0,0,256,448).data,out=new Uint8Array(count);m.width=0
+ for(let k=0;k<count;k++)out[k]=px[4*k+3]>28?1:0
+ return out
+}
+const middle=()=>{
+ const g=solo.geometry,h=triangleAt(g.attributes.position.array,g.attributes.uv.array,g.index.array,.5,.5),m=solo.matrixWorld.elements,q=solo.localToWorld(V(...h.point))
+ return [(q.x-m[12])*1000,(q.y-m[13])*1000]
+}
+function setUp(str){
+ const w=str.ways=ways()
+ str.copies=+w.mirror?around(+w.mirror,middle()):[p=>p]
+ str.gate=w.where==='on'&&work().layer?drawnOn(work().layer):null
+ str.behind=w.where==='under'&&!!work().layer&&![5,SMUDGE].includes(tool)
+ str.path=[];str.long=0
+ str.colors=ink.slice(1).match(/../g).map(x=>parseInt(x,16))
+ return str
+}
+function pixelsOf(str){
+ if(str.pixels)return
+ const canvas=document.createElement('canvas');canvas.width=256;canvas.height=448
+ str.mask=canvas.getContext('2d');str.pixels=str.mask.createImageData(256,448)
+}
+function paintTexels(str,from,to,film,foot=str.foot,size=1){
+ const gel=tool<2,guide=guideUI.guidedTip()&&tool!==5,twin=str.ways.mirror==='side'
  let altered=false
- if(!gel&&!str.colors){
-  str.colors=ink.slice(1).match(/../g).map(x=>parseInt(x,16))
-  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=448
-  str.mask=canvas.getContext('2d');str.pixels=str.mask.createImageData(256,448)
- }
- sweep(str.map,from,to,str.foot,(k,d,u)=>{
-  if(guide&&2*(k>>8)>frenchLimit((k&255)/255))return
+ if(!gel)pixelsOf(str)
+ const put=(k,d,u)=>{
+  if(guide&&2*(k>>8)>frenchLimit((k&255)/255)||str.gate&&!str.gate[k])return
   if(gel){
    const ridge=.04+.09*film.force
    str.field[k]=Math.max(str.field[k],film.depth*Math.min(1,d*5)*(.98-.12*u*u+ridge*Math.sin((k%256)*1.34)))
@@ -1129,13 +1220,110 @@ function paintTexels(from,to,film){
    rgba[i+3]=Math.max(rgba[i+3],tool===3?d*d*135:255*Math.min(1,d*10))
   }
   altered=true
- })
- if(!altered)return false
- if(!gel){
-  str.mask.putImageData(str.pixels,0,0)
-  str.c.clearRect(0,0,512,896);str.c.drawImage(str.mask.canvas,0,0,512,896)
  }
- return true
+ const f=size===1?foot:{...foot,rx:foot.rx*size,ry:foot.ry*size}
+ for(const turn of str.copies)sweep(str.map,turn(from),turn(to),f,twin?(k,d,u)=>{put(k,d,u);put(k^255,d,u)}:put)
+ return altered
+}
+function flatten(str){
+ if(!str.pixels)return
+ str.mask.putImageData(str.pixels,0,0)
+ str.c.clearRect(0,0,512,896);str.c.drawImage(str.mask.canvas,0,0,512,896)
+}
+const reachOf=str=>Math.min(3.4,Math.max(.8,str.foot.rx*5))
+// One more sample of the hand becomes paint on the nail.
+function draw(str,hand,film){
+ const w=str.ways,line=str.path,last=line.at(-1)
+ str.hand=hand
+ const at=last&&w.steady?follow(last.at,hand,w.steady):hand
+ if(last&&at===last.at)return false
+ const step=last?Math.hypot(at[0]-last.at[0],at[1]-last.at[1]):0
+ str.long+=step;line.push({at,film,foot:str.foot,long:str.long})
+ const size=q=>w.taper&&tool<5&&tool!==2?slim(q,1e9,reachOf(str)):1
+ const [a,b]=[line.at(-3),line.at(-2)]
+ if(!w.steady||!last)return paintTexels(str,last?.at||at,at,film,str.foot,size(str.long))
+ // The newest half waits for the next sample, so that the bend can be smooth.
+ const from=a||b,curve=arc(from.at,b.at,at);if(!a)curve.unshift(b.at)
+ let done=false;for(let i=1;i<curve.length;i++)done=paintTexels(str,curve[i-1],curve[i],film,str.foot,size(str.long))||done
+ return done
+}
+// The whole line once more: with both ends thin, or straightened.
+function redraw(str,points){
+ str.field.fill(0);str.pixels?.data.fill(0)
+ const w=str.ways,parts=points?[points.map(at=>({at,film:str.path.at(-1).film,foot:str.foot}))]:str.runs
+ for(const run of parts){
+  const all=lengthOf(run.map(p=>p.at)),bends=w.steady&&!points&&run.length>2
+  let dots=run.map(p=>p.at),info=run
+  if(bends){
+   dots=[run[0].at];info=[run[0]]
+   for(let i=1;i<run.length-1;i++)for(const q of arc(run[i-1].at,run[i].at,run[i+1].at)){dots.push(q);info.push(run[i])}
+   dots.push(run.at(-1).at);info.push(run.at(-1))
+  }
+  // Short pieces let the width change little by little.
+  let so=0
+  const thin=w.taper&&tool<5&&tool!==2,near=reachOf(str)
+  if(dots.length===1)paintTexels(str,dots[0],dots[0],info[0].film,info[0].foot)
+  for(let i=1;i<dots.length;i++){
+   const [a,b]=[dots[i-1],dots[i]],d=Math.hypot(b[0]-a[0],b[1]-a[1]),n=thin?Math.max(1,Math.ceil(d/.3)):1
+   for(let k=0;k<n;k++){
+    const p=t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],mid=so+d*(k+.5)/n
+    paintTexels(str,p(k/n),p((k+1)/n),info[i].film,info[i].foot,thin?slim(mid,all-mid,Math.min(near,all*.45)):1)
+   }
+   so+=d
+  }
+ }
+}
+// A brush that leaves the nail and comes back starts a new run of the same stroke.
+function lift(str){if(str.path?.length){(str.runs??=[]).push(str.path);str.path=[];str.long=0}}
+function rest(str){
+ clearTimeout(str.resting)
+ if(!str.ways?.tidy||tool>5||tool===2||str.runs?.length||str.neat)return
+ str.resting=setTimeout(()=>{
+  if(stroke!==str||!str.path.length)return
+  const shape=tidy([...str.path.map(p=>p.at),str.hand]);if(!shape)return
+  str.neat=shape;redraw(str,shape.points);showStroke(str)
+  note({line:'まっすぐに整えました',circle:'円に整えました',oval:'だ円に整えました'}[shape.kind])
+ },620)
+}
+// Colours already on the nail are pushed along by the finger.
+function smudge(str,x,y,film){
+ const f=str.foot,at=texFoot(x,y,f),last=str.smear;str.smear={x,y}
+ if(!last)return false
+ const c=str.layer.getContext('2d'),d=Math.hypot(x-last.x,y-last.y),n=Math.min(60,Math.ceil(d/Math.max(2,at.rx*.22)))
+ const w=Math.ceil(at.rx*2),h=Math.ceil(at.ry*2),patch=str.patch??=document.createElement('canvas')
+ const push=(ax,ay,bx,by)=>{
+  patch.width=w;patch.height=h;const p=patch.getContext('2d')
+  p.drawImage(str.layer,at.rx-ax,at.ry-ay)
+  p.globalCompositeOperation='destination-in';p.setTransform(at.rx,0,0,at.ry,at.rx,at.ry)
+  const g=p.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,'#000');g.addColorStop(.45,'#000c');g.addColorStop(1,'#0000');p.fillStyle=g;p.fillRect(-1,-1,2,2)
+  c.globalAlpha=.25+.65*$('flow').value/100;c.drawImage(patch,bx-at.rx,by-at.ry);c.globalAlpha=1
+ }
+ for(let i=0;i<n;i++){
+  const p=k=>[last.x+(x-last.x)*k/n,last.y+(y-last.y)*k/n],[ax,ay]=p(i),[bx,by]=p(i+1)
+  push(ax,ay,bx,by);if(str.ways.mirror==='side')push(512-ax,ay,512-bx,by)
+ }
+ return n>0
+}
+// The size of a round tip in points of the picture at this place of the nail.
+function texFoot(x,y,f){
+ const p=getHand().spec[id],a=outer(),u=(under?-1:1)*(2*x/512-1),v=1-y/896
+ const surf=(w,t)=>surface(p,a.naturalBase?2:a.j,a.E,w,t,!a.naturalBase)
+ return {rx:512*f.rx/Math.max(1,surf(1,v)[0]-surf(-1,v)[0]),ry:896*f.ry/Math.max(1,surf(u,1)[1]-surf(u,0)[1])}
+}
+function fillAt(str,x,y){
+ pixelsOf(str)
+ const m=document.createElement('canvas');m.width=256;m.height=448
+ const c=m.getContext('2d',{willReadFrequently:true});c.drawImage(str.base,0,0,256,448);if(work().layer)c.drawImage(work().layer,0,0,256,448)
+ const area=flood(c.getImageData(0,0,256,448).data,256,448,Math.min(255,Math.floor(x/2)),Math.min(447,Math.floor(y/2)),str.map.valid);m.width=0
+ let n=0
+ for(let k=0;k<count;k++)if(area[k]&&(!str.gate||str.gate[k])){n++;str.pixels.data.set([...str.colors,255],4*k)}
+ flatten(str);return n>0
+}
+// The colour under the finger, as it is seen on the nail.
+function colourAt(x,y){
+ const px=solo.material.map.image.getContext('2d').getImageData(Math.max(0,Math.min(509,Math.round(x)-1)),Math.max(0,Math.min(893,Math.round(y)-1)),3,3).data,sum=[0,0,0]
+ for(let i=0;i<36;i++)if(i%4<3)sum[i%4]+=px[i]/9
+ return '#'+sum.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('')
 }
 function fileStroke(xy,prev){
  const p=getHand().spec[id],s=work()
@@ -1159,6 +1347,7 @@ function fileStroke(xy,prev){
 }
 function trace(e){
  const str=stroke;str.pointer=e
+ if(str.action==='sight'){sight(str,e);return}
  if(str.rise){
   str.from??=[e.clientX,e.clientY]
   const fresh=(str.parts||str.list)?.length>((str.parts?work().parts:work().seals)?.length||0)
@@ -1167,8 +1356,12 @@ function trace(e){
  const active=str.insideStage=pointerCursor(e,str)
  if(str.action==='aim'){alignPlaced=true;return}
  const ray=pointerRay(),hit=active?hitNail(ray):null
- if(str.action==='sheet'){seals.touch(str,isFace(hit)?{x:hit.uv.x,y:hit.uv.y}:null);return}
- if(str.action==='parts'){if(active)rackUI.trace(str,ray,isFace(hit)?hit:null,e);return}
+ if(str.action==='sheet'||str.action==='parts'){
+  const next=str.action==='sheet'?seals.touch(str,isFace(hit)?{x:hit.uv.x,y:hit.uv.y}:null):active?rackUI.trace(str,ray,isFace(hit)?hit:null,e):null
+  if(next==='sight'){stroke=null;startSight(e)}
+  return
+ }
+ if(str.action==='pick'){if(isFace(hit)){str.colour=colourAt(hit.uv.x*512,hit.uv.y*896);$('footprint').style.background=str.colour}return}
  if(!isFace(hit)&&active&&str.action==='art'&&desk.tool()==='magnet'){
   const p=getHand().spec[id],l=solo.worldToLocal(ray.ray.origin.clone().setZ(0))
   const x=512*(.5+(under?-1:1)*l.x*1000/p.W),y=896*(1-l.y*1000/(p.L+outer().E))
@@ -1182,7 +1375,7 @@ function trace(e){
   str.foot=footprint(currentFilm(str,e));fileStroke(xy,str.prevXY);str.prevXY=xy;str.time=e.timeStamp
   return
  }
- if(!isFace(hit)){if(str.action==='art'&&str.p)str.left=true;str.last=null;str.prevXY=null;str.foot=null;return}
+ if(!isFace(hit)){if(str.action==='art'&&str.p)str.left=true;if(str.action==='draw')lift(str);str.smear=str.last=null;str.prevXY=null;str.foot=null;return}
  const x=hit.uv.x*512,y=hit.uv.y*896
  const mat=solo.matrixWorld.elements,g=solo.geometry
  const xy=[(hit.point.x-mat[12])*1000,(hit.point.y-mat[13])*1000]
@@ -1194,12 +1387,9 @@ function trace(e){
  const film=currentFilm(str,e)
  str.foot=footprint(film)
  if(str.action==='art'){
-   const p=getHand().spec[id],a=outer(),f=str.foot
-   const u=(under?-1:1)*(2*x/512-1),v=1-y/896
-   const surf=(w,t)=>surface(p,a.naturalBase?2:a.j,a.E,w,t,!a.naturalBase)
-   const width=Math.max(1,surf(1,v)[0]-surf(-1,v)[0]),span=Math.max(1,surf(u,1)[1]-surf(u,0)[1])
+   const tex=texFoot(x,y,str.foot)
    const factor=desk.tool()==='spray'?.25+.015*+$('sprayGap').value:1
-   desk.paint(str,{x,y,breakBefore:!!str.left,rx:512*f.rx/width/factor,ry:896*f.ry/span/factor,force:film.force,speed:str.speed});str.left=false
+   desk.paint(str,{x,y,breakBefore:!!str.left,rx:tex.rx/factor,ry:tex.ry/factor,force:film.force,speed:str.speed});str.left=false
    return
  }
  if(str.action==='draw'&&tool===6){fileStroke(xy,prev);return}
@@ -1212,26 +1402,45 @@ function trace(e){
   if(str.targets.length)guideUI.runStroke(str,x,y)
   return
  }
- if(!paintTexels(from,xy,film))return
+ if(tool===FILL){if(!str.mark&&fillAt(str,x,y)){str.mark=true;showStroke(str)}return}
+ if(tool===SMUDGE){if(smudge(str,x,y,film)){str.mark=true;showStroke(str)}return}
+ if(str.neat){
+  // The end of a straightened line still follows the hand.
+  if(str.neat.kind==='line'){str.neat.points[1]=xy;redraw(str,str.neat.points);showStroke(str)}
+  return
+ }
+ const still=str.still&&Math.hypot(e.clientX-str.still[0],e.clientY-str.still[1])<5;if(!still){str.still=[e.clientX,e.clientY];rest(str)}
+ if(!draw(str,xy,film))return
  str.mark=true
+ showStroke(str)
+}
+function showStroke(str){
+ const old=str.old||work().layer
+ const film=str.path?.at(-1)?.film
  if(tool<2){
-  $('film').textContent=Math.round(str.speed)+' mm/s ・ 約'+Math.round(film.depth)+' µm'
-  str.layer=filmLayer(str.field,work().layer,ink,0,str.layer)
- }else{
-  $('film').textContent=''
+  $('film').textContent=Math.round(str.speed)+' mm/s ・ 約'+Math.round(film?.depth||0)+' µm'
+  str.layer=filmLayer(str.field,old,ink,0,str.layer,str.behind)
+ }else if(tool!==SMUDGE){
+  $('film').textContent='';flatten(str)
   const layer=str.layer.getContext('2d');layer.clearRect(0,0,512,896)
-  if(work().layer)layer.drawImage(work().layer,0,0)
+  if(old)layer.drawImage(old,0,0)
   layer.save();layer.globalAlpha=$('flow').value/100
   if(tool===5)layer.globalCompositeOperation='destination-out'
+  else if(str.behind)layer.globalCompositeOperation='destination-over'
   layer.drawImage(str.c.canvas,0,0);layer.restore()
  }
  const tx=solo.material.map,cc=tx.image.getContext('2d');cc.clearRect(0,0,512,896);cc.drawImage(str.base,0,0);cc.drawImage(str.layer,0,0)
  overStroke(cc,work().seals,ratio(),...strokeHole(str));tx.needsUpdate=true
 }
+let nothing
+const blankHole=()=>nothing??=Object.assign(document.createElement('canvas'),{width:256,height:448})
 // What the stroke itself covers, without the drawing below it.
-const strokeHole=str=>tool<2?[str.layer.mask,1]:[str.c.canvas,$('flow').value/100]
+const strokeHole=str=>str.behind||tool===SMUDGE?[blankHole()]:tool<2?[str.layer.mask,1]:[str.c.canvas,$('flow').value/100]
 function finishStroke(){
  if(!stroke)return
+ clearTimeout(stroke.resting)
+ if(stroke.action==='sight'){endSight(stroke);return}
+ if(stroke.action==='pick'){const c=stroke.colour;stroke=null;picking=false;$('footprint').style.background='';if(c)useInk(c);refreshTools();return}
  if(stroke.action==='art'){const str=stroke;stroke=null;desk.finish(str);if(str.base)str.base.width=0;render=true;return}
  if(stroke.action==='sheet'){seals.finish(stroke);stroke=null;render=true;return}
  if(stroke.action==='parts'){rackUI.finish(stroke);stroke=null;render=true;return}
@@ -1261,8 +1470,17 @@ function finishStroke(){
   render=true;stroke=null;return
  }
  if(stroke.mark){
+  const str=stroke
+  if(!str.neat&&tool<6){
+   // The string is pulled in at the end, so the line reaches the finger.
+   const last=str.path.at(-1)
+   if(last&&str.ways.steady&&str.hand!==last.at)str.path.push({...last,at:str.hand})
+   if(str.ways.taper&&tool!==2||str.ways.steady){lift(str);redraw(str)}
+   flatten(str)
+   if(tool>1)showStroke(str)
+  }
   const hole=strokeHole(stroke)
-  if(tool<2)stroke.layer=filmLayer(stroke.field,work().layer,ink,Math.round(24/Math.sqrt(+$('eta').value)))
+  if(tool<2)stroke.layer=filmLayer(stroke.field,work().layer,ink,Math.round(24/Math.sqrt(+$('eta').value)),null,str.behind)
   else if(work().layer?.heightMap){
    let h=stroke.layer.heightMap=work().layer.heightMap.slice()
    if(tool===5){
@@ -1273,55 +1491,238 @@ function finishStroke(){
     }
    }
   }
-  if(work().layer?.optics){
+  if(work().layer?.optics&&(stroke.behind||tool===SMUDGE))stroke.layer.optics=work().layer.optics
+  else if(work().layer?.optics){
    const mask=tool<2?stroke.field.map(v=>v>0?255:0):stroke.pixels?.data.filter((_,i)=>i%4===3)
    stroke.layer.optics=optical(work().layer.optics,'paint',{kind:tool===4?'glitter':'clear',mask,color:ink})
   }
-  saveState();paintOver(...hole);commitLayer(stroke.layer)
+  saveState();if(!stroke.behind&&tool!==SMUDGE)paintOver(...hole);commitLayer(stroke.layer)
  }
  stroke=null
 }
+const actionNow=()=>seals.active()?'sheet':partsMode?'parts':align?'aim':artMode?'art':guideUI.gesture()
+function start(e,action,shift,careful){
+ quiet()
+ stroke={action,pointer:e,distance:0,speed:10,id:e.pointerId,careful,...shift}
+ // A sticker or an ornament is taken hold of where the finger is. A new one rises
+ // above the finger as soon as it is dragged, so that it stays in sight.
+ if(action==='parts'||action==='sheet'&&seals.quick()){stroke.rise=stroke.dy;stroke.dy=0}
+ if(action==='draw'&&tool!==6||action==='art'&&desk.tool()!=='magnet'){
+  const base=polish({...look(),layer:null,seals:null},false,ratio())
+  stroke.base=base.image;base.dispose()
+  if(action==='draw')setUp(Object.assign(stroke,{field:new Float32Array(count),c:sheet().getContext('2d'),layer:sheet()}))
+  if(action==='draw'&&tool===SMUDGE){if(work().layer)stroke.layer=copyLayer(work().layer);else note('なじませる絵がまだありません。先に色を塗ってください')}
+ }
+ trace(e)
+}
+const shiftTo=(e,q)=>{const b=stage.getBoundingClientRect();return {dx:q.u-(e.clientX-b.left)/b.width,dy:q.v-(e.clientY-b.top)/b.height}}
+let second=null
 stage.addEventListener('pointerdown',e=>{
  if(mode!==3||turn||!solo||guideUI.gesture()==='camera'||artMode&&!desk.drawable())return
  if(stroke){
+  // While aiming, a second finger that only taps puts the brush or the part down.
+  if(e.pointerType==='touch'&&sighting()&&stroke.pointer.pointerType==='touch'&&!second&&!taps?.still){
+   second={id:e.pointerId,at:e.timeStamp,x:e.clientX,y:e.clientY,e};e.stopImmediatePropagation();return
+  }
   // The second contact changes a tentative stroke into a camera gesture.
   pts.set(stroke.id,stroke.pointer)
+  if(second){pts.set(second.id,second.e);second=null}
   cancelTouch()
   return
  }
  if(pts.size)return
  e.stopImmediatePropagation()
  stage.setPointerCapture(e.pointerId)
- const action=seals.active()?'sheet':partsMode?'parts':align?'aim':artMode?'art':guideUI.gesture()
- stroke={action,pointer:e,distance:0,speed:10,id:e.pointerId}
- const locked=anchor&&action!=='parts'&&action!=='sheet'
- Object.assign(stroke,pointShift(e.pointerType,stage.getBoundingClientRect(),locked,cursor,e.clientX,e.clientY))
- // A sticker or an ornament is taken hold of where the finger is. A new one rises
- // above the finger as soon as it is dragged, so that it stays in sight.
- if(action==='parts'||action==='sheet'&&seals.quick()){stroke.rise=stroke.dy;stroke.dy=0}
- if(locked)anchor=false
- if(action==='draw'&&tool!==6||action==='art'&&desk.tool()!=='magnet'){
-  const base=polish({...look(),layer:null,seals:null},false,ratio())
-  stroke.base=base.image;base.dispose()
-  if(action==='draw')Object.assign(stroke,{field:new Float32Array(count),c:sheet().getContext('2d'),layer:sheet()})
- }
- trace(e)
+ const careful=sighting()&&e.pointerType!=='mouse',action=picking?'pick':actionNow()
+ if(careful&&!armed&&(action==='draw'||action==='art')){startSight(e);return}
+ const locked=(anchor||armed)&&!['parts','sheet','pick'].includes(action)
+ if(locked)anchor=armed=false
+ start(e,action,pointShift(e.pointerType,stage.getBoundingClientRect(),locked,cursor,e.clientX,e.clientY),careful)
+ aimBar()
 },true)
 stage.addEventListener('pointermove',e=>{
+ if(second?.id===e.pointerId){
+  e.stopImmediatePropagation()
+  if(Math.hypot(e.clientX-second.x,e.clientY-second.y)>10&&stroke){
+   pts.set(stroke.id,stroke.pointer);pts.set(second.id,e);second=null;cancelTouch();prev=distance()
+  }
+  return
+ }
  if(stroke?.id===e.pointerId)trace(e)
- else if(!stroke&&!anchor&&!alignPlaced&&!turn&&!partsMode&&mode===3&&!pts.size&&!e.buttons&&e.pointerType!=='touch')pointerCursor(e)
+ else if(!stroke&&!anchor&&!armed&&!alignPlaced&&!turn&&mode===3&&!pts.size&&!e.buttons&&e.pointerType!=='touch'){
+  pointerCursor(e)
+  if(putting()&&canSight())aimHere()
+ }
 },true)
-for(let ev of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(ev,e=>{if(stroke?.id!==e.pointerId)return
+for(let ev of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(ev,e=>{
+ if(second?.id===e.pointerId){
+  const tap=ev==='pointerup'&&e.timeStamp-second.at<450;second=null;e.stopImmediatePropagation()
+  if(tap)press()
+  return
+ }
+ if(stroke?.id!==e.pointerId)return
  if(ev==='pointerup'){
   const prev=stroke.pointer
   if(e.clientX!==prev.clientX||e.clientY!==prev.clientY)trace(e)
   finishStroke();render=true
  }
- else{cancelTouch()}},true)
+ else{cancelTouch()}
+ aimBar()},true)
+// ---- aiming: the finger moves the sample from where it is, without covering it
+function screenAt(u,v){
+ scene.updateMatrixWorld(true);camera.updateMatrixWorld()
+ const g=solo.geometry,h=triangleAt(g.attributes.position.array,g.attributes.uv.array,g.index.array,Math.max(.004,Math.min(.996,u)),Math.max(.004,Math.min(.996,v)));if(!h)return null
+ const q=solo.localToWorld(V(...h.point)).project(camera);return {u:(1+q.x)/2,v:(1-q.y)/2}
+}
+const spot=()=>{const g=partsMode?rackUI.ghost():seals.active()?seals.ghost():null;return g?screenAt(g.u??g.x,g.v??g.y):null}
+function seekNail(){if(!isFace(hitNail(pointerRay())))cursor=screenAt(.5,.45)||cursor}
+function aimHere(){
+ const hit=hitNail(pointerRay());if(!isFace(hit))return false
+ if(partsMode)rackUI.aimAt(hit.uv.x,hit.uv.y);else if(seals.active())seals.aimAt(hit.uv.x,hit.uv.y)
+ render=true;return true
+}
+function startSight(e){
+ const from=putting()?spot()||cursor:(seekNail(),cursor)
+ stroke={action:'sight',pointer:e,id:e.pointerId,start:[e.clientX,e.clientY],from:{...from},insideStage:true};cursor={...from}
+ if(putting())aimHere()
+ aimBar();render=true
+}
+function sight(str,e){
+ const dx=e.clientX-str.start[0],dy=e.clientY-str.start[1],b=stage.getBoundingClientRect()
+ if(!str.moved&&Math.hypot(dx,dy)<6)return
+ str.moved=true
+ const was=cursor,clip=v=>Math.max(0,Math.min(1,v))
+ cursor={u:clip(str.from.u+dx/b.width),v:clip(str.from.v+dy/b.height)}
+ // Samples stay on the nail. A brush may start from outside of it.
+ if(putting()&&!aimHere()){cursor=was;str.from={...was};str.start=[e.clientX,e.clientY]}
+ askArt()
+ render=true
+}
+function endSight(str){
+ stroke=null
+ if(!str.moved){
+  const b=stage.getBoundingClientRect(),was=cursor
+  cursor={u:(str.start[0]-b.left)/b.width,v:(str.start[1]-b.top)/b.height}
+  if(putting()?!aimHere():!isFace(hitNail(pointerRay())))cursor=was
+ }
+ if(partsMode)rackUI.refresh()
+ askArt();aimBar();render=true
+}
+const dabbing=()=>artMode?desk.single():tool===2||tool===FILL
+// The button, or the second finger: put the part down, or lower and lift the brush.
+function press(){
+ if(!canSight()||turn)return
+ if(putting()){const held=stroke?.action==='sight'?stroke.pointer:null;stroke=null;if(partsMode)rackUI.put();else seals.put();if(held)startSight(held);aimBar();return}
+ if(stroke&&stroke.action!=='sight'){const e=stroke.pointer;finishStroke();startSight(e);return}
+ const e=stroke?.pointer,action=actionNow()
+ if(dabbing()){
+  const b=stage.getBoundingClientRect()
+  stroke=null
+  start({pointerId:e?.pointerId??-1,pointerType:'dab',clientX:b.left+cursor.u*b.width,clientY:b.top+cursor.v*b.height,timeStamp:performance.now()},action,{dx:0,dy:0})
+  finishStroke();if(e)startSight(e)
+ }else if(e){stroke=null;start(e,action,shiftTo(e,cursor))}
+ else{armed=!armed;if(armed)note('指を動かすと、この場所から'+(tool===6&&!artMode?'削れます':'描けます'))}
+ aimBar();render=true
+}
+{
+ const go=$('aimGo');let since=0
+ go.onpointerdown=e=>{e.preventDefault();since=e.timeStamp;press()}
+ // Held down with one hand while the other one draws, it lifts the brush when let go.
+ go.onpointerup=e=>{if(e.timeStamp-since>450&&stroke&&stroke.action!=='sight')press()}
+ go.onclick=e=>{if(!e.detail&&e.isTrusted)press()}
+}
+function aimBar(){
+ const bar=$('aimBar'),chosen=partsMode?rackUI.selection():seals.active()?!seals.ghost()&&!seals.whole():false
+ bar.hidden=!sighting()||turn||picking||!!chosen
+ if(bar.hidden)return
+ const working=stroke&&!['sight','parts','sheet'].includes(stroke.action),filing=tool===6&&!artMode
+ $('aimGo').textContent=partsMode?'ここに置く':seals.active()?'ここに貼る':working?(filing?'削るのを止める':'描くのを止める'):armed?'やめる':dabbing()?(tool===FILL&&!artMode?'ここを塗る':tool===2&&!artMode?'ここに点を打つ':'ここに付ける'):filing?'ここから削る':'ここから描く'
+ bar.classList.toggle('armed',armed||!!working)
+}
+// ---- the sample stroke: width, colour and strength before anything is painted
+let trialTimer,trialWait=0,trialKey=null,trialSize=''
+function quiet(){
+ clearTimeout(trialTimer);$('trialTag').hidden=true
+ cancelAnimationFrame(trialWait);trialWait=0
+ if(trialKey&&trialKey===solo){
+  phantom(solo,null);if(artMode)syncOptics(solo.material,veil(work().layer?.optics))
+  const c=solo.material.map.image.getContext('2d');c.clearRect(0,0,512,896);c.drawImage(solo.userData.trialBase,0,0)
+  if(work().layer)c.drawImage(work().layer,0,0)
+  overStroke(c,work().seals,ratio());solo.material.map.needsUpdate=true;render=true
+ }
+ trialKey=null
+}
+const drawing=()=>mode===3&&solo&&!stroke&&!turn&&!artMode&&!putting()&&!machine.active()&&!guideUI.session()&&tool<6
+const tagAt=(u,v,down)=>{
+ const at=screenAt(u,v),tag=$('trialTag');if(!at)return
+ tag.hidden=false;Object.assign(tag.style,{left:at.u*100+'%',top:'calc('+at.v*100+'% + '+Math.round(down)+'px)'})
+}
+// The same for the materials of the art tab. A stamp stays in sight while it is aimed.
+function trialArt(){
+ quiet()
+ if(mode!==3||!solo||turn||!artMode||guideUI.session()||stroke&&stroke.action!=='sight')return
+ const one=desk.single(),aims=sighting();scene.updateMatrixWorld(true)
+ let u=.5,v=.5
+ if(aims){const hit=hitNail(pointerRay());if(isFace(hit))[u,v]=[hit.uv.x,hit.uv.y]}
+ const f=footprint(currentFilm({speed:26,distance:4})),t=desk.tool(),factor=t==='spray'?.25+.015*+$('sprayGap').value:1
+ const points=Array.from({length:one?1:14},(_,i)=>{
+  const x=one?u*512:512*(.22+.56*i/13),y=one?v*896:896*(.5+.06*Math.sin(i/13*2*Math.PI)),q=texFoot(x,y,f)
+  return {x,y,rx:q.rx/factor,ry:q.ry/factor,force:.44,speed:26}
+ })
+ const made=desk.preview(points);if(!made)return
+ if(!solo.userData.trialBase){const t=polish({...look(),layer:null,seals:null},false,ratio());solo.userData.trialBase=t.image;t.dispose()}
+ if(made.part)phantom(solo,made.part)
+ else{
+  const c=solo.material.map.image.getContext('2d');c.clearRect(0,0,512,896);c.drawImage(solo.userData.trialBase,0,0);c.drawImage(made.next,0,0)
+  overStroke(c,work().seals,ratio());solo.material.map.needsUpdate=true;syncOptics(solo.material,veil(made.next.optics));made.next.width=0
+ }
+ trialKey=solo;render=true
+ tagAt(one?u:.5,one?v:.5,f.ry*stage.clientHeight/(camera.top-camera.bottom)/1000+14)
+ if(!(one&&aims))trialTimer=setTimeout(quiet,1900)
+}
+const askArt=()=>{if(artMode&&!trialWait)trialWait=requestAnimationFrame(()=>{trialWait=0;trialArt()})}
+for(const k of ['width','flow','aColor','aSecond','axis','accent','pattern','mat','sprayGap'])$(k).addEventListener('input',askArt)
+function trial(flash=false){
+ $('trial').hidden=!drawing();if(!drawing())return
+ const scale=stage.clientHeight/(camera.top-camera.bottom)/1000,key=[tool,ink,side,id,under,scale,$('width').value,$('flow').value,$('eta').value,$('force').value,$('angle').value,$('taper').checked,$('mirror').value,$('where').value].join()
+ if(key===trialSize&&!flash&&$('trial').dataset.done===String(solo.id))return
+ trialSize=key;$('trial').dataset.done=solo.id
+ quiet();scene.updateMatrixWorld(true)
+ if(!solo.userData.trialBase){const t=polish({...look(),layer:null,seals:null},false,ratio());solo.userData.trialBase=t.image;t.dispose()}
+ const g=solo.geometry,m=solo.matrixWorld.elements
+ const str=setUp({action:'trial',base:solo.userData.trialBase,field:new Float32Array(count),c:sheet().getContext('2d'),layer:sheet(),map:mapping(g.attributes.position.array,g.attributes.uv.array,g.index.array,m)})
+ str.gate=null;str.behind=false;str.ways.steady=0
+ // The drawing steps back for a moment, so that the sample can be told apart from it.
+ if(work().layer&&tool!==5){str.old=sheet();const c=str.old.getContext('2d');c.globalAlpha=.25;c.drawImage(work().layer,0,0)}
+ const [cx,cy]=middle(),W=getHand().spec[id].W,n=18
+ const film=currentFilm({speed:26,distance:4});str.foot=footprint(film)
+ str.path=Array.from({length:tool===2?1:n+1},(_,i)=>({at:tool===2?[cx,cy]:[cx+W*.58*(i/n-.5),cy+W*.12*Math.sin(i/n*2*Math.PI)],film,foot:str.foot}))
+ str.runs=[str.path];redraw(str)
+ const shown=solo.material.map.image.getContext('2d')
+ showStroke(str)
+ // The small picture beside the slider has the size the stroke has on the screen.
+ const box=$('trial'),c=box.getContext('2d'),perMm=2*scale,[tx,ty]=[texFoot(256,448,{rx:1,ry:1}).rx,texFoot(256,448,{rx:1,ry:1}).ry]
+ const w=box.width/perMm*tx,h=box.height/perMm*ty
+ c.fillStyle='#fff';c.fillRect(0,0,box.width,box.height);c.drawImage(solo.material.map.image,256-w/2,448-h/2,w,h,0,0,box.width,box.height)
+ str.layer.width=0;str.c.canvas.width=0;if(str.old)str.old.width=0
+ trialKey=solo
+ if(!flash){quiet();return}
+ tagAt(.5,.5,(.12*W+str.foot.ry+1)*scale+6)
+ trialTimer=setTimeout(quiet,1900)
+}
+for(const k of ['flow','eta','force','angle'])$(k).addEventListener(k==='eta'?'change':'input',()=>trial(true))
+$('pick').onclick=()=>{picking=!picking;armed=false;facingFront();refreshTools();if(picking)note('爪の上で、使いたい色を押してください')}
+function useInk(value){
+ let k=inks.findIndex(c=>c[1]===value)
+ if(k<0){inks.push([value,value]);if(inks.length>14)inks.splice(8,1);listInks()}
+ setInk(value);note('爪から色を取りました')
+}
 
 function cancelTouch(){
  const str=stroke;stroke=null
- cancelAnimationFrame(str.pending)
+ cancelAnimationFrame(str.pending);clearTimeout(str.resting);aimBar()
+ if(str.action==='sight'){render=true;return}
+ if(str.action==='pick'){picking=false;$('footprint').style.background='';refreshTools();return}
  if(str.preview)str.preview.width=0
  if(str.base)str.base.width=0
  if(str.action==='rub')guideUI.rollback(str)
@@ -1485,13 +1886,15 @@ const photograph=showcase({renderer,scene,names,load,title:()=>room==='make'?met
 })
 // Works are kept without a save button. Every change is written a moment later.
 const lib=library(),prepared=new Map()
-let workId=null,meta=null,saveTimer=0,unsaved=false,saving=Promise.resolve(true),visit=0
+let workId=null,meta=null,saveTimer=0,waiting=0,unsaved=false,saving=Promise.resolve(true),visit=0,opening=-1
 const lesson={sel:{R:fresh(),L:fresh()},side:'R',id:1}
 const guide=coach({$,host:$('stage'),at:()=>room==='make',drawn:()=>!!outer().layer,fit:size})
 function saveNote(text){$('saved').textContent=text;$('workName').textContent=meta?.name||'新しい作品'}
 function touched(){
  if(room!=='make'||!workId)return
- unsaved=true;saveNote('保存中…');clearTimeout(saveTimer);saveTimer=setTimeout(saveWork,900)
+ // Someone who never pauses still gets a saved work every five seconds.
+ if(!unsaved)waiting=performance.now()
+ unsaved=true;saveNote('保存中…');clearTimeout(saveTimer);saveTimer=setTimeout(saveWork,Math.max(0,Math.min(900,waiting+5000-performance.now())))
 }
 function saveWork(){
  clearTimeout(saveTimer)
@@ -1539,7 +1942,7 @@ async function leaveSpace(){
 }
 async function openWork(key){
  if(room==='make'&&workId===key)return
- const my=++visit
+ const my=opening=++visit
  $('load').hidden=false
  await leaveSpace();await saving
  if(my!==visit)return
@@ -1563,6 +1966,7 @@ async function openWork(key){
  room='make';workId=key;unsaved=false
  meta=m||{id:key,name:o.name||'',created:Date.now()}
  saveNote(m?'保存済み':'')
+ opening=-1
  await putDesign(next,{side:o.side||m?.side,id:o.id,all:o.id==null})
  if(o.sel)touched()
  if(o.coach){foldPanel(false);guide.start()}

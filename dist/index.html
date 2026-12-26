@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Nail Studio ｜ オリジナルネイルを作る</title><link rel="stylesheet" href="style.css?v=12"><meta name="theme-color" content="#fcf9f8"></head>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Nail Studio ｜ オリジナルネイルを作る</title><link rel="stylesheet" href="style.css?v=13"><meta name="theme-color" content="#fffcfb"></head>
 <body><header><div class="logo"><svg viewBox="0 0 38 38" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M18 32C7 30 3 20 5 12c9 2 13 8 13 20Zm2 0c11-2 15-12 13-20-9 2-13 8-13 20ZM13 16C13 10 16 5 19 3c3 2 6 7 6 13M19 11v15"/></svg><span>Nail Studio</span></div>
 <button id="back"><i data-icon="back"></i><span>トップ</span></button><h1 id="place"></h1><button id="workTitle" aria-haspopup="dialog" aria-label="作品の名前を変える"><b id="workName"></b><small id="saved"></small></button>
 <div class="tools"><button id="moreToggle" aria-label="その他のメニュー" aria-expanded="false" aria-controls="more"><i data-icon="more"></i></button><div id="more"><button id="helpOpen" aria-haspopup="dialog"><i data-icon="help"></i>使い方</button><button id="reset"><i data-icon="reset"></i>最初に戻す</button></div><button id="openShoot" class="primary" aria-haspopup="dialog" aria-label="仕上がりを撮影"><i data-icon="camera"></i>撮影</button></div></header>
@@ -7,14 +7,15 @@
 <div class="doors"><button id="startNew" class="door" aria-describedby="makeAbout"><span id="makeDoor"></span><b>作る</b><small id="makeAbout">新しいネイルを最初から作る</small></button><button id="goLearn" class="door" aria-describedby="learnAbout"><span id="learnDoor"></span><b>学ぶ</b><small id="learnAbout">使い方とお手本を見る</small></button></div>
 <button id="resume" hidden><i data-icon="brush"></i><span>「<b id="resumeName"></b>」の続きを作る</span></button>
 <div class="pageHead"><h2>作品一覧</h2><span id="workCount"></span></div>
+<div id="worksNote" role="note"><i data-icon="save"></i><div><b id="worksWarn"></b><p id="worksWhy"></p><p id="worksHow"></p></div></div>
 <p id="worksEmpty" hidden>まだ作品はありません。「作る」で始めると、自動でここに並びます。</p>
-<div id="worksList" class="cards"></div><p id="worksNote" class="small" hidden></p>
+<div id="worksList" class="cards"></div>
 </section>
 <section id="learn" class="page">
 <nav id="learnNav" aria-label="学ぶの中身"><button data-to="learnFilms">動画</button><button data-to="learnHelp">使い方</button><button data-to="learnSamples">お手本</button><button data-to="learnMore">練習・図鑑</button></nav>
 <h2 id="learnFilms">動画で見る</h2>
-<div class="films"><figure><div class="film"><video id="guideFilm" playsinline preload="metadata" poster="guide.webp?v=12" src="guide.mp4?v=12" aria-label="使い方の動画"></video><button class="filmPlay" aria-label="使い方の動画を再生"><svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button></div><figcaption><b>使い方</b><span id="guideLength"></span><p>形を選ぶところから、写真に残すところまでを順番に見られます。</p></figcaption></figure>
-<figure><div class="film"><video id="techniqueFilm" playsinline preload="metadata" poster="technique.webp?v=12" src="technique.mp4?v=12" aria-label="テクニックの動画"></video><button class="filmPlay" aria-label="テクニックの動画を再生"><svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button></div><figcaption><b>テクニック</b><span id="techniqueLength"></span><p>10本の爪を、ぼかし・磁石・立体パーツ・シールなど、1本ずつ別の技で仕上げます。</p></figcaption></figure></div>
+<div class="films"><figure><div class="film"><video id="guideFilm" playsinline preload="metadata" poster="guide.webp?v=13" src="guide.mp4?v=13" aria-label="使い方の動画"></video><button class="filmPlay" aria-label="使い方の動画を再生"><svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button></div><figcaption><b>使い方</b><span id="guideLength"></span><p>形を選ぶところから、写真に残すところまでを順番に見られます。</p></figcaption></figure>
+<figure><div class="film"><video id="techniqueFilm" playsinline preload="metadata" poster="technique.webp?v=13" src="technique.mp4?v=13" aria-label="テクニックの動画"></video><button class="filmPlay" aria-label="テクニックの動画を再生"><svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button></div><figcaption><b>テクニック</b><span id="techniqueLength"></span><p>10本の爪を、ぼかし・磁石・立体パーツ・シールなど、1本ずつ別の技で仕上げます。</p></figcaption></figure></div>
 <h2 id="learnHelp">使い方</h2>
 <button id="startCoach" class="primary wide"><b>さわりながら覚える</b><span>案内に沿って、1つ目の作品を作ります</span></button>
 <div id="helpList" class="help"></div>
@@ -150,9 +151,9 @@
 <div class="line"><button id="pickA">色 A</button><input type="color" id="aMix" aria-label="色A"><input id="ratio" type="range" min="0" max="100" aria-label="色Bの割合"><input type="color" id="bMix" aria-label="色B"><button id="pickB">色 B</button></div>
 <p>色 A か B を選び、下のパレットで色を入れ替えます。</p><div id="tray"></div>
 <p>写真や色番号で選んだ色は、そのまま使えます。「2色で近づける」を押すと、近い2色と割合を自動で探します。光の吸収と散乱を3色で近似します。色差は0に近いほど画面の目標色に近くなります。撮影時の照明や顔料によって、実物のジェルの発色とは異なります。</p></div></dialog>
-<dialog id="book"><div class="btop"><div class="line"><h1>ネイル図鑑</h1><button id="close" aria-label="閉じる">×</button></div><input id="search" type="search" placeholder="技法・形・道具を検索" aria-label="図鑑を検索"><div id="filters" class="seg"><button class="on">爪の形</button><button>技術・アート</button><button>器具・材料</button><button>安全</button></div></div><div id="items"></div></dialog>
+<dialog id="book"><div class="btop"><div class="line"><h1>ネイル図鑑</h1><button id="close">閉じる</button></div><input id="search" type="search" placeholder="技法・形・道具を検索" aria-label="図鑑を検索"><div id="filters" class="seg"><button class="on">爪の形</button><button>技術・アート</button><button>器具・材料</button><button>安全</button></div></div><div id="items"></div></dialog>
 <dialog id="shoot" aria-labelledby="shotTitle">
-<div class="line"><h1 id="shotTitle">仕上がりを撮影</h1><button id="endShoot" aria-label="撮影を閉じる">×</button></div>
+<div class="line"><h1 id="shotTitle">仕上がりを撮影</h1><button id="endShoot">閉じる</button></div>
 <div class="shootGrid"><div class="plate"><img id="photograph" alt="仕上がったネイル"><p id="shotStatus" role="status"></p></div>
 <div class="shootChoices">
 <h2>ポーズ</h2><div id="frames" class="row"></div>
@@ -160,4 +161,4 @@
 <h2>光の当たり方</h2><div id="shotAngle"></div>
 <h2>背景</h2><div id="tones"></div>
 </div><div class="shotSave"><a id="saveShot" download>写真を保存</a><button id="shareShot" hidden>写真に入れる・送る</button></div></div></dialog>
-<script src="./studio.js?v=12"></script></body></html>
+<script src="./studio.js?v=13"></script></body></html>

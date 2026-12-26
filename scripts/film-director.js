@@ -168,7 +168,7 @@ const films={guide,technique:[
   set('text','透明な層を2回重ねて守ります');await stroke(loop,14);await stroke(loop,12);await tap('#sealNext',8);await look()},
  async()=>{caption(10,'かすれ筆','縦と横の線を重ねて、布の織り目に');await tab(1);await finger(5);await tap(kid('colors',1));await tab(3);await technique(16,{speed:.6})},
  async()=>{caption('','10本そろいました','手全体で見てから、撮影します');await tab(0);await frame(14);await tap(kid('lr',0),0);await until(()=>$('load').hidden,'右手');await frame(18)
-  await tap('#openShoot',0);await photo();caption('','ポーズを選びます','光と背景も変えられます');await photo(3);await photo(2);await tap(kid('tones',1),0);await photo(6)},
+  await tap('#openShoot',0);await photo();caption('','ポーズを選びます','光と背景も変えられます');await photo(3);await photo(2);await tap(kid('tones',2),0);await photo(6)},
  async()=>{await finale('10本、完成','どの技も「作る」の中で使えます',100)}
 ]}
 window.play=async(name,from,to)=>{

@@ -1,5 +1,14 @@
-<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Nail Studio 第12版｜実装計画と検証結果</title><style>
-body{font:16px/1.82 -apple-system,BlinkMacSystemFont,sans-serif;margin:auto;max-width:840px;background:#fcf8f6;color:#382d34;padding:24px 5vw 80px;overflow-wrap:anywhere}a{color:#91345c;text-underline-offset:4px}h1{font:600 1.48rem/1.55 serif;color:#60213c;margin:25px 0}h2{font-size:1.13rem;line-height:1.6;margin-top:28px}header{letter-spacing:.09em;color:#853552;font-weight:650;border-bottom:1px solid #dfc5ca;padding-bottom:16px}section{border-top:1px solid #dfc5ca;margin-top:28px;padding-top:10px}table{border-collapse:collapse;width:100%;font-size:.93rem}td,th{padding:10px;border:1px solid #ebd5da;text-align:left}th{background:#f3e3e8}details{border-top:1px solid #eddadd;padding:12px 0}summary{color:#782744;cursor:pointer;font-weight:600}nav{display:flex;gap:15px;flex-wrap:wrap}li{margin-bottom:10px}#qa{background:white;border:1px solid #ebd5da;border-radius:16px;padding:0 19px}strong{color:#782744} @media(max-width:600px){table,tbody,tr,td{display:block}thead{display:none}tr{margin-bottom:15px}td:first-child{background:#f4e5e9;font-weight:650}#qa{padding:0 12px}td{font-size:.95rem}td{border-bottom:0}td:last-child{border-bottom:1px solid #ebd5da}}</style><header>NAIL STUDIO　 /　11</header><p><a href="./">施術画面に戻る</a></p><nav><a href="#plan">実装計画</a><a href="#qa">検証結果</a><a href="#arts">44種の工程</a><a href="#research">調査資料</a></nav><div id="plan"><h1>Nail Studio 第12版　使いづらい所を直す</h1>
+<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Nail Studio 第13版｜実装計画と検証結果</title><style>
+body{font:16px/1.82 -apple-system,BlinkMacSystemFont,sans-serif;margin:auto;max-width:840px;background:#fcf8f6;color:#382d34;padding:24px 5vw 80px;overflow-wrap:anywhere}a{color:#91345c;text-underline-offset:4px}h1{font:600 1.48rem/1.55 serif;color:#60213c;margin:25px 0}h2{font-size:1.13rem;line-height:1.6;margin-top:28px}header{letter-spacing:.09em;color:#853552;font-weight:650;border-bottom:1px solid #dfc5ca;padding-bottom:16px}section{border-top:1px solid #dfc5ca;margin-top:28px;padding-top:10px}table{border-collapse:collapse;width:100%;font-size:.93rem}td,th{padding:10px;border:1px solid #ebd5da;text-align:left}th{background:#f3e3e8}details{border-top:1px solid #eddadd;padding:12px 0}summary{color:#782744;cursor:pointer;font-weight:600}nav{display:flex;gap:15px;flex-wrap:wrap}li{margin-bottom:10px}#qa{background:white;border:1px solid #ebd5da;border-radius:16px;padding:0 19px}strong{color:#782744} @media(max-width:600px){table,tbody,tr,td{display:block}thead{display:none}tr{margin-bottom:15px}td:first-child{background:#f4e5e9;font-weight:650}#qa{padding:0 12px}td{font-size:.95rem}td{border-bottom:0}td:last-child{border-bottom:1px solid #ebd5da}}</style><header>NAIL STUDIO　 /　11</header><p><a href="./">施術画面に戻る</a></p><nav><a href="#plan">実装計画</a><a href="#qa">検証結果</a><a href="#arts">44種の工程</a><a href="#research">調査資料</a></nav><div id="plan"><h1>Nail Studio 第13版　仕上がりを確かめやすくする</h1>
+<p>爪を白い背景で見て、選んだ色のとおりに確かめられるようにしました。</p>
+<ul>
+<li>指と爪の画面、作品一覧、お手本、写真の最初の背景を白にしました。写真の背景は、これまでの4色にも替えられます。</li>
+<li>爪の塗りが、選んだ色より明るく映らないようにしました。白い爪も、丸みとツヤが見えます。</li>
+<li>自爪のまわりに皮膚をかぶせ、爪が指から浮いて見えないようにしました。付け爪の下の自爪は短くします。</li>
+<li>作品一覧の上に、写真でも保存するようすすめる注意を出します。</li>
+<li>ボタンの見た目を、役割ごとにそろえました。</li>
+</ul>
+<h1>Nail Studio 第12版　使いづらい所を直す</h1>
 <p>作品が思わぬ形で変わること、次に何をすればよいか分からないこと、手間がかかることを、この順に直しました。</p>
 <ul>
 <li>スマホでは、色・筆・形・アート・パーツを横に動かす列に並べ、縦にめくる量を減らしました。</li>
@@ -146,7 +155,42 @@ body{font:16px/1.82 -apple-system,BlinkMacSystemFont,sans-serif;margin:auto;max-
 OPI French Illusion は土台と先端の固定を分け、Magnet Ombre Effect は左右の色を固定前になじませる。Daily Charme Blooming Gel は未硬化の下地で広がり、Maniology は版から拾って移す。操作用の距離や時間、強度、判定幅は近似。化学反応や製品の安全性を予測するものではない。</p>
 </details>
 </details>
-</div><section id="qa"><h1>第12版の検証結果</h1>
+</div><section id="qa"><h1>第13版の検証結果</h1>
+<p>背景、塗りの明るさ、手のモデル、注意書き、ボタンを変えました。付け爪の形状、材料、工程の判定は変えていません。</p>
+<p><strong>自爪が浮いて見えた理由。</strong> 爪の縁が皮膚より約0.3 mm高く、縁にかぶる皮膚がありませんでした。先のほうでは、指の肉が爪より2〜3 mm下がり、すき間も空いていました。<code>scripts/nailfold.mjs</code> で根元と両脇に皮膚をかぶせ、指先の肉を爪の裏まで上げました。付け爪の下では、自爪の先を約2 mm短く見せます（<code>src/bed.mjs</code>）。</p>
+<p><strong>色が明るく映っていた理由。</strong> 爪に当たる光の合計が強く、<code>#a93558</code> を選ぶと画面では <code>#dc4a73</code> になっていました。白は光が振り切れて、形もツヤも見えませんでした。塗りの部分だけ光を弱めました。金属やミラーの反射は変えていません。同じ作品でも、第12版より落ち着いた色に見えます。</p>
+<table>
+<thead>
+<tr>
+<th>検査</th>
+<th>結果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>スマホの操作</td>
+<td>390×664、320×500、750×330、768×950の画面で、第12版の202件と今回の20件が通りました。</td>
+</tr>
+<tr>
+<td>今回の変更</td>
+<td><code>tests/phone.mjs look</code> の20件が通りました。白い背景、4色の見え方、白い爪の縁、自爪の長さ、注意書きの位置、ボタンの大きさと文字の見分けやすさを調べます。選んだ色と画面の色の差は、赤・緑・青のどれも22以内です。</td>
+</tr>
+<tr>
+<td>数値の検査</td>
+<td><code>scripts/verify.sh</code> の18組が通りました。</td>
+</tr>
+<tr>
+<td>もとからの機能</td>
+<td>18コース、アート44種、シール74項目、電動マシン18項目、ケアとオフ58項目、立体造形140項目、作る流れ202項目、指の位置260項目、撮影が完了しました。</td>
+</tr>
+<tr>
+<td>画面の幅</td>
+<td>320・390・402・430ピクセルで、横のはみ出しは0件でした。</td>
+</tr>
+</tbody>
+</table>
+<p>確認はソフトウェア描画のChromiumで行いました。実機のスマートフォンでの見え方と動きは確認していません。WebGL2が無効な環境の簡易表示では、塗りの明るさを変えていません。</p>
+<h1>第12版の検証結果</h1>
 <p>全機能を操作して見つけた使いづらい点を、<a href="https://github.com/chameleonjp-lab/nail_art/blob/main/docs/fix-plan.md">修正計画</a>の35項目にまとめ、すべて直しました。爪の形状、材料、工程の判定は変えていません。シールには、これまでの手順のほかに、爪を1回押すだけの「すぐ貼る」を加えました。</p>
 <table>
 <thead>

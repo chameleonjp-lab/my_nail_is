@@ -34,8 +34,7 @@ try{
    await new Promise(done=>requestAnimationFrame(()=>{
     const src=document.querySelector('#viewport canvas'),h=src.height*.74,w=h*W/H
     const x=(i-1)%11*W,y=Math.floor((i-1)/11)*H
-    const g=c.createLinearGradient(0,y,0,y+H);g.addColorStop(0,'#fbf1ee');g.addColorStop(1,'#efdedd')
-    c.fillStyle=g;c.fillRect(x,y,W,H)
+    c.fillStyle='#fff';c.fillRect(x,y,W,H)
     c.drawImage(src,(src.width-w)/2,src.height*.5-h*.53,w,h,x,y,W,H);done()
    }))
    $('undo').click()

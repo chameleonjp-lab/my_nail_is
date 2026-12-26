@@ -151,3 +151,19 @@ Node.js 24 で `node tests/service.mjs` と `node tests/verify.mjs` を実行し
 - 接触幅や速さの数字は「筆の細かい設定」で出せます。
 
 指で触る操作の検査は `NODE_PATH=$(npm root -g) node tests/phone.mjs` で実行します。`guide,colour` のように名前を付けると、その部分だけを調べます。esbuild と three、Playwright と Chromium が必要です。
+
+## 第13版　仕上がりを確かめやすくする
+
+指と爪の画面を白い背景にしました。塗りの色は選んだ色に近づけてあります（`src/optics.js` の `trueColour`）。手のモデルは、爪のまわりに皮膚をかぶせた形です。`node scripts/nailfold.mjs` で作り、作り終えたモデルには何もしません。付け爪の下では `src/bed.mjs` が自爪を短く見せます。
+
+ボタンの見た目は `dist/style.css` の後半にまとめました。大きさと位置は前半の `layout` にあります。
+
+|役割|見た目|
+|---|---|
+|次に進む|濃いローズで塗る|
+|ほかの操作|白に枠線|
+|選ぶ|選んだものだけ、ローズの枠と薄い色|
+|消す|赤い文字。もう一度押すと消えるときだけ赤で塗る|
+|今は使えない|枠も影も弱い灰色|
+
+今回の変更の検査は `NODE_PATH=$(npm root -g) node tests/phone.mjs look` で実行します。

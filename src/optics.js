@@ -219,6 +219,15 @@ export function applyOptics(material,state){
  material.addEventListener('dispose',free)
  material.needsUpdate=true
 }
+// The studio lights add up to about 1.8 on a nail that faces them. Taken back here,
+// lacquer shows the chosen colour, and white keeps its shading on the white stage.
+// Mirrors reflect with their own colour, so they are left as they are.
+export function trueColour(material){
+ material.customProgramCacheKey=()=>'true-colour'
+ material.onBeforeCompile=s=>{
+  s.fragmentShader=s.fragmentShader.replace('#include <lights_physical_fragment>','$&\nmaterial.diffuseColor*=.55;')
+ }
+}
 export function syncOptics(material,state){
  const d=store.get(material)
  if(!d)return applyOptics(material,state)

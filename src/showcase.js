@@ -1,11 +1,12 @@
 import * as T from 'three'
 import {clone as cloneRig} from 'three/addons/utils/SkeletonUtils.js'
 import {softwareRenderer} from './cpu.js'
+import {fitBed} from './bed.mjs'
 
 export const styles=['指先をそろえる','軽く曲げる','扇形に開く','横からの艶','一本に寄る','両手で魅せる','10本すべて見せる']
 // These poses hold both hands, the left one above.
 export const pair=style=>style>4
-const tones=[['#fffcf6','#e7d6c9'],['#fff1ef','#cf9b9f'],['#f3effa','#a9b1cb'],['#53414e','#201920']]
+const tones=[['#ffffff','#ffffff'],['#fffcf6','#e7d6c9'],['#fff1ef','#cf9b9f'],['#f3effa','#a9b1cb'],['#53414e','#201920']]
 const rad=Math.PI/180
 const point=()=>new T.Vector3()
 const width=1200,height=1500
@@ -33,7 +34,7 @@ export function compose(h,designs,style,id,rotation=0){
  const group=new T.Group()
  group.add(model)
  const tips=nails.map((n,j)=>{
-  n.clear()
+  n.clear();fitBed(n,h.spec[j],!!designs[j]?.userData.tip)
   if(!designs[j])return n
   const finish=copyPart(designs[j])
   n.add(finish)
@@ -122,13 +123,11 @@ export function renderPlate(api,set,style,scale=1){
  }
  return {frame,camera}
 }
-// A small picture on the rose backdrop for the list of works.
+// A small picture for the list of works, on white like the studio.
 export function thumbnail(api,h,designs,scale=.3){
  const {frame}=renderPlate(api,[compose(h,designs,0,1)],0,scale)
  const canvas=surface(frame.width,frame.height),c=canvas.getContext('2d')
- const g=c.createLinearGradient(0,0,canvas.width*.88,canvas.height)
- g.addColorStop(0,tones[1][0]);g.addColorStop(1,'#e6c3c2')
- c.fillStyle=g;c.fillRect(0,0,canvas.width,canvas.height);c.drawImage(frame,0,0);frame.width=0
+ c.fillStyle='#fff';c.fillRect(0,0,canvas.width,canvas.height);c.drawImage(frame,0,0);frame.width=0
  return canvas
 }
 export function showcase(api){
@@ -139,13 +138,13 @@ export function showcase(api){
   const row=$(id)
   labels.forEach((label,i)=>{
    const b=document.createElement('button');b.textContent=label;b.onclick=()=>handler(i)
-   if(id==='tones')b.style.setProperty('--tint',tones[i][1])
+   if(id==='tones')b.style.setProperty('--dot',tones[i][1])
    row.append(b)
   })
   return active=>[...row.children].forEach((b,i)=>{const was=b.getAttribute('aria-pressed')==='true';b.setAttribute('aria-pressed',i===active);if(i===active&&!was&&row.scrollWidth>row.clientWidth+2)row.scrollLeft=b.offsetLeft-row.offsetLeft-40})
  }
  const setPose=group('frames',styles,i=>{style=i;update()})
- const setTint=group('tones',['絹白','ローズ','藤色','墨色'],i=>{tone=i;finish()})
+ const setTint=group('tones',['白','絹白','ローズ','藤色','墨色'],i=>{tone=i;finish()})
  const setSide=group('shotSide',['右手','左手'],i=>{side=i?'L':'R';update()})
  const setDigit=group('shotFinger',api.names,i=>{digit=i;update()})
  const setAngle=group('shotAngle',['左に傾ける','正面','右に傾ける'],i=>{turn=(i-1)*12;update()})
@@ -164,7 +163,7 @@ export function showcase(api){
   const g=c.createLinearGradient(0,0,width*.88,height)
   g.addColorStop(0,tones[tone][0]);g.addColorStop(1,tones[tone][1])
   c.fillStyle=g;c.fillRect(0,0,width,height)
-  c.shadowOffsetX=14;c.shadowOffsetY=24;c.shadowBlur=40;c.shadowColor='#42182b30'
+  c.shadowOffsetX=14;c.shadowOffsetY=24;c.shadowBlur=40;c.shadowColor=tone?'#42182b30':'#42182b1c'
   c.drawImage(plate,0,0)
   $('saveShot').removeAttribute('href')
   canvas.toBlob(b=>{

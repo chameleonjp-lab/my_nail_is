@@ -148,6 +148,32 @@ const parts={
   await o.p.$eval('#frames button:nth-child(3)',e=>e.click());await o.p.waitForSelector('#saveShot[href]');const [file]=await Promise.all([o.p.waitForEvent('download'),o.tap('#saveShot')]);o.check('4-7 保存を知らせる',(await o.p.textContent('#shotStatus')).includes('書き出し'),file.suggestedFilename())
   await o.tap('#endShoot');await o.tap('#openShoot',300);await o.p.waitForSelector('#saveShot[href]');o.check('4-7 前の選択',await o.p.$eval('#frames button:nth-child(3)',e=>e.getAttribute('aria-pressed'))==='true'&&await o.p.$eval('#tones button:nth-child(3)',e=>e.getAttribute('aria-pressed'))==='true')
  }]),
+ look:[[phone,async o=>{
+  // White stage, true colours, a natural nail that stays in the finger, the reminder, the buttons.
+  const pixel=(shot,x,y)=>o.p.evaluate(async([b,x,y])=>{const i=new Image();i.src='data:image/png;base64,'+b;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const g=c.getContext('2d');g.drawImage(i,0,0);const k=i.width/innerWidth;return [...g.getImageData(Math.round(x*k),Math.round(y*k),1,1).data].slice(0,3)},[shot.toString('base64'),x,y])
+  const small=()=>o.p.$$eval('button,.file,#saveShot',b=>b.filter(e=>e.getClientRects().length&&!e.closest('#inks,#colors,#tray,#mix,#stage[inert]')).map(e=>{const r=e.getBoundingClientRect();return [e.id||e.textContent.trim(),Math.round(r.width),Math.round(r.height)]}).filter(([,w,h])=>h<39.5||w<36))
+  await o.p.goto(url);await o.p.waitForFunction(()=>document.getElementById('worksWarn').textContent);await o.wait(300)
+  o.check('5-2 作品がないときの注意',await o.p.$eval('#worksNote',e=>!!e.getClientRects().length&&e.textContent.includes('写真に保存')&&e.textContent.includes('消える')))
+  o.check('5-4 トップの大きさ',!(await small()).length,await small())
+  await o.make('look');o.check('5-1 白い画面',await o.p.$eval('#stage',e=>getComputedStyle(e).backgroundColor)==='rgb(255, 255, 255)'&&await o.p.$eval('#stage',e=>getComputedStyle(e).backgroundImage)==='none')
+  const L=await o.ask('getHand().spec[1].L'),end=()=>o.ask('(()=>{const g=getHand().nails[1].geometry.attributes.position;let m=0;for(let i=0;i<g.count;i++)m=Math.max(m,g.getY(i)*1000);return m})()')
+  o.check('5-3 付け爪の下の自爪は短い',await end()<L-1.2,[await end(),L]);await o.tab(1);await o.tap('#wear button:nth-child(1)',400);o.check('5-3 自爪は元の長さ',await end()>L+.4,await end())
+  await o.tap('#undo',400);o.check('5-3 戻すと短い',await end()<L-1.2,await end())
+  await o.tab(3);o.check('5-3 描くときも短い',await end()<L-1.2,await end())
+  for(const hex of ['#ffffff','#a93558','#5a9b8f','#808080']){
+   await o.tab(2);await o.tap('#mixBase');await o.p.fill('#code',hex);await o.tap('#exact');await o.tap('#applyMix',300);await o.tab(3);await o.wait(250);const [x,y]=await o.nail(.38,.42),shot=await o.p.screenshot(),got=await pixel(shot,x,y),want=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))
+   o.check('5-1 選んだ色で見える '+hex,Math.max(...got.map((v,i)=>Math.abs(v-want[i])))<=22,[got,want])
+   if(hex==='#ffffff'){const [a,b]=await o.nail(.93,.4),side=await pixel(shot,a,b);o.check('5-1 白い爪の縁が見える',Math.max(...side)<244,side)}
+  }
+  const look=s=>o.p.$eval(s,e=>{const c=getComputedStyle(e);return [c.color,c.backgroundColor,c.borderColor,c.borderRadius].join()})
+  const chosen=[await look('#tools button.on')];await o.tab(6);chosen.push(await look('#jTypes button.on'));await o.tab(5);chosen.push(await look('#sealCards button.on'));await o.tab(1);chosen.push(await look('#shapes button.on'))
+  o.check('5-4 選んだ印がそろう',new Set(chosen).size===1,chosen[0])
+  const contrast=await o.p.$$eval('#openShoot,#back,#tabs button,#fingers button,#wear button,#shapes button,#viewbar button',b=>{const lum=q=>{const v=q.map(x=>(x/=255)<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2]},rgb=s=>(s.match(/[\d.]+/g)||[]).map(Number);return Math.min(...b.filter(e=>e.getClientRects().length&&!e.disabled).map(e=>{let n=e,bg;for(;n;n=n.parentElement){bg=rgb(getComputedStyle(n).backgroundColor);if(bg.length===3||bg[3]===1)break}const a=lum(rgb(getComputedStyle(e).color)),c=lum(bg.slice(0,3));return (Math.max(a,c)+.05)/(Math.min(a,c)+.05)}))})
+  o.check('5-4 文字の見分けやすさ',contrast>=4.5,contrast.toFixed(2))
+  await o.tap('#openShoot',300);await o.p.waitForSelector('#saveShot[href]');o.check('5-4 撮影の大きさ',!(await small()).length,await small());o.check('5-1 写真も白が標準',await o.p.$eval('#tones button',e=>e.getAttribute('aria-pressed'))==='true');await o.tap('#endShoot')
+  await o.ask('(touched&&touched(),1)');await o.tap('#back',500);await o.p.waitForSelector('.work img');o.check('5-2 一覧の注意は作品より上',await o.p.evaluate(()=>{const n=document.getElementById('worksNote').getBoundingClientRect(),w=document.querySelector('.work').getBoundingClientRect();return n.bottom<=w.top&&n.height<190}));o.check('5-4 一覧の大きさ',!(await small()).length,await small())
+  await o.tap('.workMore');o.check('5-4 名前の画面の大きさ',!(await small()).length,await small());await o.tap('#closeWork');await o.tap('#goLearn',400);o.check('5-4 学ぶの大きさ',!(await small()).length,await small())
+ }]],
  layout:[phone,small,side,[768,950]].map(size=>[size,async o=>{
   await o.make('layout');const names=['形','色','描く','アート','シール','パーツ']
   for(let k=1;k<=6;k++){

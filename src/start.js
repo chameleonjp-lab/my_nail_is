@@ -4,7 +4,7 @@ import {spa} from './handspa.js'
 import {transfers} from './transfer.js'
 import {drill,handpiece} from './drill.js'
 import {atelier} from './atelier.js'
-import {applyOptics, optical} from './optics.js'
+import {trueColour,applyOptics, optical} from './optics.js'
 import {specialTool} from './special.js'
 import {contact,stamp as sweep,mapping,isFace,cutFile,fileEdge,fileContact,COUNT} from './contact.mjs'
 import {instrument,mountTool,release,demoApplicator} from './instruments.js'
@@ -20,6 +20,7 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {forms,en,names,surface,shape,formNotes} from './forms.mjs';
+import {fitBed} from './bed.mjs'
 const $=id=>document.getElementById(id), buttons=id=>[...$(id).children], V=(...x)=>new T.Vector3(...x);
 // Rows that move sideways on a phone keep the chosen item in sight.
 const bring=b=>{
@@ -35,10 +36,10 @@ import {photoRig,showcase,thumbnail} from './showcase.js'
 import {library,pack,unpack,toBlob,toCanvas,nextName} from './works.mjs'
 import {sampleDesign} from './samples.js'
 import {coach} from './coach.js'
-import {pages} from './pages.js'
+import {pages,LOOK} from './pages.js'
 import {cloneAll,changedNails,designFor} from './designs.mjs'
 import {copier} from './copy.js'
-const paths={down:'M5 9L12 16L19 9',up:'M5 15L12 8L19 15',back:'M15 5L8 12L15 19',help:'M9 9.5a3 3 0 1 1 4.6 2.5Q12 13 12 14.6M12 18h.01M21.5 12a9.5 9.5 0 1 1-19 0a9.5 9.5 0 1 1 19 0',more:'M5 12h.01M12 12h.01M19 12h.01',undo:'M9 5L4 10L9 15M4 10H14a5.5 5.5 0 0 1 0 11H10',redo:'M15 5L20 10L15 15M20 10H10a5.5 5.5 0 0 0 0 11H14',eye:'M2 12Q12 2 22 12Q12 22 2 12ZM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0',turn:'M20 5V11H14M19.5 11A8 8 0 1 0 20 14',copy:'M9 9H20V20H9ZM5 15H4V4H15V5',shape:'M7 20V10Q7 4 12 2Q17 4 17 10V20Q12 23 7 20ZM7 16Q12 13 17 16',bottle:'M9.5 2H14.5V9H9.5ZM7 21V13Q7 9 10 9H14Q17 9 17 13V21Z',brush:'M21 3L11 13M11 12Q6 12 6 16Q6 20 3 21Q11 22 13 17Q13 14 11 12',spark:'M11 4L13 11L20 13L13 15L11 22L9 15L2 13L9 11ZM19 2V7M16.5 4.5H21.5',sticker:'M4 4H20V13L13 20H4ZM20 13H13V20',gem:'M6 4H18L22 10L12 21L2 10ZM2 10H22M6 4L9 10L12 21L15 10L18 4',camera:'M3 7H7L9 4H15L17 7H21V20H3ZM16 13a4 4 0 1 1-8 0a4 4 0 1 1 8 0',book:'M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20',fit:'M3 9V4H8M16 4H21V9M21 15V20H16M8 20H3V15',reset:'M3 4V10H9M3.5 10A9 9 0 1 1 5 18',mesh:'M12 2L22 8V17L12 22L2 17V8ZM12 2V22M2 8L12 14L22 8M2 17L12 14L22 17M2 8L8 5L12 14L16 5L22 8',hand:'M7 13V5a1.6 1.6 0 0 1 3.2 0v6-8a1.6 1.6 0 0 1 3.2 0v8-6a1.6 1.6 0 0 1 3.2 0v7-4a1.6 1.6 0 0 1 3.2 0v7q0 7-7 7q-4 0-7-4l-3-5q-1-4 2-2l2.2 2',play:'M7 4L20 12L7 20Z',pause:'M8 5V19M16 5V19'};
+const paths={save:'M12 3V14M7.5 10L12 14.5L16.5 10M4 15V20H20V15',down:'M5 9L12 16L19 9',up:'M5 15L12 8L19 15',back:'M15 5L8 12L15 19',help:'M9 9.5a3 3 0 1 1 4.6 2.5Q12 13 12 14.6M12 18h.01M21.5 12a9.5 9.5 0 1 1-19 0a9.5 9.5 0 1 1 19 0',more:'M5 12h.01M12 12h.01M19 12h.01',undo:'M9 5L4 10L9 15M4 10H14a5.5 5.5 0 0 1 0 11H10',redo:'M15 5L20 10L15 15M20 10H10a5.5 5.5 0 0 0 0 11H14',eye:'M2 12Q12 2 22 12Q12 22 2 12ZM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0',turn:'M20 5V11H14M19.5 11A8 8 0 1 0 20 14',copy:'M9 9H20V20H9ZM5 15H4V4H15V5',shape:'M7 20V10Q7 4 12 2Q17 4 17 10V20Q12 23 7 20ZM7 16Q12 13 17 16',bottle:'M9.5 2H14.5V9H9.5ZM7 21V13Q7 9 10 9H14Q17 9 17 13V21Z',brush:'M21 3L11 13M11 12Q6 12 6 16Q6 20 3 21Q11 22 13 17Q13 14 11 12',spark:'M11 4L13 11L20 13L13 15L11 22L9 15L2 13L9 11ZM19 2V7M16.5 4.5H21.5',sticker:'M4 4H20V13L13 20H4ZM20 13H13V20',gem:'M6 4H18L22 10L12 21L2 10ZM2 10H22M6 4L9 10L12 21L15 10L18 4',camera:'M3 7H7L9 4H15L17 7H21V20H3ZM16 13a4 4 0 1 1-8 0a4 4 0 1 1 8 0',book:'M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20',fit:'M3 9V4H8M16 4H21V9M21 15V20H16M8 20H3V15',reset:'M3 4V10H9M3.5 10A9 9 0 1 1 5 18',mesh:'M12 2L22 8V17L12 22L2 17V8ZM12 2V22M2 8L12 14L22 8M2 17L12 14L22 17M2 8L8 5L12 14L16 5L22 8',hand:'M7 13V5a1.6 1.6 0 0 1 3.2 0v6-8a1.6 1.6 0 0 1 3.2 0v8-6a1.6 1.6 0 0 1 3.2 0v7-4a1.6 1.6 0 0 1 3.2 0v7q0 7-7 7q-4 0-7-4l-3-5q-1-4 2-2l2.2 2',play:'M7 4L20 12L7 20Z',pause:'M8 5V19M16 5V19'};
 const icon=n=>'<svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="'+paths[n]+'"/></svg>';
 document.querySelectorAll('i[data-icon]').forEach(i=>i.innerHTML=icon(i.dataset.icon));
 const colors=['#e8b7ab','#cf8691','#a93558','#8b1636','#c23731','#a38ab6','#547270','#372d40'],labels=['シェルピンク','ダスティローズ','ラズベリー','ボルドー','ポピー','ライラック','ユーカリ','プラム'];
@@ -69,7 +70,7 @@ let pivot=new T.Group(),space=new T.Group(),framing=new T.Group();scene.add(fram
 const loader=new GLTFLoader(),cache={};
 async function load(s){
  // The hand and its fitting data belong together: never mix one from an old cache.
- if(!cache[s])cache[s]=Promise.all([loader.loadAsync('./Salon_'+s+'.glb?v=12'),fetch('./'+s+'.json?v=12').then(r=>r.json())]).then(([model,spec])=>{
+ if(!cache[s])cache[s]=Promise.all([loader.loadAsync('./Salon_'+s+'.glb?v=13'),fetch('./'+s+'.json?v=13').then(r=>r.json())]).then(([model,spec])=>{
  let root=model.scene,skin=root.getObjectByName(s+'_Skin'),nails=spec.map(p=>root.getObjectByName(s+'_Nail_'+p.name));
  let mixer=new T.AnimationMixer(root),act=mixer.clipAction(model.animations[0]);act.play();
  skin.material.roughness=.71;skin.material.color.setRGB(1,.94,.95);skin.material.envMapIntensity=.37;
@@ -152,11 +153,12 @@ function cap(p,s,an=false,material=null){
   }
   g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));g.setAttribute('uv',new T.Float32BufferAttribute(coords,2))
  }
+ if(!material&&s.cap)trueColour(mat)
  if(!material&&s.cap)applyOptics(mat,s.layer?.optics)
- const n=new T.Mesh(g,mat);addWire(n);if(!an&&!material&&s.parts?.length)decorateNail(n,s.parts);return n;
+ const n=new T.Mesh(g,mat);n.userData.tip=!!s.cap&&!s.naturalBase;addWire(n);if(!an&&!material&&s.parts?.length)decorateNail(n,s.parts);return n;
 }
 function updateCap(h,i){
- dispose(h.caps[i]);let s=sel[h.s][i];if(!s.cap&&!s.natural?.layer&&!s.natural?.parts?.length){h.caps[i]=null;return} s=work(s)
+ dispose(h.caps[i]);let s=sel[h.s][i];fitBed(h.nails[i],h.spec[i],s.cap);if(!s.cap&&!s.natural?.layer&&!s.natural?.parts?.length){h.caps[i]=null;return} s=work(s)
  let n=cap(h.spec[i],s);h.nails[i].add(n);n.userData.f=i;h.caps[i]=n;
 }
 // At close range show the selected finger without the neighbours blocking a side view.
@@ -459,7 +461,7 @@ function mountSolo(){
  solo=cap(h.spec[id],work())
  if(mode===3){
   if(h.caps[id])h.caps[id].visible=false
-  h.nails[id].add(solo);solo.userData.moving=true
+  h.nails[id].add(solo);solo.userData.moving=true;fitBed(h.nails[id],h.spec[id],solo.userData.tip)
  }else space.add(solo)
 }
 $('scope').onclick=()=>{
@@ -1309,7 +1311,7 @@ async function drawPicture(m){
  try{canvas=thumbnail({renderer,scene},h,meshes)}finally{meshes.forEach(dispose);render=true}
  const thumb=await new Promise(ok=>canvas.toBlob(ok,'image/jpeg',.86))
  canvas.width=0
- if(thumb)await lib.patch(m.id,{thumb,pictured:m.updated},m.updated)
+ if(thumb)await lib.patch(m.id,{thumb,pictured:m.updated,look:LOOK},m.updated)
 }
 async function photographWork(m){
  const design=await savedDesign(m.id),built={}

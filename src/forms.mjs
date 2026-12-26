@@ -58,6 +58,12 @@ export function surface(p,j,E,x,t,cap=true){
  }
  return [X,y,z]
 }
+// Colour of a bare nail: the skin shows through the plate, with a soft pale
+// moon at the root and a narrow, slightly clear free edge.
+export function bare(p,x,t,y){
+ const white=sm((y-p.L+.55+x*x*1.6)*1.7),moon=sm((.17-t-.2*x*x)*9),rim=sm((Math.abs(x)-.72)*3)
+ return [[.82,.80,.80],[.40,.565,.50],[.345,.475,.42]].map(([bed,edge,pale],c)=>(bed+(pale-bed)*moon*.6)*(1-white)+edge*white-[.03,.05,.045][c]*rim*(1-white))
+}
 export function shape(p,j=2,E=.6,cap=true){
  const N=48,M=54,v=[],uv=[],f=[],c=[],th=cap?.46:.41;
  for(let layer=0;layer<2;layer++)for(let i=0;i<=M;i++)for(let k=0;k<=N;k++){
@@ -66,8 +72,7 @@ export function shape(p,j=2,E=.6,cap=true){
     const rim=sm(Math.min((1-Math.abs(x))*13,t*23,(1-t)*24)), top=th*(.54+.46*sm(t*6))+.21*Math.sin(Math.PI*t)*(1-x*x)-.084*(1-rim)
     z+=layer?.032*(1-rim):top;
     v.push([X,y,z]);uv.push([x*.5+.5,1-t])
-    const white=sm((y-p.L+.82+x*x*1.95)*4),moon=sm((.12-t-.19*x*x)*25)
-    c.push(cap?[.50,.069,.107]:[.845+.1*white+.043*moon,.41+.37*white+.13*moon,.397+.287*white+.095*moon])
+    c.push(cap?[.50,.069,.107]:bare(p,x,t,y))
     const a=v.length-1
     if(i&&k){const b=a-1,d=a-N-1,e=d-1;f.push(...(layer?[[e,a,d],[e,b,a]]:[[e,d,a],[e,a,b]]))}
  }

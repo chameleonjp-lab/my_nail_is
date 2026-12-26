@@ -2,6 +2,8 @@
 // Addresses: (none) top, #learn, #learn/practice, #learn/demo, #make/<work>.
 import {samples} from './samples.js'
 import {drawHelp} from './help.js'
+// Pictures in the list are drawn again when the look of the hand or backdrop changes.
+export const LOOK=13
 export const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6)
 export function pages({$,lib,studio}){
  let here='',turn=0,urls=[],shown=[],picked=null,origin='',spot=0,returning=false
@@ -35,7 +37,7 @@ export function pages({$,lib,studio}){
    await left
    if(my===turn)await list()
    // A picture is drawn after leaving a work. Catch up here if that was cut short.
-   for(const w of shown.filter(w=>w.pictured!==w.updated)){
+   for(const w of shown.filter(w=>w.pictured!==w.updated||w.look!==LOOK)){
     if(my!==turn)return
     try{await studio.picture(w)}catch(e){console.error(e);continue}
     if(my===turn)await list()
@@ -48,7 +50,7 @@ export function pages({$,lib,studio}){
   shown=works
   const old=urls;urls=[]
   $('workCount').textContent=works.length?works.length+'点':''
-  $('worksEmpty').hidden=!!works.length;$('worksNote').hidden=!works.length
+  $('worksEmpty').hidden=!!works.length;
   $('resume').hidden=!works.length
   if(works.length)$('resumeName').textContent=works[0].name
   $('worksList').replaceChildren(...works.map(w=>{
@@ -59,15 +61,18 @@ export function pages({$,lib,studio}){
    open.append(make('b',w.name),make('small',day(w.updated)))
    open.onclick=()=>go('make/'+w.id)
    more.setAttribute('aria-label',w.name+'の名前の変更・複製・削除');more.onclick=()=>edit(w)
-   photo.innerHTML=$('openShoot').querySelector('svg').outerHTML+'写真'
+   photo.innerHTML=$('openShoot').querySelector('svg').outerHTML+'写真に保存'
    photo.setAttribute('aria-label',w.name+'をポーズつきの写真にする')
    photo.onclick=()=>studio.photograph(w).catch(e=>{console.error(e);alert('この作品を開けませんでした。')})
-   card.append(open,photo,more);return card
+   card.append(open,more,photo);return card
   }))
   // Keep the earlier pictures until the new ones have replaced them.
   setTimeout(()=>old.forEach(u=>URL.revokeObjectURL(u)),2000)
   const lasting=await lib.lasting()
-  $('worksNote').textContent=lasting?'作品は、今使っているブラウザの中に保存しています。ブラウザのデータを消したときや、長い間開かなかったときは、なくなることがあります。残したい仕上がりは「撮影」で写真にしてください。':'このブラウザの設定では保存できません。この画面を閉じると作品は消えます。'
+  $('worksNote').classList.toggle('urgent',!lasting)
+  $('worksWarn').textContent=lasting?'残したい作品は、写真でも保存を':'このブラウザでは作品を保存できません'
+  $('worksWhy').textContent=lasting?'作品は、このブラウザの中だけにあります。データを消したときや、長い間開かないときに、消えることがあります。':'この画面を閉じると、作品は消えます。ブラウザの設定によるものです。'
+  $('worksHow').textContent=works.length?'各作品の「写真に保存」で残せます。写真から続きは作れません。':'作品ができたら、「写真に保存」で残せます。'
  }
  function edit(w){
   picked=w;$('workNameInput').value=w.name;$('workExtra').hidden=here!=='home'
@@ -75,7 +80,7 @@ export function pages({$,lib,studio}){
   $('workDlg').showModal()
  }
  const run=job=>async()=>{
-  try{await job()}catch(e){console.error(e);$('worksNote').hidden=false;$('worksNote').textContent='うまく保存できませんでした。端末の空き容量を確認してください。'}
+  try{await job()}catch(e){console.error(e);$('worksNote').classList.add('urgent');$('worksWarn').textContent='うまく保存できませんでした';$('worksWhy').textContent='端末の空き容量を確認してください。';$('worksHow').textContent=''}
  }
  $('workForm').onsubmit=e=>{
   e.preventDefault()

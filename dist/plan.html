@@ -1,5 +1,68 @@
-<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Nail Studio 第14版｜実装計画と検証結果</title><style>
-body{font:16px/1.82 -apple-system,BlinkMacSystemFont,sans-serif;margin:auto;max-width:840px;background:#fcf8f6;color:#382d34;padding:24px 5vw 80px;overflow-wrap:anywhere}a{color:#91345c;text-underline-offset:4px}h1{font:600 1.48rem/1.55 serif;color:#60213c;margin:25px 0}h2{font-size:1.13rem;line-height:1.6;margin-top:28px}header{letter-spacing:.09em;color:#853552;font-weight:650;border-bottom:1px solid #dfc5ca;padding-bottom:16px}section{border-top:1px solid #dfc5ca;margin-top:28px;padding-top:10px}table{border-collapse:collapse;width:100%;font-size:.93rem}td,th{padding:10px;border:1px solid #ebd5da;text-align:left}th{background:#f3e3e8}details{border-top:1px solid #eddadd;padding:12px 0}summary{color:#782744;cursor:pointer;font-weight:600}nav{display:flex;gap:15px;flex-wrap:wrap}li{margin-bottom:10px}#qa{background:white;border:1px solid #ebd5da;border-radius:16px;padding:0 19px}strong{color:#782744} @media(max-width:600px){table,tbody,tr,td{display:block}thead{display:none}tr{margin-bottom:15px}td:first-child{background:#f4e5e9;font-weight:650}#qa{padding:0 12px}td{font-size:.95rem}td{border-bottom:0}td:last-child{border-bottom:1px solid #ebd5da}}</style><header>NAIL STUDIO　 /　11</header><p><a href="./">施術画面に戻る</a></p><nav><a href="#plan">実装計画</a><a href="#qa">検証結果</a><a href="#arts">44種の工程</a><a href="#research">調査資料</a></nav><div id="plan"><h1>Nail Studio 第14版　爪の裏側と、撮影の見せ方</h1>
+<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Nail Studio 第15版｜実装計画と検証結果</title><style>
+body{font:16px/1.82 -apple-system,BlinkMacSystemFont,sans-serif;margin:auto;max-width:840px;background:#fcf8f6;color:#382d34;padding:24px 5vw 80px;overflow-wrap:anywhere}a{color:#91345c;text-underline-offset:4px}h1{font:600 1.48rem/1.55 serif;color:#60213c;margin:25px 0}h2{font-size:1.13rem;line-height:1.6;margin-top:28px}header{letter-spacing:.09em;color:#853552;font-weight:650;border-bottom:1px solid #dfc5ca;padding-bottom:16px}section{border-top:1px solid #dfc5ca;margin-top:28px;padding-top:10px}table{border-collapse:collapse;width:100%;font-size:.93rem}td,th{padding:10px;border:1px solid #ebd5da;text-align:left}th{background:#f3e3e8}details{border-top:1px solid #eddadd;padding:12px 0}summary{color:#782744;cursor:pointer;font-weight:600}nav{display:flex;gap:15px;flex-wrap:wrap}li{margin-bottom:10px}#qa{background:white;border:1px solid #ebd5da;border-radius:16px;padding:0 19px}strong{color:#782744} @media(max-width:600px){table,tbody,tr,td{display:block}thead{display:none}tr{margin-bottom:15px}td:first-child{background:#f4e5e9;font-weight:650}#qa{padding:0 12px}td{font-size:.95rem}td{border-bottom:0}td:last-child{border-bottom:1px solid #ebd5da}}</style><header>NAIL STUDIO　 /　11</header><p><a href="./">施術画面に戻る</a></p><nav><a href="#plan">実装計画</a><a href="#qa">検証結果</a><a href="#arts">44種の工程</a><a href="#research">調査資料</a></nav><div id="plan"><h1>Nail Studio 第15版　外す、上からおおう</h1>
+<p>「作る」で足した飾りを1つずつ外せるようにし、仕上げのコートを加えました。調査資料（器具・材料161項目、用語69項目、技法、コース）と「作る」の機能を突き合わせ、足りないものを次のように分けました。</p>
+<table>
+<thead>
+<tr>
+<th>足りなかったこと</th>
+<th>実装と合格の条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>シールを外す・直す</td>
+<td>シールを絵とは別に残す。爪の上で押すと選べて、動かす、向き・大きさ・色を変える、複製する、1枚だけ外すことができる。はがしても下の絵は変わらない。</td>
+</tr>
+<tr>
+<td>シールの柄</td>
+<td>花・葉・月に、蝶・リボン・ハート・星・雪・レースを加えて9種にする。</td>
+</tr>
+<tr>
+<td>パーツをまとめて扱う</td>
+<td>根元、先端、縦1列、ぐるり、散らすの5通りに並べる。全部外す操作も、1回の「戻す」で元に戻る。</td>
+</tr>
+<tr>
+<td>上から全体をおおう</td>
+<td>「仕上げ」を加える。ツヤ、マット、ラメ、パール、オーロラ、色つきを、絵・シール・パーツの上に塗る。ぷっくりした厚みも選べる。表と裏、両手の10本に使える。</td>
+</tr>
+<tr>
+<td>飾りを落とす</td>
+<td>パーツ、シール、絵を分けて外せる。形と色だけを残して全部落とすこともできる。</td>
+</tr>
+<tr>
+<td>透ける色</td>
+<td>しっかり、シアー、クリアから選べる。付け爪の下の指が透けて見える。</td>
+</tr>
+<tr>
+<td>自爪に塗る</td>
+<td>自爪のままでも、色、模様、質感、コートを付けられる。</td>
+</tr>
+<tr>
+<td>模様</td>
+<td>斜めフレンチ、ハーフムーン、縦グラデ、チークを加えて8種にし、模様の色を選べる。</td>
+</tr>
+<tr>
+<td>形の仕上げ</td>
+<td>厚みの高さと、先端のカーブを変えられる。</td>
+</tr>
+<tr>
+<td>記録</td>
+<td>10本それぞれの形、色、飾り、コートを一覧で読める。</td>
+</tr>
+<tr>
+<td>端末やブラウザの動き</td>
+<td>長押しのメニューと文字の選択、ダブルタップと2本指での画面の拡大、下へ引いての再読み込み、画像の引きずりを起こさない。作る画面と練習の画面では、iPhoneの画面端からのスワイプを取り消す。端末の「戻る」操作は、1回目は画面に残って知らせ、2回目で離れる。写真の長押し保存と、文字の欄の操作は残す。</td>
+</tr>
+</tbody>
+</table>
+<p>入れなかったものは、次のとおりです。</p>
+<ul>
+<li>足の爪は、足の立体モデルがないため作れません。</li>
+<li>保湿や衛生、換気、補修、付け足しの手順は、仕上がりの絵を変えないので「学ぶ」の練習コースと図鑑に残しています。</li>
+<li>エアブラシ、型紙、スタンプ、箔は、「アート」の「自由に素材を使う」にもともとあります。</li>
+</ul>
+<p>第14版までに貼ったシールは、絵と一体で保存されています。1枚だけを外すことはできません。</p>
+<h1>Nail Studio 第14版　爪の裏側と、撮影の見せ方</h1>
 <p>付け爪の裏側も飾れるようにし、撮影の見せ方を増やしました。</p>
 <ul>
 <li>「色」「描く」「アート」「シール」「パーツ」で「表」「裏」を選べます。裏側の飾りは表とは別に残り、戻す、写す、保存も両面で働きます。</li>
@@ -164,7 +227,44 @@ body{font:16px/1.82 -apple-system,BlinkMacSystemFont,sans-serif;margin:auto;max-
 OPI French Illusion は土台と先端の固定を分け、Magnet Ombre Effect は左右の色を固定前になじませる。Daily Charme Blooming Gel は未硬化の下地で広がり、Maniology は版から拾って移す。操作用の距離や時間、強度、判定幅は近似。化学反応や製品の安全性を予測するものではない。</p>
 </details>
 </details>
-</div><section id="qa"><h1>第14版の検証結果</h1>
+</div><section id="qa"><h1>第15版の検証結果</h1>
+<p>シールとパーツを外す操作、上から全体をおおうコート、透ける色、自爪への色塗りなどを加えました。練習コースの手順と、工程の判定は変えていません。</p>
+<table>
+<thead>
+<tr>
+<th>検査</th>
+<th>結果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>新しい機能</td>
+<td><code>tests/phone.mjs finish</code> の58件が通りました。シールを選ぶ、動かす、色と大きさを変える、複製する、1枚だけ外す、上から描いて隠すことを調べます。パーツの5通りの並べ方、6種のコート、両手への塗り、絵・シール・パーツを分けて落とすこと、透け感、模様8種、自爪への色塗り、「戻す」、保存して開き直すことも調べます。</td>
+</tr>
+<tr>
+<td>スマホの操作</td>
+<td>390×664、320×500、750×330、768×950の画面で、これまでの検査も新しいタブを加えて通りました。</td>
+</tr>
+<tr>
+<td>端末やブラウザの動き</td>
+<td><code>tests/phone.mjs touch</code> の39件が通りました。長押し、ダブルタップ、2本指、画面端からのスワイプ、「戻る」操作を調べます。iPhoneの端スワイプは、触れた瞬間に取り消していることをパソコン上で確かめたもので、実機では確かめていません。</td>
+</tr>
+<tr>
+<td>数値の検査</td>
+<td><code>scripts/verify.sh</code> の18組が通りました。シールの切り抜き、重なり、触れたシールの判定を加えました。</td>
+</tr>
+<tr>
+<td>もとからの機能</td>
+<td>画面検査28本（18コース、アート44種、シール74項目、電動マシン、立体造形、作る流れ、指の位置、撮影、画面の幅など）がすべて完了し、不合格は0件でした。</td>
+</tr>
+<tr>
+<td>資料との突き合わせ</td>
+<td>技法91項目の名前が、図鑑のPDFと一致しました。</td>
+</tr>
+</tbody>
+</table>
+<p>確認はパソコン上のブラウザで行いました。実際のスマホでの指の感触と動きの速さは確かめていません。</p>
+<h2>第14版の検証結果</h2>
 <p>付け爪の裏側の装飾、背景の透過、撮影のポーズ2つを加えました。表の塗り方、材料、工程の判定は変えていません。</p>
 <table>
 <thead>

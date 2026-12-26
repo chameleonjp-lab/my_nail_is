@@ -1,3 +1,4 @@
+import {painted} from './under.mjs'
 import {removalChoices,residue,excludeFiled} from './aftercare.mjs'
 import {careStatus,removalMap} from './handspa.js'
 import {structural,doseOK,curveOK,inspectAs,smileAt} from './structure.mjs'
@@ -80,7 +81,7 @@ export function controller(api){
   pick(key(),(i,v,art,target)=>{
    create(i,v,art,target)
    api.beginMode()
-  },!!(src.cap||src.natural?.layer||src.natural?.parts?.length),k=>sessions.has(k)||[...sessions.values()].some(s=>s.target===k),(src.cap?src:src.natural)?.removal)
+  },!!(src.cap||painted(src.natural)),k=>sessions.has(k)||[...sessions.values()].some(s=>s.target===k),(src.cap?src:src.natural)?.removal)
  }
  $('chooseService').onclick=choose
  function abort(){

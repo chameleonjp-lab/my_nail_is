@@ -305,9 +305,9 @@ export function drill(api){
   // Preview only. Committed heights and base are unchanged on cancel.
   abradeLayer(floor(),str)
   const tx=api.solo().material.map,c=tx.image.getContext('2d')
-  c.drawImage(str.base,0,0)
+  c.clearRect(0,0,512,896);c.drawImage(str.base,0,0)
   if(floor().drillBase)c.drawImage(floor().drillBase,0,0)
-  c.drawImage(str.layer,0,0);tx.needsUpdate=true
+  c.drawImage(str.layer,0,0);api.over(c);tx.needsUpdate=true
  }
  function finish(str){
   if(!str.mark||!active||!running(a)||api.turn())return

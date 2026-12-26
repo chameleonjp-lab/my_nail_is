@@ -176,3 +176,14 @@ Node.js 24 で `node tests/service.mjs` と `node tests/verify.mjs` を実行し
 - `src/showcase.js` のポーズに「両手を軽く握る」と「裏側を見せる」、背景に「透過」を加えました。透過の写真は、背景が透明なPNGです。
 
 検査は `NODE_PATH=$(npm root -g) node tests/phone.mjs under` で実行します。
+
+## 第15版　外す、上からおおう
+
+シールは絵に焼き込まず、指ごとの `seals` に1枚ずつ残します。仕上げのコートは `coat`、色の透け具合は `sheer` に入ります。どれも裏側の `back` にも同じ形で入り、値がない爪は第14版までと同じ見た目になります。
+
+- `src/stickers.js` は、シールの柄、重ね方、触れたシールの判定を受け持ちます。シールの上から塗った所は、シールの側に穴として残します。
+- `src/topcoat.js` は、爪の表面に重ねる膜と、飾りの上のツヤを作ります。
+- `src/touch.js` は、長押し、ダブルタップ、2本指の拡大、画面端からのスワイプなど、ブラウザ側の動きを止めます。
+- `src/record.js` は、使った色と飾りを文章にします。
+
+検査は `NODE_PATH=$(npm root -g) node tests/phone.mjs finish,touch` で実行します。

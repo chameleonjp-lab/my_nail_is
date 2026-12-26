@@ -35,7 +35,7 @@ export function prep(s,p){
 export function disc(s){
  const gel=s.kind==='gel'
  return gel?{x:s.x,y:(s.y+s.edge)/2,rx:.445,ry:(s.y-s.edge)/2}
-   :{x:s.x,y:s.y,rx:.245,ry:.14}
+   :{x:s.x,y:s.y,rx:.245*(s.size??1),ry:.14*(s.size??1)*(s.ratio??1)}
 }
 export function fits(s){
  if(!onNail(s))return false
@@ -43,6 +43,12 @@ export function fits(s){
  if(s.kind==='gel')return s.y>=.78&&s.y<=1&&Math.abs(x-.5)<=.055
  if(y-ry<s.edge+.012||y+ry>.99)return false
  return s.kind==='sticker'?x>=.108&&x<=.892:x-rx>=.01&&x+rx<=.99
+}
+// The record that stays on the nail once every step is done.
+export function sealOf(s){
+ if(s.phase!=='done'||!fits(s))return null
+ const {kind,pattern,x,y,angle,edge}=s
+ return {kind,pattern,x,y,angle,edge,size:1}
 }
 export function needsTrim(s){
  return s.kind==='gel'||s.kind==='sticker'&&Math.abs(s.x-.5)+disc(s).rx>.5

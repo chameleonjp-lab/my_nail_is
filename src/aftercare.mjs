@@ -89,7 +89,7 @@ export function excludeFiled(field,uv){
 // but do not retain the "nothing to remove" state after painting on a bare nail.
 export function freeCoat(a,layer){
  if(layer&&layer!==a.layer&&a.removal?.length===0)a.removal=null
- if(!layer&&a.sheetBase){
+ if(!layer&&a.sheetBase&&!a.seals?.some(s=>s.kind==='gel')){
   a.removal=a.sheetBase.removal
   a.sheetBase=a.sheetKind=null
  }
@@ -103,8 +103,14 @@ export function rememberSheet(a){
  a.sheetKind='gel'
  a.removal=[6]
 }
+// A sheet taken off by hand leaves the drawing below as it is.
+export function forgetSheet(a){
+ if(a.sheetBase)a.removal=a.sheetBase.removal
+ a.sheetBase=a.sheetKind=null
+}
 export function peelSheet(a){
  if(a.sheetKind!=='gel'||!a.sheetBase)return false
  Object.assign(a,a.sheetBase,{sheetBase:null,sheetKind:null})
+ if(a.seals)a.seals=a.seals.filter(s=>s.kind!=='gel')
  return true
 }

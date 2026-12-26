@@ -51,7 +51,7 @@ if(window===window.top){
    for(const [index,material] of ['water','sticker','gel'].entries()){
     kind=material
     const gel=kind==='gel',sticker=kind==='sticker'
-    const before=work().layer,x=sticker?.155:.50,y=gel?.92:.49
+    const before=work().layer,had=work().seals||[],x=sticker?.155:.50,y=gel?.92:.49
     if(sticker!==flipped)$('facing').click()
     openTab(4);buttons('sealWay')[1].click()
     $('sealType').value=kind;$('sealType').dispatchEvent(new Event('change'))
@@ -89,13 +89,14 @@ if(window===window.top){
      strokeSheet(loop)
      if(kind==='water'){check(go.disabled,'透明層1回だけ');strokeSheet(loop)}
     }
-    check(go.disabled===false&&!go.hidden&&work().layer===before,'固定前')
+    check(go.disabled===false&&!go.hidden&&work().layer===before&&(work().seals||[]).length===had.length,'固定前')
     go.click()
-    const result=work().layer
-    check(result!==before&&result.heightMap.some(v=>v>0),'仕上げ')
+    // The drawing stays as it was, and the sheet is one more record above it.
+    const result=work().seals
+    check(work().layer===before&&result.length===had.length+1&&result.at(-1).kind===kind&&result.at(-1).pattern===index,'仕上げ')
     await tick()
-    $('undo').click();check(work().layer===before,'取り消し')
-    $('redo').click();check(work().layer===result,'やり直し')
+    $('undo').click();check((work().seals||[]).length===had.length,'取り消し')
+    $('redo').click();check(work().seals.length===had.length+1&&work().seals.at(-1).kind===kind,'やり直し')
     if(gel){
      check(work().sheetBase?.layer===before&&work().removal?.[0]===6,'復元後の下地')
      openTab(2)
@@ -115,7 +116,7 @@ if(window===window.top){
      await new Promise(r=>setTimeout(r,315))
      for(const n of guideUI.job().v)buttons('viewbar')[n].click()
      $('nextJob').click()
-     check(!guideUI.session()&&current().cap&&work().layer===before&&!work().sheetBase,'下地を保持')
+     check(!guideUI.session()&&current().cap&&work().layer===before&&!work().sheetBase&&!work().seals.some(s=>s.kind==='gel'),'下地を保持')
      $('serviceDlg').close()
     }
     passed++

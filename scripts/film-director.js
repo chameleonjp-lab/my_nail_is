@@ -125,10 +125,11 @@ const guide=[
   await tap(kid('inks',3),2);await stroke([[.5,.42]],2);await tap(kid('tools',1),2);await stroke([[.5,.56],[.46,.66],[.52,.76],[.5,.86]],14)},
  async()=>{caption(5,'間違えたら「戻す」','隣の矢印で、もう一度出せます');await tap('#undo',9);await tap('#redo',9)
   caption(6,'左下の「閉じる」で爪を大きく','色と筆は残るので、続けて描けます');await tap('#panelToggle',14);await tap(kid('inks',1),2);await tap(kid('tools',2),2);for(const v of [.72,.84])await stroke([[v<.8?.3:.7,v]],2);await tap('#rotate');await look([.75,.55],18);await tap('#work');await tap('#panelToggle',10)},
- async()=>{caption(7,'「写す」でほかの指にも同じ絵を','写したい指を選びます');await tap('#openCopy');await tap(q('.copyQuick').children[0]);await tap('#copyGo',0);await until(()=>!$('copyDlg').open,'写す');await frame(26)},
- async()=>{caption(8,'「撮影」でポーズを選びます','「写真を保存」で画像として残せます');await tap('#openShoot',0);await photo();await photo(2);await photo(1);await photo(0)
+ async()=>{caption(7,'「写す」でほかの指にも同じ絵を','写したい指を選びます');await tap('#openCopy');await tap(q('.copyQuick').children[1]);await tap('#copyGo',0);await until(()=>!$('copyDlg').open,'写す');await frame(26)},
+ async()=>{caption(8,'「裏」で爪の裏側も飾れます','点線より下は、指に付けると隠れます');await tap(kid('sides',1),16);await tap(kid('inks',1),2);await tap(kid('tools',2),2);for(const [u,v] of [[.5,.1],[.36,.19],[.64,.19],[.5,.27]])await stroke([[u,v]],2);await tap('#rotate');await look([.7,.6],18);await tap('#work');await tap(kid('sides',0),10)},
+ async()=>{caption(9,'「撮影」でポーズを選びます','「写真を保存」で画像として残せます');await tap('#openShoot',0);await photo();await photo(7);await photo(8);await photo(0)
   const r=$('saveShot').getBoundingClientRect();await glide(r.left+r.width/2,r.top+r.height/2);await frame(16);await tap('#endShoot')},
- async()=>{caption(9,'作品は自動で保存されます','トップから、続き作りも写真もできます');await tap('#back');await until(()=>q('.work img'),'一覧');await reveal(q('.work'));
+ async()=>{caption(10,'作品は自動で保存されます','トップから、続き作りも写真もできます');await tap('#back');await until(()=>q('.work img'),'一覧');await reveal(q('.work'));
   const w=app.contentWindow,y=q('.work').getBoundingClientRect().bottom-700;for(let i=1;i<=10;i++){w.scrollTo(0,Math.max(0,y*ease(i/10)));await frame()}
   await frame(30);await tap('.workPhoto',0);await photo();await finale('さあ、作りましょう','「作る」を押すと始まります',50)}
 ]
@@ -168,7 +169,7 @@ const films={guide,technique:[
   set('text','透明な層を2回重ねて守ります');await stroke(loop,14);await stroke(loop,12);await tap('#sealNext',8);await look()},
  async()=>{caption(10,'かすれ筆','縦と横の線を重ねて、布の織り目に');await tab(1);await finger(5);await tap(kid('colors',1));await tab(3);await technique(16,{speed:.6})},
  async()=>{caption('','10本そろいました','手全体で見てから、撮影します');await tab(0);await frame(14);await tap(kid('lr',0),0);await until(()=>$('load').hidden,'右手');await frame(18)
-  await tap('#openShoot',0);await photo();caption('','ポーズを選びます','光と背景も変えられます');await photo(3);await photo(2);await tap(kid('tones',2),0);await photo(6)},
+  await tap('#openShoot',0);await photo();caption('','ポーズを選びます','光と背景も変えられます');await photo(3);await photo(2);await photo(7);await tap(kid('tones',2),0);await photo(6)},
  async()=>{await finale('10本、完成','どの技も「作る」の中で使えます',100)}
 ]}
 window.play=async(name,from,to)=>{

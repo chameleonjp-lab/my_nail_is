@@ -58,11 +58,13 @@ function separated({group,tips},side,label){
  const spans=new Map()
  for(let j=1;j<tips.length;j++)for(let i=0;i<j;i++){
   let gap=-Infinity
-  for(const slope of [0,-.05,.05,-.1,.1,-.2,.2,-.4,.4]){
-   const axis=new Vector3(sign,slope,0).normalize()
+  // A gap along any one direction proves that two nails do not touch. A thumb
+  // laid across the palm passes in front of the others rather than beside them.
+  for(const slope of [0,-.05,.05,-.1,.1,-.2,.2,-.4,.4,...(label[2]===7?['front','down','slant','lean']:[])]){
+   const axis=(typeof slope==='number'?new Vector3(sign,slope,0):new Vector3(...{front:[0,0,-1],down:[0,-1,0],slant:[0,-.5,-1],lean:[-sign*.5,0,-1]}[slope])).normalize()
    if(!spans.has(slope))spans.set(slope,tips.map((t,k)=>interval(t,mats[k],axis)))
    const line=spans.get(slope)
-   gap=Math.max(gap,line[j].min-line[i].max)
+   gap=Math.max(gap,line[j].min-line[i].max,typeof slope==='number'?-Infinity:line[i].min-line[j].max)
    if(gap>.00001)break
   }
   assert(gap>0,'No separating axis for nails '+[label,side,i,j,gap])
@@ -71,7 +73,7 @@ function separated({group,tips},side,label){
 }
 const stats={poses:0,frames:0,nailPairs:0,pairedFrames:0,minFrameFraction:1,minHandGapMM:Infinity}
 assert.equal(forms.length,20)
-assert.equal(styles.length,7)
+assert.equal(styles.length,9)
 const hands=await Promise.all(['L','R'].map(hand))
 // The end of the thumb continues its bone: no sideways lean, no backward bend.
 for(const h of hands){
@@ -111,7 +113,12 @@ try{
      }
     }
     if(pair(style)){
-     if(style===6)assert.deepEqual(set.map(p=>p.focus.length),[5,5],'All ten nails are framed')
+     if(style>5)assert.deepEqual(set.map(p=>p.focus.length),[5,5],'All ten nails are framed')
+     if(style===7){
+      // Side by side: the right hand on the left of the picture.
+      const [left,right]=set.map(p=>new Box3().expandByObject(p.group,true)),room=1000*Math.max(left.min.x-right.max.x,right.min.x-left.max.x)
+      assert(room>0,'Hands overlap '+[label,room]);stats.pairedFrames++;continue
+     }
      // Includes both posed skin surfaces, thumbs and natural nails.
      const [top,bottom]=set.map(p=>new Box3().expandByObject(p.group,true))
      const gap=1000*(top.min.y-bottom.max.y)
@@ -127,7 +134,7 @@ try{
  if(prior===undefined)delete globalThis.document
  else globalThis.document=prior
 }
-assert.equal(stats.frames,2400)
-assert.equal(stats.nailPairs,5600)
-assert.equal(stats.pairedFrames,240)
+assert.equal(stats.frames,2760)
+assert.equal(stats.nailPairs,7200)
+assert.equal(stats.pairedFrames,360)
 console.log(stats)

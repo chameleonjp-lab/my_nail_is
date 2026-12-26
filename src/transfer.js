@@ -232,7 +232,7 @@ export function transfers(api){
   if(!base||!api.solo())return
   const g=api.solo().geometry,{position,uv}=g.attributes
   if(rest){
-   for(let n=0;n<49*55;n++)position.setZ(n,rest[n]+previewLift(s,uv.getX(n),uv.getY(n)))
+   for(let n=0;n<49*55;n++)position.setZ(n,rest[n]+api.out()*previewLift(s,uv.getX(n),uv.getY(n)))
    position.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere()
   }
   const tx=api.solo().material.map,c=tx.image.getContext('2d')

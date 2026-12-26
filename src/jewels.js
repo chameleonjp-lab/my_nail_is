@@ -107,7 +107,8 @@ export function seat(item,g,part){
  if(!hit)return false
  const {a,b,c,s,t,point}=hit
  const n=V().fromBufferAttribute(normal,a).multiplyScalar(1-s-t).addScaledVector(V().fromBufferAttribute(normal,b),s).addScaledVector(V().fromBufferAttribute(normal,c),t).normalize()
- const x=V(1,0,0).projectOnPlane(n).normalize()
+ // Seen from below, right is the other way, so an upright ornament stays upright.
+ const x=V(g.userData.under?-1:1,0,0).projectOnPlane(n).normalize()
  item.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,V().crossVectors(n,x),n))
  item.rotateZ(-part.angle*Math.PI/180)
  item.position.fromArray(point).addScaledVector(n,.000012)
@@ -140,7 +141,7 @@ export function collision(g,parts,mesh=null,hand=null,id=-1){
   if(i===id)return
   const nail=hand.caps[i]||n
   nail.updateWorldMatrix(true,false)
-  const group=nail.children.filter(o=>o.userData.jewel)
+  const group=[...nail.children,...(nail.userData.lining?.children||[])].filter(o=>o.userData.jewel&&!o.userData.covered)
   others.push({nail,skin:fingertip(hand.spec[i],n.matrixWorld),items:group.map(o=>boxes(o,nail.matrixWorld))})
  })
  for(const p of parts){
@@ -165,7 +166,10 @@ export function decorateNail(mesh,items=[]){
  items.forEach((part,index)=>{
   const item=object(part.kind,part.color)
   item.userData.index=index
-  if(seat(item,mesh.geometry,part))mesh.add(item);else release(item)
+  if(!seat(item,mesh.geometry,part)){release(item);return}
+  item.userData.covered=!!mesh.userData.covers?.(part)
+  item.visible=!item.userData.covered||!!mesh.userData.off
+  mesh.add(item)
  })
 }
 export function swatch(k,color){

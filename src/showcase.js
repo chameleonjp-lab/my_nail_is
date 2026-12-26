@@ -3,15 +3,21 @@ import {clone as cloneRig} from 'three/addons/utils/SkeletonUtils.js'
 import {softwareRenderer} from './cpu.js'
 import {fitBed} from './bed.mjs'
 
-export const styles=['指先をそろえる','軽く曲げる','扇形に開く','横からの艶','一本に寄る','両手で魅せる','10本すべて見せる']
-// These poses hold both hands, the left one above.
-export const pair=style=>style>4
-const tones=[['#ffffff','#ffffff'],['#fffcf6','#e7d6c9'],['#fff1ef','#cf9b9f'],['#f3effa','#a9b1cb'],['#53414e','#201920']]
+export const styles=['指先をそろえる','軽く曲げる','扇形に開く','横からの艶','一本に寄る','両手で魅せる','10本すべて見せる','両手を軽く握る','裏側を見せる']
+// These poses hold both hands: one above the other, or side by side with the
+// palms open and the fingers curled so that all ten nails face the camera.
+export const pair=style=>style>4&&style<8
+const CURLED=7,BELOW=8
+const tones=[['#ffffff','#ffffff'],['#fffcf6','#e7d6c9'],['#fff1ef','#cf9b9f'],['#f3effa','#a9b1cb'],['#53414e','#201920'],null]
+const CLEAR=tones.length-1
 const rad=Math.PI/180
+// The thumb crosses the palm with its nail to the front: bend, twist and swing of
+// its three joints in degrees.
+const CROSSED=[[12.6,-34,35],[-65,-2.5,12],[-62,-11.5,0]]
 const point=()=>new T.Vector3()
-const width=1200,height=1500
+export const frame=style=>style===CURLED?[1500,1000]:[1200,1500]
 const $=id=>document.getElementById(id)
-const surface=(w=width,h=height)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c}
+const surface=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c}
 
 // The rig owns its own joint transforms. Geometry, textures, optical shaders
 // and fitted ornaments stay identical to the workbench, even for relief art.
@@ -25,7 +31,7 @@ export function photoRig(root,spec,side){
 function copyPart(original){
  const n=original.isMesh?new T.Mesh(original.geometry,original.material):new T.Group()
  n.position.copy(original.position);n.quaternion.copy(original.quaternion);n.scale.copy(original.scale)
- for(const child of original.children)if(!child.userData.w&&child.visible)n.add(copyPart(child))
+ for(const child of original.children)if(!child.userData.w&&!child.userData.guide&&!child.userData.covered&&child.visible)n.add(copyPart(child))
  return n
 }
 export function compose(h,designs,style,id,rotation=0){
@@ -44,9 +50,10 @@ export function compose(h,designs,style,id,rotation=0){
  const deep=style===1
  const curl=deep?(long>.04?.71:1):1
  const angles=[
-  [5,9,11,14],[60,66,71,78],[8,11,13,18],[20,27,34,41],[9,12,17,21],[11,14,18,23],[8,11,13,18]
+  [5,9,11,14],[60,66,71,78],[8,11,13,18],[20,27,34,41],[9,12,17,21],[11,14,18,23],[8,11,13,18],
+  [172,176,180,182],[6,8,10,13]
  ][style]
- const spread=[[-3,-1,1,4],[1,0,1,3],[8,2,-3,-9],[5,0,-4,-8],[6,1,-4,-9],[-2,-1,1,3],[7,2,-3,-8]][style]
+ const spread=[[-3,-1,1,4],[1,0,1,3],[8,2,-3,-9],[5,0,-4,-8],[6,1,-4,-9],[-2,-1,1,3],[7,2,-3,-8],[-1,0,2,4],[7,2,-3,-8]][style]
  // The thumb faces another way than the fingers, so it bends about its own nail.
  const hinge=point().set(1,0,0).applyQuaternion(new T.Quaternion(...h.spec[0].q))
  for(let j=0;j<5;j++){
@@ -55,12 +62,13 @@ export function compose(h,designs,style,id,rotation=0){
   for(let d=0;d<3;d++){
    const b=bones[joint-2+d],a=(j===0?(deep?21:6):angles[j-1])*rad*curl
    b.quaternion.identity()
-   if(!d)b.rotateZ((j===0?[-3,0,4,0,0,9,2][style]:spread[j-1])*sign*rad)
+   if(style===CURLED&&!j){const [x,y,z]=CROSSED[d];b.rotateZ(z*sign*rad);b.rotateY(y*sign*rad);b.rotateX(x*rad);continue}
+   if(!d)b.rotateZ((j===0?[-3,0,4,0,0,9,2,0,4][style]:spread[j-1])*sign*rad)
    b.rotateX(-a*[.27,.47,.26][d])
    if(j===0){b.rotateY(a*(deep?.28:-.5)*sign);if(d)b.rotateOnAxis(hinge,-[0,5,9][d]*rad)}
   }
  }
- const rot=[[16,-5,29],[42*curl+8,12,-16],[21,6,-19],[37,-46,34],[0,0,18],[19,-7,sign===1?17:163],[17,-4,sign===1?-14:194]][style]
+ const rot=[[16,-5,29],[42*curl+8,12,-16],[21,6,-19],[37,-46,34],[0,0,18],[19,-7,sign===1?17:163],[17,-4,sign===1?-14:194],[0,180,180],[-8,168,-14]][style]
  group.rotation.set(rot[0]*rad,sign*rot[1]*rad,sign*rot[2]*rad,'ZYX')
  if(style===4){
   group.quaternion.identity();group.updateMatrixWorld(true)
@@ -68,18 +76,24 @@ export function compose(h,designs,style,id,rotation=0){
   group.rotateOnWorldAxis(point().set(0,1,0),sign*.15)
   group.rotateOnWorldAxis(point().set(0,0,1),sign*.36)
  }
+ if(style===CURLED){group.rotateOnWorldAxis(point().set(0,1,0),sign*.35);group.rotateOnWorldAxis(point().set(0,0,1),sign*.12)}
  if(rotation)group.rotateOnWorldAxis(point().set(0,1,0),rotation*rad)
  group.updateMatrixWorld(true)
- const focus=style===4?[id]:style<3||style===6?[0,1,2,3,4]:[1,2,3,4]
+ const focus=style===4?[id]:style<3||style>5?[0,1,2,3,4]:[1,2,3,4]
  const bounds=new T.Box3()
  for(const j of focus)bounds.expandByObject(tips[j],true)
+ if(style===CURLED){
+  // Both hands in full, except for the cut end of the wrist.
+  bounds.expandByObject(skin,true);bounds.max.y-=.011
+ }
  return {group,bounds,focus,tips}
 }
 function mount(set,style){
  const box=new T.Box3()
  for(const {group,bounds} of set){
   const span=bounds.getSize(point()),offset=bounds.getCenter(point()).negate()
-  if(pair(style)){
+  if(style===CURLED)offset.x+=(set[0].group===group?1:-1)*(span.x/2+.004)
+  else if(pair(style)){
    const sign=set[0].group===group?-1:1
    offset.x+=sign*(style===5?.009:0)
    offset.y-=sign*(span.y/2+.004)
@@ -88,23 +102,33 @@ function mount(set,style){
   group.updateMatrixWorld(true)
   box.union(bounds.clone().translate(offset))
  }
- const sz=box.getSize(point()),ratio=width/height
- const d=Math.max(sz.y,sz.x/ratio,style===4?.035:.045)*(style===4?1.46:1.19)
+ const [width,height]=frame(style),sz=box.getSize(point()),ratio=width/height
+ const d=Math.max(sz.y,sz.x/ratio,style===4?.035:.045)*(style===4?1.46:style===CURLED?1.03:1.19)
  const center=box.getCenter(point())
  const camera=new T.OrthographicCamera(-d*ratio/2,d*ratio/2,d/2,-d/2,.01,6)
  camera.position.copy(center);camera.position.z=2
  camera.position.y-=Math.max(0,d-sz.y)*(style===4?.05:pair(style)?0:.22)
+ if(style===CURLED)camera.position.y=box.max.y-d/2
  camera.updateMatrixWorld()
  return camera
 }
+// Pixels on the outline are a mix of the hand and nothing. Give them back the
+// full colour of the hand, or a transparent picture gets a dark line around it.
+const linear=v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4,encoded=v=>v<=.0031308?v*12.92:1.055*v**(1/2.4)-.055
+export function freeEdge(px){
+ for(let i=3;i<px.length;i+=4){
+  const a=px[i];if(!a||a===255)continue
+  for(let k=i-3;k<i;k++)px[k]=Math.round(255*Math.min(1,encoded(linear(px[k]/255)*255/a)))
+ }
+}
 export function renderPlate(api,set,style,scale=1){
- const width=1200*scale,height=1500*scale
+ const [width,height]=frame(style).map(n=>n*scale)
  const camera=mount(set,style),scene=new T.Scene(),renderer=api.renderer
  scene.environment=api.scene.environment;scene.environmentIntensity=api.scene.environmentIntensity
  for(const n of api.scene.children)if(n.isLight)scene.add(n.clone())
  for(const {group} of set)scene.add(group)
  scene.updateMatrixWorld(true)
- const frame=surface(width,height),ctx=frame.getContext('2d')
+ const plate=surface(width,height),ctx=plate.getContext('2d')
  if(renderer.isWebGLRenderer){
   const old=renderer.getRenderTarget()
   const target=new T.WebGLRenderTarget(width,height,{colorSpace:T.SRGBColorSpace,samples:Math.min(renderer.capabilities.maxSamples,4)})
@@ -114,14 +138,14 @@ export function renderPlate(api,set,style,scale=1){
    renderer.readRenderTargetPixels(target,0,0,width,height,buf)
    for(let i=0;i<height;i++)image.data.set(buf.subarray(i*width*4,(i+1)*width*4),(height-i-1)*width*4)
    if(!image.data.some((v,i)=>i%4===3&&v>128))throw Error('empty frame')
-   ctx.putImageData(image,0,0)
+   freeEdge(image.data);ctx.putImageData(image,0,0)
   }finally{renderer.setRenderTarget(old);target.dispose()}
  }else{
   const cpu=softwareRenderer(true);cpu.setSize(width,height);cpu.render(scene,camera)
   ctx.drawImage(cpu.domElement,0,0)
   cpu.domElement.width=0
  }
- return {frame,camera}
+ return {frame:plate,camera}
 }
 // A small picture for the list of works, on white like the studio.
 export function thumbnail(api,h,designs,scale=.3){
@@ -138,13 +162,13 @@ export function showcase(api){
   const row=$(id)
   labels.forEach((label,i)=>{
    const b=document.createElement('button');b.textContent=label;b.onclick=()=>handler(i)
-   if(id==='tones')b.style.setProperty('--dot',tones[i][1])
+   if(id==='tones'){if(tones[i])b.style.setProperty('--dot',tones[i][1]);else b.className='clear'}
    row.append(b)
   })
   return active=>[...row.children].forEach((b,i)=>{const was=b.getAttribute('aria-pressed')==='true';b.setAttribute('aria-pressed',i===active);if(i===active&&!was&&row.scrollWidth>row.clientWidth+2)row.scrollLeft=b.offsetLeft-row.offsetLeft-40})
  }
  const setPose=group('frames',styles,i=>{style=i;update()})
- const setTint=group('tones',['白','絹白','ローズ','藤色','墨色'],i=>{tone=i;finish()})
+ const setTint=group('tones',['白','絹白','ローズ','藤色','墨色','透過'],i=>{tone=i;finish()})
  const setSide=group('shotSide',['右手','左手'],i=>{side=i?'L':'R';update()})
  const setDigit=group('shotFinger',api.names,i=>{digit=i;update()})
  const setAngle=group('shotAngle',['左に傾ける','正面','右に傾ける'],i=>{turn=(i-1)*12;update()})
@@ -159,21 +183,24 @@ export function showcase(api){
  function finish(){
   setTint(tone)
   if(!plate)return
-  const canvas=surface(),c=canvas.getContext('2d'),id=++seq
-  const g=c.createLinearGradient(0,0,width*.88,height)
-  g.addColorStop(0,tones[tone][0]);g.addColorStop(1,tones[tone][1])
-  c.fillStyle=g;c.fillRect(0,0,width,height)
-  c.shadowOffsetX=14;c.shadowOffsetY=24;c.shadowBlur=40;c.shadowColor=tone?'#42182b30':'#42182b1c'
+  const [width,height]=frame(style),canvas=surface(width,height),c=canvas.getContext('2d'),id=++seq,clear=tone===CLEAR
+  // Without a background only the hand is kept, with no shadow around it.
+  if(!clear){
+   const g=c.createLinearGradient(0,0,width*.88,height)
+   g.addColorStop(0,tones[tone][0]);g.addColorStop(1,tones[tone][1])
+   c.fillStyle=g;c.fillRect(0,0,width,height)
+   c.shadowOffsetX=14;c.shadowOffsetY=24;c.shadowBlur=40;c.shadowColor=tone?'#42182b30':'#42182b1c'
+  }
   c.drawImage(plate,0,0)
   $('saveShot').removeAttribute('href')
   canvas.toBlob(b=>{
    canvas.width=0
    if(id!==seq||!dialog.open)return
    if(!b){msg.textContent='画像を保存できませんでした。';return}
-   release();shot=b;url=URL.createObjectURL(b);preview.src=url
-   $('saveShot').href=url;$('saveShot').download=name+'-'+styles[style]+'.png'
+   release();shot=b;url=URL.createObjectURL(b);preview.src=url;preview.style.aspectRatio=width+'/'+height;preview.classList.toggle('clear',clear)
+   $('saveShot').href=url;$('saveShot').download=name+'-'+styles[style]+(clear?'-透過':'')+'.png'
    $('shareShot').hidden=!sharable()
-   msg.textContent='1,200 × 1,500　画像の長押しでも保存できます。'
+   msg.textContent=clear?'市松模様の所は透明です。ほかの写真や文字の上に重ねられます。':width.toLocaleString('ja')+' × '+height.toLocaleString('ja')+'　画像の長押しでも保存できます。'
   },'image/png')
  }
  async function update(){

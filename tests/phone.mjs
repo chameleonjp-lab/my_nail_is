@@ -174,6 +174,61 @@ const parts={
   await o.ask('(touched&&touched(),1)');await o.tap('#back',500);await o.p.waitForSelector('.work img');o.check('5-2 一覧の注意は作品より上',await o.p.evaluate(()=>{const n=document.getElementById('worksNote').getBoundingClientRect(),w=document.querySelector('.work').getBoundingClientRect();return n.bottom<=w.top&&n.height<190}));o.check('5-4 一覧の大きさ',!(await small()).length,await small())
   await o.tap('.workMore');o.check('5-4 名前の画面の大きさ',!(await small()).length,await small());await o.tap('#closeWork');await o.tap('#goLearn',400);o.check('5-4 学ぶの大きさ',!(await small()).length,await small())
  }]],
+ under:[[phone,async o=>{
+  // The underside of a tip: chosen, coloured, painted, taken back, kept and copied without touching the face.
+  const back=(k=1)=>o.ask(`(()=>{const b=sel.R[${k}].back||{};return {col:b.col??null,art:b.art||0,finish:b.finish??null,layer:!!b.layer,parts:b.parts?.length||0}})()`)
+  const face=(k=1)=>o.ask(`(()=>{const b=sel.R[${k}];return [b.col,b.art,!!b.layer,b.parts?.length||0,b.E,b.j].join()})()`)
+  const painted=(who='solo')=>o.ask(`(()=>{const c=work().layer;if(!c)return 0;const d=c.getContext('2d').getImageData(0,0,512,896).data;let n=0;for(let i=3;i<d.length;i+=4)n+=d[i]>40;return n})()`)
+  const at=async(u,v)=>{const [x,y]=await o.nail(u,v);return [x,y+await o.ask('liftFor(stage.getBoundingClientRect().height)')]};o.draw=async(...line)=>o.touch(await Promise.all(line.map(q=>at(...q))))
+  await o.make('under');o.check('6-1 形では切り替えない',!await o.p.$eval('#sides',e=>e.getClientRects().length));const first=await face()
+  await o.tab(2);o.check('6-1 切り替えが見える',await o.seen('#sides')&&await o.apart('#sides','#lr')&&await o.apart('#sides','#history'))
+  o.check('6-1 飾らない裏は元のまま',await o.ask('hands.R.caps.every(c=>!c.userData.lining)'))
+  await o.kid('sides',2);o.check('6-1 手のひらが見える',await o.ask('view')===1);await o.kid('colors',8)
+  o.check('6-1 裏だけ5本とも変わる',(await Promise.all([0,1,2,3,4].map(back))).every(b=>b.col===7)&&await face()===first,await back())
+  o.check('6-1 裏の面ができる',await o.ask('hands.R.caps.every(c=>!!c.userData.lining)'));await o.kid('surface',4);await o.kid('finishes',2);o.check('6-1 模様と質感',(await back()).art===1&&(await back()).finish===3)
+  await o.kid('sides',1);o.check('6-1 表に戻る',await o.ask('view')===0&&await o.p.$eval('#colors button.on',e=>[...e.parentElement.children].indexOf(e))===2);await o.kid('sides',2)
+  await o.tab(3);o.check('6-2 描く画面も裏',await o.ask('under&&view===3'));o.check('6-2 指を外して見せる',!await o.ask('getHand().skin.visible')&&await o.ask('solo.children.some(c=>c.userData.guide&&c.visible)'))
+  o.check('6-2 道具の並び',await o.apart('#sides','#handling')&&await o.apart('#handling','#panelToggle'))
+  const [lx]=await o.nail(.25,.2),[rx]=await o.nail(.75,.2);o.check('6-2 左右が逆にならない',rx>lx+20,[lx,rx])
+  await o.draw([.3,.3],[.7,.3]);const n=await painted();o.check('6-2 裏に描ける',n>4000&&!(await face()).includes('true'),n)
+  const shot=await o.p.screenshot(),[px,py]=await o.nail(.5,.3),got=await o.p.evaluate(async([b,x,y])=>{const i=new Image();i.src='data:image/png;base64,'+b;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const g=c.getContext('2d');g.drawImage(i,0,0);const k=i.width/innerWidth;return [...g.getImageData(x*k,y*k,1,1).data]},[shot.toString('base64'),px,py]);o.check('6-2 描いた色が見える',got[0]>170&&got[1]>150,got)
+  await o.tap('#rotate');o.check('6-2 回すと指に付く',await o.ask('getHand().skin.visible')&&!await o.ask('solo.children.some(c=>c.userData.guide&&c.visible)'));await o.tap('#work');o.check('6-2 描くで外れる',!await o.ask('getHand().skin.visible'))
+  await o.kid('viewbar',1);o.check('6-3 正面は表',!await o.ask('under')&&await o.ask('getHand().skin.visible'));await o.draw([.3,.5],[.7,.5]);o.check('6-3 表にも描ける',(await face()).includes('true')&&await painted()>4000)
+  await o.tap('#undo');o.check('6-3 表の取り消し',!(await face()).includes('true')&&!await o.ask('under'));await o.tap('#undo');o.check('6-3 裏の取り消しで裏が見える',await o.ask('under&&view===3')&&!(await back()).layer)
+  await o.tap('#redo');o.check('6-3 進むと裏の絵が戻る',await o.ask('under')&&(await back()).layer);await o.tap('#redo');o.check('6-3 進むと表の絵が戻る',!await o.ask('under')&&(await face()).includes('true'))
+  // Turning the nail over by hand and going on to draw continues on the side in sight.
+  await o.tap('#rotate');await o.ask('(pivot.rotation.set(0,3,0),render=true,1)');await o.tap('#work');o.check('6-3 回して描くと、見えている面',await o.ask('under&&!getHand().skin.visible'));await o.kid('viewbar',2);await o.tap('#work');o.check('6-3 横から見ても替わらない',await o.ask('under'))
+  await o.kid('viewbar',4);const before=await painted();await o.kid('tools',6);await o.draw([.3,.3],[.7,.3]);o.check('6-4 消しゴム',await painted()<before*.8,[before,await painted()]);for(const k of [2,3,4,5]){await o.kid('tools',k);const a=await painted();await o.draw([.4,.12+k*.03],[.6,.14+k*.03]);o.check('6-4 筆 '+k,await painted()>=a&&await o.ask('history.length')>0)}
+  await o.tap('#coat');o.check('6-4 全体に塗る',await painted()>4e5);await o.tap('#clearArt');o.check('6-4 裏だけ消す',!(await back()).layer&&(await face()).includes('true'))
+  await o.p.$eval('#file',e=>e.click());await o.wait(150);o.check('6-4 ヤスリは表へ案内',(await o.p.textContent('#loadernote')).includes('表に替える')&&await o.ask('tool')!==6)
+  await o.tab(5);o.check('6-5 シールも裏',await o.ask('under'));await o.touch([await at(.5,.2)]);o.check('6-5 シールを貼る',(await back()).layer);await o.kid('sealCards',4);await o.touch([await at(.5,.3)]);o.check('6-5 全面のシール',await painted()>3e5)
+  await o.tab(6);await o.touch([await at(.5,.18)]);await o.touch([await at(.5,.6)]);o.check('6-5 飾りを2つ',(await back()).parts===2);o.check('6-5 隠れる所を知らせる',(await o.p.textContent('#loadernote')).includes('隠れます'))
+  await o.kid('viewbar',4);const show=()=>o.ask('solo.children.filter(c=>c.userData.jewel).map(c=>c.visible).join()');o.check('6-5 外している間は両方',await show()==='true,true');await o.tap('#rotate');o.check('6-5 指に付けると先だけ',await show()==='true,false',await show())
+  o.check('6-5 飾りは外を向く',await o.ask("solo.children.filter(c=>c.userData.jewel).every(c=>c.matrixWorld.elements[10]*solo.matrixWorld.elements[10]<0)"))
+  await o.tab(1);o.check('6-6 形では表',!await o.ask('under'));await o.kid('fingers',3);await o.ask("(update({j:0,E:15}),1)");o.check('6-6 形を変えても裏が残る',(await back()).parts===2&&(await back()).layer)
+  await o.tab(3);await o.tap('#file');const cut=()=>o.ask("(()=>{const a=shell.userData.lining.geometry.attributes.position,b=shell.geometry.attributes.position;return [a.getY(49*54+24)*1000,b.getY(49*54+24)*1000]})()"),old=await cut(),rim=await at(.5,.004)
+  await o.touch(Array.from({length:9},(_,i)=>[rim[0]+(i%2?34:-34),rim[1]]));const now=await cut();o.check('6-6 ヤスリで裏も短くなる',now[0]<old[0]-.05&&Math.abs(now[0]-now[1])<.3,[old,now])
+  await o.tap('#openCopy');await o.tap('#copyTo [data-nail="R3"]');await o.tap('#copyGo',500);o.check('6-7 裏も写る',(await back(3)).parts===2&&(await back(3)).layer);await o.ask("sel.R[3].back.parts[0].size=9,1");o.check('6-7 写した先は別物',await o.ask('sel.R[1].back.parts[0].size')!==9);await o.ask("sel.R[3].back.parts[0].size=2,1")
+  await o.wait(1600);await o.p.reload();await o.p.waitForFunction(()=>document.querySelector('#load').hidden&&document.body.dataset.page==='make');await o.wait(500);const kept=await back();o.check('6-7 保存して開き直す',kept.col===7&&kept.finish===3&&kept.layer&&kept.parts===2&&(await face()).includes('true'),kept);o.check('6-7 開いた後の裏の絵',await o.ask('hands.R.caps[1].userData.lining.children.filter(c=>c.userData.jewel).length')===2)
+  await o.tab(2);await o.kid('sides',2);await o.kid('fingers',1);await o.tap('#plainBack');o.check('6-8 裏をまとめて外す',(await o.ask('sel.R.every(s=>!s.back)'))&&await o.ask('hands.R.caps.every(c=>!c.userData.lining)'));await o.tap('#undo');o.check('6-8 外したのを戻す',(await back()).parts===2)
+ }],[phone,async o=>{
+  // Every technique, the magnet, the camera, and the places without an underside.
+  const at=async(u,v)=>{const [x,y]=await o.nail(u,v);return [x,y+await o.ask('liftFor(stage.getBoundingClientRect().height)')]};o.draw=async(...line)=>o.touch(await Promise.all(line.map(q=>at(...q))))
+  await o.make('under2');await o.tab(4);await o.tap('#artShelf .free');await o.kid('sides',2);const bad=[]
+  for(let k=1;k<=44;k++){const r=await o.ask(`(()=>{work().chosen=${k};work().seq=(work().seq||0)+1;$('sample').click();const b=sel.R[1].back;return !!(b?.layer||b?.parts?.length)&&!sel.R[1].layer&&!sel.R[1].parts?.length&&solo===shell.userData.lining})()`);if(!r)bad.push(k)}
+  o.check('6-9 アート44種の見本',!bad.length,bad.length?bad:'44種');await o.ask("($('clearArt').click(),1)")
+  await o.ask("(()=>{work().chosen=0;aim(0);desk.refresh();syncWorkbench();$('artShelf').querySelector('.free').click();$('magAll').click();$('mat').value='magnet';$('mat').onchange();return 1})()");await o.wait(300)
+  const field=()=>o.ask("Array.from(work().layer?.optics?.field||[]).reduce((a,v,i)=>(a*31+v)%1e9,7)"),f0=await field();await o.draw([.3,.4],[.7,.4]);await o.wait(200);o.check('6-9 磁石が裏で動く',await field()!==f0,[f0,await field()])
+  const picture=async pose=>{await o.p.$eval(`#frames button:nth-child(${pose})`,e=>e.click());await o.p.waitForSelector('#saveShot[href]');await o.wait(100);const [d]=await Promise.all([o.p.waitForEvent('download'),o.tap('#saveShot')]),b=(await readFile(await d.path())).toString('base64')
+   return {name:await o.p.$eval('#saveShot',e=>e.download),...await o.p.evaluate(async b=>{const i=new Image();i.src='data:image/png;base64,'+b;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const g=c.getContext('2d');g.drawImage(i,0,0);const d=g.getImageData(0,0,c.width,c.height).data;let clear=0,full=0,dark=0;for(let k=0;k<d.length;k+=4){d[k+3]===0?clear++:d[k+3]===255?full++:d[k+3]>30&&d[k]+d[k+1]+d[k+2]<90&&dark++}const n=d.length/4;return {w:c.width,h:c.height,clear:clear/n,full:full/n,dark}},b)}}
+  await o.tap('#openShoot',300);await o.p.waitForSelector('#saveShot[href]');let s=await picture(8);o.check('6-10 白い背景は透けない',s.full===1&&s.w===1500&&s.h===1000,s);await o.p.$eval('#tones button:last-child',e=>e.click());await o.wait(400)
+  for(const pose of [1,7,8,9]){s=await picture(pose);o.check('6-10 背景の透過 '+pose,s.clear>.15&&s.full>.2&&s.dark<30&&s.name.endsWith('-透過.png'),s)}
+  o.check('6-10 透明と分かる',(await o.p.textContent('#shotStatus')).length>5&&await o.p.$eval('#photograph',e=>getComputedStyle(e).backgroundImage.includes('conic')));o.check('6-10 保存が見える',await o.seen('#photograph')&&await o.seen('#saveShot'));await o.tap('#endShoot')
+  await o.tab(1);await o.tap('#wear button:nth-child(1)',300);await o.tab(3);await o.kid('sides',2);o.check('6-11 自爪では案内',!await o.ask('under')&&(await o.p.textContent('#loadernote')).includes('付け爪に替える'));await o.tap('#loadernote button',400);o.check('6-11 替えて裏へ',await o.ask('under&&current().cap'))
+  await o.go('learn/practice',"document.getElementById('load').hidden&&!!document.getElementById('chooseService').getClientRects().length");o.check('6-11 練習では出さない',!await o.p.$eval('#sides',e=>e.getClientRects().length)&&!await o.ask('under'))
+ }],...[small,side,[768,950]].map(size=>[size,async o=>{
+  await o.make('sides');for(const k of [2,3,4,5,6]){await o.tab(k);await o.kid('sides',2);const all=['#lr','#history','#handling','#panelToggle','#viewbar','#zoom'],hit=[];for(const s of all)if(!await o.apart('#sides',s))hit.push(s);o.check('6-12 重ならない '+k,await o.seen('#sides')&&!hit.length,hit);await o.tap('#panelToggle',350);o.check('6-12 閉じたとき '+k,await o.seen('#sides')&&await o.apart('#sides','#handling')&&await o.apart('#sides','#lr'));await o.tap('#panelToggle',350)}
+ }])],
  layout:[phone,small,side,[768,950]].map(size=>[size,async o=>{
   await o.make('layout');const names=['形','色','描く','アート','シール','パーツ']
   for(let k=1;k<=6;k++){

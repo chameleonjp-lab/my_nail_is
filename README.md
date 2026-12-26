@@ -166,4 +166,13 @@ Node.js 24 で `node tests/service.mjs` と `node tests/verify.mjs` を実行し
 |消す|赤い文字。もう一度押すと消えるときだけ赤で塗る|
 |今は使えない|枠も影も弱い灰色|
 
-今回の変更の検査は `NODE_PATH=$(npm root -g) node tests/phone.mjs look` で実行します。
+第13版の変更の検査は `NODE_PATH=$(npm root -g) node tests/phone.mjs look` で実行します。
+
+## 第14版　爪の裏側と、撮影の見せ方
+
+付け爪の裏側も、色・筆・アート・シール・パーツで飾れます。作品のデータでは、指ごとの `back` に表と同じ形で入ります。`back` がない爪は、第13版までと同じ形状と材質で描きます。
+
+- `src/under.mjs` は、裏の面を取り出し、指に隠れる境目を調べます。裏の面の左右は、手のひらの側から見た向きにそろえています。
+- `src/showcase.js` のポーズに「両手を軽く握る」と「裏側を見せる」、背景に「透過」を加えました。透過の写真は、背景が透明なPNGです。
+
+検査は `NODE_PATH=$(npm root -g) node tests/phone.mjs under` で実行します。

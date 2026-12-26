@@ -205,7 +205,7 @@ dialog{padding:0;border:0;color:inherit;background:#fffcfb;border-radius:22px;wi
 #shotStatus{font-size:12px;line-height:1.6;text-align:center;color:#795561;margin:6px 0 0}
 #shoot h2{font-size:13px;color:#815a67;margin:10px 0 5px;font-weight:500}
 .shootChoices>div{display:grid;grid-auto-columns:1fr;grid-auto-flow:column;gap:4px;margin-bottom:6px}
-#frames{grid-template-columns:repeat(3,1fr);grid-auto-flow:row}#frames button:nth-child(7){grid-column:1/-1}
+#frames{grid-template-columns:repeat(3,1fr);grid-auto-flow:row}
 .shootChoices button{padding:6px 2px;min-height:42px;font-size:13px;background:#f6edee;border:1px solid transparent;gap:4px}
 #tones button::before{content:'';width:14px;height:14px;border-radius:50%;background:var(--dot);box-shadow:0 0 0 1px #b9a3ab}
 #saveShot{display:block;background:#862c50;padding:13px;margin-top:14px;border-radius:14px;color:white;text-decoration:none;text-align:center;font-weight:600;font-size:15px}
@@ -285,7 +285,7 @@ aside details{padding:4px 0}aside details summary{font-size:.875rem;font-weight:
 #artShelf h2{margin:16px 0 8px}#artShelf>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 #artPanel #artShelf button{display:flex;flex-direction:column;justify-content:flex-start;gap:5px;padding:5px 3px 7px;background:#fff;border-radius:12px;white-space:normal;min-width:0}
 #artShelf button:hover{border-color:var(--rose)}
-#artShelf i{display:block;width:100%;aspect-ratio:3/4;border-radius:9px;background:#f5e7e6 url(arts.webp?v=13) 0 0/1100% 400%}
+#artShelf i{display:block;width:100%;aspect-ratio:3/4;border-radius:9px;background:#f5e7e6 url(arts.webp?v=14) 0 0/1100% 400%}
 #artShelf span{font-size:.75rem;line-height:1.3;overflow-wrap:anywhere;text-wrap:balance}
 #artPanel #artShelf .free{flex-direction:row;width:100%;align-items:center;text-align:left;padding:10px 14px;color:#7a2a49;font-weight:600;background:#fdf2f5}
 #artShelf .free i{width:auto;aspect-ratio:auto;background:none;font-style:normal;font-size:1.3rem}#artShelf .free span{font-size:.875rem}
@@ -299,7 +299,7 @@ aside details{padding:4px 0}aside details summary{font-size:.875rem;font-weight:
 .door:hover{background:#7a2043}.door>span{grid-column:2;grid-row:1/5;align-self:stretch;display:flex}
 .door b{grid-row:2;font-size:2rem;letter-spacing:.06em}.door small{grid-row:3;font-size:.92rem;line-height:1.5}
 #goLearn{color:#64263e;background:#f6e3e5}#goLearn:hover{background:#f1d8dc}
-.samplePic{display:block;aspect-ratio:4/5;background:#fff url(samples.webp?v=13) 0 0/300% 200%}
+.samplePic{display:block;aspect-ratio:4/5;background:#fff url(samples.webp?v=14) 0 0/300% 200%}
 .door .samplePic{height:100%;min-height:210px;-webkit-mask:linear-gradient(90deg,#0000,#000 28%);mask:linear-gradient(90deg,#0000,#000 28%)}
 #resume{width:100%;margin-top:14px;min-height:54px;border:1px solid #e6c6d0;background:#fff7f9;color:#7a2a49;font-size:1rem;border-radius:16px}
 #resume span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -542,3 +542,13 @@ button:disabled,#saveShot:not([href]){color:#9c8b92!important;background:#f4f0f1
 @media(max-width:599px){#worksNote{padding:12px 14px;margin-bottom:12px;line-height:1.55}#worksNote>div{flex:1}#worksNote b{min-height:28px;padding-left:36px}#worksNote i{position:absolute;width:28px;height:28px}#worksNote i svg{width:17px}#worksNote p{margin-top:2px}}
 @media(max-width:800px){button:not(:is(#inks,#colors,#jPalette,#tray) button){min-height:40px}:is(#back,#openShoot,#undo,#redo,#viewToggle,#panelToggle,.svhead>button,.btop .line button,#endShoot){min-height:42px}#tabs button i{padding:2px 13px}}
 @media(prefers-reduced-motion:reduce){button,.file,#saveShot{transition:none}button:not(:disabled):active,.file:active,#saveShot:active{transform:none}}
+/* Which side of the nail the tools work on */
+#sides{position:absolute;z-index:3;left:16px;top:72px;min-height:44px}
+#sides button{padding:4px 14px;min-height:38px}
+@media(max-width:800px){#sides{left:8px;top:56px}#sides button{padding:4px 12px;font-size:.84rem}}
+/* A picture without a background */
+#photograph.clear{background:repeating-conic-gradient(#e9e4e6 0 25%,#fff 0 50%) 0 0/20px 20px}
+#tones button.clear::before{background:repeating-conic-gradient(#c9bcc2 0 25%,#fff 0 50%) 0 0/7px 7px}
+@media(max-height:540px) and (min-width:600px){main:not(.full) #sides{top:auto;bottom:58px;left:95px;padding:0;min-height:0}}
+@media(max-width:599px) and (max-height:600px){main:not(.full) #sides{top:54px;padding:0;min-height:0}main:not(.full) :is(#sides,#handling) button{min-height:40px;min-width:40px}main:not(.full) #handling{bottom:98.5px;padding:0}main:not(.full) #handling button :is(i,svg){display:none}}
+@media(max-height:540px) and (min-width:600px){main.full #sides{top:auto;bottom:8px;left:95px}}

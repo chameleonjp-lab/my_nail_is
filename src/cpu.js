@@ -88,7 +88,7 @@ export function softwareRenderer(capture=false){
     if(!frame)return;scene.updateMatrixWorld(true);const scale=H/(camera.top-camera.bottom);
     const base=[],dynamic=[];
     scene.traverseVisible(o=>{
-      if(o.isMesh&&!o.userData.w)(o.userData.moving||o.parent?.userData.moving?dynamic:base).push(o)
+      if(o.isMesh&&!o.userData.w&&o.layers.test(camera.layers))(o.userData.moving||o.parent?.userData.moving?dynamic:base).push(o)
     })
     let newkey=dynamic.length?[W,H,scale,...base.map(o=>o.id+'_'+o.geometry.id+'_'+o.matrixWorld.elements.join(',')+'_'+o.children.some(n=>n.userData.w&&n.visible))].join(':'):'';
     if(key&&key===newkey){frame.data.set(staticPixels);depth.set(staticZ)}

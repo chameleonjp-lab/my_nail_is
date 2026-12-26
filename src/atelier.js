@@ -210,7 +210,7 @@ export function atelier(api){
  function finish(str){
   const old=nail().layer,t=tool(),p=str.p
   cancelAnimationFrame(str.pending)
-  if(!p){fail(state().s?.lines?'爪の表側で操作してください。':'右のボタンで工程を進めます。');return}
+  if(!p){fail(state().s?.lines?'爪の上で操作してください。':'右のボタンで工程を進めます。');return}
   const next=t==='magnet'?str.mark&&copy(old):str.revision===str.version?str.preview:operate(old,t,p)
   if(t==='magnet'&&next)next.optics=str.opt
   if(!track(next,old,id(),run(),t,p.points)){

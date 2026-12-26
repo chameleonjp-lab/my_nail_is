@@ -67,6 +67,12 @@ async function stroke(points,n=12){
  }else await frame(2)
  send(stage,'pointerup',...last);dot.classList.remove('press');await frame(2)
 }
+// Parts and stickers: move the sample with the finger, then press the button.
+async function press(after=5){
+ const el=$('aimGo'),r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2
+ await glide(x,y,6);dot.classList.add('press');send(el,'pointerdown',x,y);await frame(3);send(el,'pointerup',x,y);dot.classList.remove('press');await frame(after)
+}
+async function put(u,v,after=3){await stroke([[u,v]],1);await press(after)}
 async function drag(el,from,to,n=12,hold=0){
  if(el!==$('viewport'))await reveal(el)
  const r=el.getBoundingClientRect(),p=([x,y])=>[r.left+r.width*x,r.top+r.height*y]
@@ -120,18 +126,22 @@ const guide=[
   caption(1,'「作る」から始めます','トップには、作る・学ぶ・作品一覧があります');await frame(24);await enter();await frame(6)},
  async()=>{caption(2,'爪の形と長さを選びます','「全指」のときは5本まとめて変わります');await frame(10);await tap(kid('shapes',7));await tap(kid('shapes',5));await slide('len',12)
   caption(3,'「色」でベースの色を選びます','丸い色を押すだけで変わります');await tab(1);await tap(kid('colors',7));await tap(kid('colors',1),10)},
- async()=>{caption(4,'「描く」で1本ずつ絵を描きます','指の少し上に筆が当たります');await tab(2);await finger(3);await tap(kid('tools',2));await tap(kid('inks',1),2)
-  for(let k=0;k<5;k++){const a=k*Math.PI*2/5-1.57;await stroke([[.5+.16*Math.cos(a),.42+.1*Math.sin(a)]],2)}
-  await tap(kid('inks',3),2);await stroke([[.5,.42]],2);await tap(kid('tools',1),2);await stroke([[.5,.56],[.46,.66],[.52,.76],[.5,.86]],14)},
- async()=>{caption(5,'間違えたら「戻す」','隣の矢印で、もう一度出せます');await tap('#undo',9);await tap('#redo',9)
-  caption(6,'左下の「閉じる」で爪を大きく','色と筆は残るので、続けて描けます');await tap('#panelToggle',14);await tap(kid('inks',1),2);await tap(kid('tools',2),2);for(const v of [.72,.84])await stroke([[v<.8?.3:.7,v]],2);await tap('#rotate');await look([.75,.55],18);await tap('#work');await tap('#panelToggle',10)},
- async()=>{caption(7,'「写す」でほかの指にも同じ絵を','写したい指を選びます');await tap('#openCopy');await tap(q('.copyQuick').children[1]);await tap('#copyGo',0);await until(()=>!$('copyDlg').open,'写す');await frame(26)},
- async()=>{caption(8,'「仕上げ」で全体にコートします','絵もシールもパーツも、上からおおえます');await tab(6);await finger(4);await finger(0);await tap(kid('viewbar',4),10);await tap(kid('coatKinds',4),16);await tap(kid('coatKinds',1),6);await tap(kid('coatDeep',1),16);await reveal($('offs'))
-  caption(8,'外したいものは、ここで外せます','パーツ・シール・絵を、分けて外せます');await tap('#offArt',18);await tap('#undo',12);await tap(kid('viewbar',0),4);await tap(kid('fingers',4));await tab(2)},
- async()=>{caption(9,'「裏」で爪の裏側も飾れます','点線より下は、指に付けると隠れます');await tap(kid('sides',1),16);await tap(kid('inks',1),2);await tap(kid('tools',2),2);for(const [u,v] of [[.5,.1],[.36,.19],[.64,.19],[.5,.27]])await stroke([[u,v]],2);await tap('#rotate');await look([.7,.6],18);await tap('#work');await tap(kid('sides',0),10)},
- async()=>{caption(10,'「撮影」でポーズを選びます','「写真を保存」で画像として残せます');await tap('#openShoot',0);await photo();await photo(7);await photo(8);await photo(0)
+ async()=>{caption(4,'「描く」で1本ずつ絵を描きます','太さを変えると、爪の上に見本が出ます');await tab(2);await finger(3);await tap(kid('tools',2));await tap(kid('inks',1),2);await slide('width',1.7,12);await frame(14)
+  caption(5,'「対称」で花も1回で描けます','1つ打つと、まわりの5か所に写ります');await pick('mirror','5');await frame(6);await stroke([[.5,.39]],2);await frame(12)
+  await pick('mirror','');await tap(kid('inks',3),2);await stroke([[.5,.5]],2)
+  await tap(kid('tools',1),2);await tap('#taper',4);await stroke([[.5,.63],[.45,.72],[.53,.8],[.5,.9]],14);await frame(8);await tap('#taper',2)},
+ async()=>{caption(6,'間違えたら「戻す」','隣の矢印で、もう一度出せます');await tap('#undo',9);await tap('#redo',9)
+  caption(7,'左下の「閉じる」で爪を大きく','色と筆は残るので、続けて描けます');await tap('#panelToggle',14);await tap(kid('inks',1),2);await tap(kid('tools',2),2);for(const v of [.72,.84])await stroke([[v<.8?.3:.7,v]],2);await tap('#rotate');await look([.75,.55],18);await tap('#work');await tap('#panelToggle',10)},
+ async()=>{caption(8,'「パーツ」は見本を見てから','薄く映る見本で、大きさと向きを決めます');await tab(5);await tap(kid('jTypes',4));await slide('jSize',3.2,10);await slide('jAngle',180,12);await frame(6)
+  set('title','見本を動かして「ここに置く」');set('text','指を離しても、まだ付きません');await stroke([[.5,.3],[.4,.17],[.5,.15]],14);await frame(8);await press(10)
+  await tap(kid('jTypes',0));await stroke([[.34,.2]],2);set('title','続けて押すと、すき間なく並びます');set('text','重なる場所は、隣の空いた所へずれます');for(let i=0;i<4;i++)await press(5);await frame(10);await tab(2)},
+ async()=>{caption(9,'「写す」でほかの指にも同じ絵を','写したい指を選びます');await tap('#openCopy');await tap(q('.copyQuick').children[1]);await tap('#copyGo',0);await until(()=>!$('copyDlg').open,'写す');await frame(26)},
+ async()=>{caption(10,'「仕上げ」で全体にコートします','絵もシールもパーツも、上からおおえます');await tab(6);await finger(4);await finger(0);await tap(kid('viewbar',4),10);await tap(kid('coatKinds',4),16);await tap(kid('coatKinds',1),6);await tap(kid('coatDeep',1),16);await reveal($('offs'))
+  caption(10,'外したいものは、ここで外せます','パーツ・シール・絵を、分けて外せます');await tap('#offArt',18);await tap('#undo',12);await tap(kid('viewbar',0),4);await tap(kid('fingers',4));await tab(2)},
+ async()=>{caption(11,'「裏」で爪の裏側も飾れます','点線より下は、指に付けると隠れます');await tap(kid('sides',1),16);await tap(kid('inks',1),2);await tap(kid('tools',2),2);for(const [u,v] of [[.5,.1],[.36,.19],[.64,.19],[.5,.27]])await stroke([[u,v]],2);await tap('#rotate');await look([.7,.6],18);await tap('#work');await tap(kid('sides',0),10)},
+ async()=>{caption(12,'「撮影」でポーズを選びます','「写真を保存」で画像として残せます');await tap('#openShoot',0);await photo();await photo(7);await photo(8);await photo(0)
   const r=$('saveShot').getBoundingClientRect();await glide(r.left+r.width/2,r.top+r.height/2);await frame(16);await tap('#endShoot')},
- async()=>{caption(11,'作品は自動で保存されます','トップから、続き作りも写真もできます');await tap('#back');await until(()=>q('.work img'),'一覧');await reveal(q('.work'));
+ async()=>{caption(13,'作品は自動で保存されます','トップから、続き作りも写真もできます');await tap('#back');await until(()=>q('.work img'),'一覧');await reveal(q('.work'));
   const w=app.contentWindow,y=q('.work').getBoundingClientRect().bottom-700;for(let i=1;i<=10;i++){w.scrollTo(0,Math.max(0,y*ease(i/10)));await frame()}
   await frame(30);await tap('.workPhoto',0);await photo();await finale('さあ、作りましょう','「作る」を押すと始まります',50)}
 ]
@@ -147,10 +157,10 @@ const films={guide,technique:[
  async()=>{caption(2,'磁石で光を集める','磁石を動かした所に、光の帯が出ます');await tab(1);await finger(2);await tap(kid('colors',7));await tab(3);await technique(27,{say:{2:'ライトで固めて、光の帯を止めます'}})},
  async()=>{caption(3,'二色の平筆','1回の筆運びで、濃淡のある花びらに');await tab(1);await finger(3);await tap(kid('colors',3));await tab(3);await technique(19,{speed:1.2,first:async()=>colour('aSecond','#e58aa5')})},
  async()=>{caption(4,'立体パーツ','石とパールを、好きな場所と大きさで置きます');await tab(1);await finger(4);await tap(kid('colors',0));await tab(5)
-  await tap(kid('jTypes',4));await tap(kid('jPalette',4),2);await slide('jSize',4.2,7);await stroke([[.5,.56]],1)
+  await tap(kid('jTypes',4));await tap(kid('jPalette',4),2);await slide('jSize',4.2,7);await put(.5,.56)
   await tap(kid('jTypes',0));await slide('jSize',1.5,6)
-  for(const [u,v] of [[.27,.72],[.4,.79],[.6,.79],[.73,.72]])await stroke([[u,v]],1)
-  await tap(kid('jTypes',9));await slide('jSize',2.2,5);await stroke([[.5,.28]],1);await frame(8)
+  for(const [u,v] of [[.21,.7],[.33,.77],[.46,.81],[.6,.8],[.73,.75]])await put(u,v,2)
+  await tap(kid('jTypes',9));await slide('jSize',2.2,5);await put(.5,.28);await frame(8)
   set('text','上から「ぷっくり」のコートで包みます');await tab(6);await tap(kid('coatKinds',1));await tap(kid('coatDeep',1),6);await tap(kid('viewbar',4),16);await tap(kid('viewbar',0),2)},
  async()=>{caption(5,'ミラー粉','粉をこすって、鏡のような金属の光にします');await tab(1);await finger(5);await tap(kid('colors',7));await tab(3);await technique(30,{say:{3:'余分な粉を払って、もう一度固めます'}})},
  async()=>{caption(6,'色を作って、マットにする','色番号から、好きな色を作れます');await tap(kid('lr',1),0);await until(()=>$('load').hidden,'左手');await frame(5);await tab(1);await finger(1);await tap('#mixBase')

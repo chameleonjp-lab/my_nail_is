@@ -234,7 +234,14 @@ export function atelier(api){
    timer=setTimeout(grow,135)
   }
  }
- return {refresh,paint,finish,browsing:()=>browse&&!lock(),open(){browse=!lock()&&(nail().chosen==null||state().done)},tool,params,lock,
+ // What the chosen material would leave behind, without keeping any of it.
+ function preview(points){
+  const t=tool(),p={...params(t),points},s=state().s
+  if(browse&&!lock()||state().done||s&&!s.lines||!materials[t]||t==='magnet')return null
+  if(t==='jewel')return {part:part(id(),p)}
+  const next=operate(nail().layer,t,p);return next&&{next}
+ }
+ return {refresh,paint,finish,preview,single:()=>['stamp','reverse','sticker','flower','glass','jewel','dot','drop','foil','glue','bloom'].includes(tool()),browsing:()=>browse&&!lock(),open(){browse=!lock()&&(nail().chosen==null||state().done)},tool,params,lock,
   capture:()=>({flash,angle:val('lamp')}),
   restore:l=>{if(l){flash=l.flash;$('lamp').value=l.angle;light()}},
   completed:()=>!!state().done,drawable:()=>!(browse&&!lock())&&(!id()||!state().done&&!!state().s?.lines)}

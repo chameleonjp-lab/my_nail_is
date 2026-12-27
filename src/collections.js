@@ -14,13 +14,20 @@ const lace=(style,x,y,size,angle,primary,secondary,count,weight,curve=0)=>({
 })
 const axis=(color,width,spacing,offset,angle=0)=>({width,spacing,offset,color,angle})
 const check=(kind,x,y,opacity=95)=>({...defaultWeave(),kind,x,y,opacity,front:true,shine:0})
+// These are private intermediate canvases, never used by the editor or history.
+// Release the previous backing store as soon as its pixels have been copied.
+function advance(layer,tool,args){
+ const next=operate(layer,tool,args)
+ if(layer&&next&&layer!==next)layer.width=0
+ return next
+}
 function light(color,angle,strength,width=1.25,profile='center',x=245,y=410){
  const gel=operate(null,'coat',{color})
- const magnetic=operate(gel,'magnet',{shape:'bar',distance:2,angle,points:[{x,y}]})
- return operate(operate(magnetic,'cure'),'band',{band:{profile,width,strength}})
+ const magnetic=advance(gel,'magnet',{shape:'bar',distance:2,angle,points:[{x,y}]})
+ return advance(advance(magnetic,'cure'),'band',{band:{profile,width,strength}})
 }
 function dust(layer,seed,color,color2,diameter,count,mix,strength,direction='even',fade=1){
- return operate(layer,'glitter',{color,color2,seed,
+ return advance(layer,'glitter',{color,color2,seed,
   powder:{zone:'all',diameter,count,mix,strength,direction,fade,sparkle:.92,spectrum:.02}})
 }
 function tree(){
@@ -156,13 +163,32 @@ export const collections=[
    return s
   }}
 ]
+function nail(c,i,step){
+ const s=c.nail(i,step)
+ return {j:c.shape,E:c.length,art:0,cap:true,finish:0,label:s.hex,...s}
+}
 export function collectionHand(index,step=2){
- const c=collections[index]
- return Array.from({length:5},(_,i)=>{
-  const s=c.nail(i,step)
-  return {j:c.shape,E:c.length,art:0,cap:true,finish:0,label:s.hex,...s}
+ return Array.from({length:5},(_,i)=>nail(collections[index],i,step))
+}
+function bothHands(R){
+ // Paint is immutable, just as in undo history. Only the records and movable
+ // decorations must be separate; a brush stroke replaces the covered layer.
+ const L=R.map(({layer,...info})=>{
+  const copy=structuredClone(info)
+  if(layer)copy.layer=layer
+  return copy
  })
+ return {R,L}
 }
 export function collectionDesign(index,step=2){
- return {R:collectionHand(index,step),L:collectionHand(index,step)}
+ return bothHands(collectionHand(index,step))
+}
+export async function prepareCollection(index,step=2,active=()=>true){
+ const R=[]
+ for(let i=0;i<5;i++){
+  await new Promise(done=>setTimeout(done,12))
+  if(!active())return null
+  R.push(nail(collections[index],i,step))
+ }
+ return bothHands(R)
 }

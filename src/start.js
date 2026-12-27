@@ -48,7 +48,7 @@ const list=(id,items,f)=>{$(id).replaceChildren(...items.map(t=>{let b=document.
 import {photoRig,showcase,thumbnail} from './showcase.js'
 import {library,pack,unpack,toBlob,toCanvas,nextName} from './works.mjs'
 import {sampleDesign} from './samples.js'
-import {collectionDesign} from './collections.js'
+import {prepareCollection} from './collections.js'
 import {coach} from './coach.js'
 import {pages,LOOK} from './pages.js'
 import {patternPanel} from './pattern-panel.js'
@@ -2190,7 +2190,11 @@ async function openWork(key){
  const o=prepared.get(key)||{}
  let next=o.sel,m=null
  try{
-  if(o.collection!=null)next=adopt(collectionDesign(o.collection,o.step))
+  if(o.collection!=null){
+   const set=await prepareCollection(o.collection,o.step,()=>my===visit)
+   if(!set||my!==visit)return
+   next=adopt(set)
+  }
   else if(o.sample!=null)next=adopt(sampleDesign(o.sample))
   if(!next){
    const saved=await lib.read(key)

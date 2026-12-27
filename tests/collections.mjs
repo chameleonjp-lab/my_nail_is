@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {createCanvas,loadImage} from '@napi-rs/canvas'
 import {BufferGeometry,Float32BufferAttribute} from 'three'
-import {collectionDesign,collections} from '../src/collections.js'
+import {collectionDesign,collections,prepareCollection} from '../src/collections.js'
 import {shape} from '../src/forms.mjs'
 import {tipSpec} from '../src/tip-size.mjs'
 import {collision} from '../src/jewels.js'
@@ -28,7 +28,7 @@ assert.equal(new Set(collections.map(c=>c.key)).size,9)
 let nails=0,parts=0
 for(const [index,c] of collections.entries()){
  for(let step=0;step<3;step++){
-  const before=collectionDesign(index,step)
+  const before=await prepareCollection(index,step)
   const restored=await unpack(structuredClone(await pack(before,encode)),decode)
   for(const [side,dims] of Object.entries({R,L})){
    assert.equal(restored[side].length,5)
@@ -58,7 +58,16 @@ for(const [index,c] of collections.entries()){
  }
  console.log(c.key,'OK')
 }
+let visits=0
+assert.equal(await prepareCollection(5,2,()=>++visits<3),null)
+assert.equal(visits,3)
 const last=collectionDesign(0)
+assert.equal(last.L[2].layer,last.R[2].layer)
+const kept=last.L[2].layer
+last.R[2].layer=null
+assert.equal(last.L[2].layer,kept)
+last.R[2].layer=kept
+assert.notEqual(last.L[3].parts[1].mountAt,last.R[3].parts[1].mountAt)
 assert.notEqual(last.R[3].parts,last.L[3].parts)
 assert.equal(last.R[0].parts.length,12)
 assert.equal(last.R[2].layer.optics.powders[0].count,2200)

@@ -1,4 +1,4 @@
-import {DataTexture,LinearFilter,LinearMipmapLinearFilter} from 'three'
+import {RedFormat,DataTexture,LinearFilter,LinearMipmapLinearFilter} from 'three'
 import {bakePowder,cutPowder,powderCoat,editPowder} from './powder.mjs'
 
 // Each edit returns an immutable pair of maps; a magnet shares the pigment
@@ -265,6 +265,12 @@ const beforeClear=`
  }
 `
 const store=new WeakMap()
+const covers=new WeakMap()
+// A fresh material is created for each pattern change. A magnet may be
+// introduced later by a live stroke, so retain a lazy mask for that material.
+export function coverPattern(material,create){
+ covers.set(material,create)
+}
 // Both powder maps are shared across coats. The light still reaches
 // the magnetic film beneath the gaps and translucent edges of each grain.
 const shimmer=`
@@ -323,22 +329,36 @@ export function applyOptics(material,state,size){
   tex.magFilter=LinearFilter;tex.minFilter=LinearMipmapLinearFilter;tex.generateMipmaps=true
   tex.needsUpdate=true
  }
+ const mask=covers.get(material)?.()
+ const cover=mask?new DataTexture(mask,512,896,RedFormat):null
+ if(cover){
+  cover.magFilter=LinearFilter;cover.minFilter=LinearMipmapLinearFilter
+  cover.generateMipmaps=true;cover.needsUpdate=true
+ }
  const data={state,field,ink,powder,facets,band:{value:bandUniform(state.band)},size:material.userData.powderSize||[]}
  updatePowder(data,state)
  store.set(material,data)
  const prev=material.onBeforeCompile
  const key=material.customProgramCacheKey()
- material.customProgramCacheKey=()=>key+'-optics8'
+ material.customProgramCacheKey=()=>key+'-optics9'+(cover?'-front':'')
  material.onBeforeCompile=function(s,r){
   prev.call(this,s,r)
   Object.assign(s.uniforms,{nailInk:{value:ink},nailField:{value:field},nailLamp:lamp,nailFlash:strobe})
   s.uniforms.nailPowder={value:powder}
   s.uniforms.nailFacets={value:facets}
   s.uniforms.nailBand=data.band
-  s.fragmentShader='uniform sampler2D nailPowder;\n'+header+s.fragmentShader.replace('#include <lights_physical_fragment>',beforeLight+'\n#include <lights_physical_fragment>')
-    .replace('#include <opaque_fragment>',beforeClear+shimmer+'\n#include <opaque_fragment>')
+  if(cover)s.uniforms.nailCover={value:cover}
+  const covered=cover?beforeLight.replace('float opMix=opF.a;',`
+    float opCover=texture2D(nailCover,opUV).r;
+    float opMix=opF.a;
+    if(opKind==2||opKind==8)opMix*=1.-opCover;
+  `):beforeLight
+  const finish=cover?'vec3 opUnlit=outgoingLight;'+beforeClear+shimmer+
+   'outgoingLight=mix(outgoingLight,opUnlit,opCover);':beforeClear+shimmer
+  s.fragmentShader=(cover?'uniform sampler2D nailCover;\n':'')+'uniform sampler2D nailPowder;\n'+header+s.fragmentShader.replace('#include <lights_physical_fragment>',covered+'\n#include <lights_physical_fragment>')
+    .replace('#include <opaque_fragment>',finish+'\n#include <opaque_fragment>')
  }
- material.userData.opticalCPU=(x,y,r,g,b,e)=>{
+ const sample=(x,y,r,g,b,e)=>{
   const col=cpu(data.state,x,y,r,g,b,e)
   if(!data.stack?.length||(x<3&&y<3))return col
   const buf=powder.image.data,i=4*((x>>1)+256*(y>>1)),a=buf[i+3]/255
@@ -363,7 +383,15 @@ export function applyOptics(material,state,size){
   }
   return col
  }
+ material.userData.opticalCPU=!mask?sample:(x,y,r,g,b,e)=>{
+  const a=mask[limit(Math.round(x),0,511)+512*limit(Math.round(y),0,895)]/255
+  if(a===1)return [r,g,b]
+  const col=sample(x,y,r,g,b,e)
+  if(!a)return col
+  return [col[0]*(1-a)+r*a,col[1]*(1-a)+g*a,col[2]*(1-a)+b*a]
+ }
  const free=()=>{
+  cover?.dispose();covers.delete(material)
   field.dispose();ink.dispose();powder.dispose();facets.dispose();store.delete(material)
   material.removeEventListener('dispose',free)
  }

@@ -690,3 +690,18 @@ main.full #panel #widthLine{width:300px}
 #trimPanel #trimCenter{background:var(--rose);color:white;min-width:82px}
 #jFine button{flex:1}
 #jFine,#bandPanel{margin-block:8px}
+
+/* Keep the action buttons between the side controls on compact screens. */
+@container (max-width:620px){
+ #stage #partBar{left:calc(50% + 17px);bottom:58px;max-width:calc(100% - 158px);padding:0 4px 0 8px;gap:0}
+ #stage #partBar b{overflow:hidden;text-overflow:ellipsis;min-width:0}
+ #stage #partBar button{flex:none;min-width:44px;padding-inline:7px}
+}
+@media(max-width:599px) and (max-height:600px){
+ main:not(.full) #stage:not(.zoomRoom):has(:is(#partBar,#aimBar):not([hidden])) #handling{bottom:113px}
+}
+@media(max-width:370px) and (max-height:600px){
+ main:not(.full) #stage:not(.zoomRoom) #handling{left:3px;gap:0}
+ main:not(.full) #stage:not(.zoomRoom) #handling button{width:36px}
+ main:not(.full) #stage:not(.zoomRoom) #handling #sight{width:47px}
+}

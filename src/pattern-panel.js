@@ -1,3 +1,5 @@
+import {boundaryPanel} from './boundary-panel.js'
+import {latticePanel} from './lattice-panel.js'
 import {defaultBand,defaultWeave,editPattern} from './band.mjs'
 
 const $=id=>document.getElementById(id)
@@ -12,9 +14,9 @@ const range=(name,key,min,max,step=1,unit='%',scope='')=>control(name,key,'range
 const select=(name,key,opts)=>'<label class="pm-row">'+name+'<select data-field="'+key+'">'+opts+'</select></label>'
 const choice=(key,items)=>'<div class="pm-choice">'+items.map(([v,t])=>'<button type="button" data-field="'+key+'" value="'+v+'">'+t+'</button>').join('')+'</div>'
 const axis=k=>control('線の色',k+'.color')+range('線幅',k+'.width',0,8,.1)+range('間隔',k+'.spacing',6,60)+range('傾き',k+'.angle',-60,60,1,'°')+range('開始位置',k+'.offset',0,100)
-export function patternPanel({targets,read,apply,names,finish}){
+export function patternPanel({targets,read,apply,names,finish,aspect}){
  const box=$('patternPanel')
- box.innerHTML='<div id="pm-tools"><details id="pm-band" data-group="band"><summary>先端・水玉<span></span></summary><div>'+
+ box.innerHTML='<div id="pm-tools"><details id="pm-band" data-group="band"><summary>先端・水玉・波と帯<span></span></summary><div>'+
  choice('fill',[['color','フレンチ'],['clear','透明な先端'],['keep','境界のみ']])+
  '<div id="pm-bandEdit">'+control('先端の色','color')+range('色の残り','opacity',0,100)+
  range('中央の深さ','depth',2,95)+range('カーブ','bow',-45,45)+range('傾き','tilt',-48,48)+
@@ -26,6 +28,8 @@ export function patternPanel({targets,read,apply,names,finish}){
  '<details id="pm-weave" data-group="weave"><summary>格子・織り柄<span></span></summary><div>'+
  choice('kind',[['grid','格子'],['plaid','チェック'],['tweed','ツイード']])+
  '<div id="pm-weaveEdit">'+select('柄の範囲','zone',zone)+range('濃さ','opacity',5,100,1,'%','weave-')+
+ '<label class="pm-check"><input type="checkbox" id="pattern-front" data-field="front">反射の上に柄を重ねる</label>'+
+ '<p class="pm-note">オンにすると柄の下だけ光を抑えます。「濃さ」で光の透け方を調整できます。</p>'+
  '<div class="pm-choice" id="pm-dir"><button type="button" value="x">縦の線</button><button type="button" value="y">横の線</button></div>'+
  '<div id="pm-x">'+axis('x')+'</div><div id="pm-y">'+axis('y')+'</div>'+
  '<p class="pm-note">線幅と間隔は爪の幅を基準にします。片方の線幅を0にすると、しま模様になります。</p></div>'+
@@ -39,6 +43,9 @@ export function patternPanel({targets,read,apply,names,finish}){
  }
  fingers.innerHTML=names.map((name,i)=>'<label><input type="checkbox" value="'+i+'">'+name+'</label>').join('')
  const list=()=>groupAllowed&&chosen.length?chosen:targets()
+ const extra={box,list,read,apply,finish,aspect}
+ const refreshBoundaries=boundaryPanel(extra)
+ const refreshLattice=latticePanel(extra)
  fingers.onchange=()=>{
   finish();chosen=Array.from(fingers.querySelectorAll(':checked'),v=>+v.value)
   refresh()
@@ -82,6 +89,8 @@ export function patternPanel({targets,read,apply,names,finish}){
     $('pm-dots').hidden=!s.dots
    }
   }
+  refreshBoundaries()
+  refreshLattice()
   for(const b of dir.children)b.setAttribute('aria-pressed',String(direction===b.value))
   $('pm-x').hidden=direction!=='x';$('pm-y').hidden=direction!=='y'
  }

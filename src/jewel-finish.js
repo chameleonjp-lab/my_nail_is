@@ -5,6 +5,21 @@ import {holds,oval} from './outline.mjs'
 // Look up the studio lights by the visible surface normal, in camera space.
 // Both renderers use the same reflection field. RGB scales the pigment, A is
 // the colourless reflection that survives a change in the pigment opacity.
+// Transform the view normal into the frame of the movable key light.
+// The table is defined with its key pointing along (-3,4,6).
+// The side lights need no extra textures or passes when the user turns it.
+export const studioNormal=`
+ vec3 keyNormal=normal;
+ #if NUM_DIR_LIGHTS > 0
+  vec2 keyXY=directionalLights[0].direction.xy;
+  float keyLength=length(keyXY);
+  if(keyLength>.0001){
+   keyXY/=keyLength;
+   vec2 axes=vec2(dot(keyXY,vec2(-.6,.8)),dot(keyXY,vec2(-.8,-.6)));
+   keyNormal.xy=vec2(dot(normal.xy,axes),dot(normal.xy,vec2(-axes.y,axes.x)));
+  }
+ #endif
+`
 const fields=new Map()
 const bell=x=>Math.exp(-x*x)
 const size=128
@@ -23,18 +38,22 @@ function studio(finish){
   // A narrow, bright window inside a broader reflection keeps an enamel
   // surface luminous without washing out its curvature on pale colours.
   const window=bell((u+.405)/.061)*bell((v-.17)/.092)
+  // A second slim pane and a dark gap between panes give small stones
+  // separated reflections, even at a thumbnail's sampling density.
+  const pane=bell((u+.235)/.040)*bell((v-.14)/.39)
+  const card=bell((u+.313)/.042)*bell((v-.18)/.43)
   if(finish==='pearl'){
    const shell=bell((z-.55)/.21),bounce=bell((v+.64)/.18)
-   l=.48+.35*fill+.16*z-.12*shell+.13*edge+.08*bounce
+   l=.48+.35*fill+.16*z-.12*shell+.13*edge+.08*bounce-.10*card
    r=.07*shell+.08*bounce
    b=.09*(1-fill)+.06*edge+.045*bell((u-.42)/.23)
    s=.22*main+.78*window+.12*strip+.14*kick+.14*edge+.12*bounce
-   s+=.24*bell((u+.28)/.033)*bell((v-.24)/.055)
+   s+=.22*bell((u+.28)/.033)*bell((v-.24)/.055)+.29*pane
   }else if(finish==='satin'){
    const thread=bell((v-.26)/.085)
    l=.34+.61*fill+.18*edge+.16*bell((u+.35)/.32)-.24*bell((v+.19)/.14)
    r=.03*(1-fill)
-   s=.23*main+.32*strip+.38*kick+.19*edge+.24*thread+.23*window
+   s=.15*main+.46*strip+.35*kick+.19*edge+.24*thread+.26*window+.32*pane
   }else if(finish==='crystal'){
    // Return from the lower cuts. Cool reflected sky and warm dark cards
    // alternate across the crown. Offset the colour channels at the edge
@@ -44,19 +63,19 @@ function studio(finish){
    const slot=bell((v-.16)/.068)*bell((u-.35)/.47)
    const bounce=bell((v+.4)/.081)*bell((u-.04)/.62)
    const dark=bell((v+.18)/.082)+.86*band(.22,.086)
-   l=Math.max(.135,.40+.35*fill+.49*band(.47,.112)+.32*skylight+.36*bounce-.43*dark)
+   l=Math.max(.085,.34+.35*fill+.58*band(.47,.112)+.19*skylight+.39*bounce-.51*dark-.14*card)
    r=.075*bounce+.19*band(-.29,.041)
    b=.09*(1-fill)+.24*band(-.45,.039)+.12*slot
-   s=.2*main+.91*strip+.58*kick+.84*slot+.58*bounce+.12*edge+.35*skylight
+   s=.12*main+.99*strip+.62*kick+.94*slot+.54*bounce+.10*edge+.18*skylight+.94*pane
   }else{
    const horizon=bell((v+.19)/.105),bounce=bell((v+.49)/.176)
    l=.27+.51*fill+.27*bell((u+.35)/.25)+.61*bounce-.53*horizon
-   l+=.38*edge-.34*bell((u-.27)/.088)
+   l+=.38*edge-.34*bell((u-.27)/.088)-.22*card
    l=Math.max(.13,l)
    r=.08*(1-fill)
    b=.035*fill
    s=.31*main+.51*strip+.68*kick+.38*edge+.43*bell((v-.23)/.049)*bell(u/.67)
-   s+=.46*window+.34*bell((v+.59)/.037)*bell((u-.21)/.55)
+   s+=.46*window+.34*bell((v+.59)/.037)*bell((u-.21)/.55)+.42*pane
   }
   const k=(j*size+i)*4
   pixels[k]=120*(l+r);pixels[k+1]=120*l;pixels[k+2]=120*(l+b);pixels[k+3]=255*s
@@ -85,13 +104,22 @@ export function polish(mesh,finish){
   shader.uniforms.jewelField={value:map}
   shader.uniforms.jewelGlint=mat.userData.glint||{value:1}
   shader.fragmentShader='uniform sampler2D jewelField;\nuniform float jewelGlint;\n'+shader.fragmentShader.replace('#include <premultiplied_alpha_fragment>',`
-   vec4 lightSample=texture2D(jewelField,normal.xy*(63.5/128.)+.5);
+   ${studioNormal}
+   vec4 lightSample=texture2D(jewelField,keyNormal.xy*(63.5/128.)+.5);
    float sparkle=lightSample.a*jewelGlint;
+   // Concentrate the key light in a few bright but bounded facets.
+   sparkle+=.72*sparkle*(1.-sparkle);
    vec3 pigment=linearToOutputTexel(vec4(diffuseColor.rgb,1.)).rgb;
    vec3 tint=pigment*lightSample.rgb*(255./120.);
    float coverage=gl_FragColor.a;
    gl_FragColor.a=coverage+sparkle*(1.-coverage);
-   gl_FragColor.rgb=(mix(tint,gl_FragColor.rgb,.16)*coverage+vec3(sparkle))/max(gl_FragColor.a,.0001);
+   // A white reflection covers pigment. Adding it to the full colour
+   // would turn many pale facets into the same clipped white triangle.
+   vec3 surface=mix(tint,min(gl_FragColor.rgb,vec3(1.)),.16);
+   float peak=max(max(surface.r,surface.g),surface.b);
+   float excess=max(0.,peak-.82);
+   surface*=1.-excess*excess/((excess+.18)*max(.82,peak));
+   gl_FragColor.rgb=(surface*coverage*(1.-sparkle)+vec3(sparkle))/max(gl_FragColor.a,.0001);
    #include <premultiplied_alpha_fragment>
   `)
  }
@@ -187,12 +215,21 @@ export function shade(item,geometry,part,plans){
  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  g.setIndex(faces);g.computeVertexNormals()
+ // A translucent flower cannot cast the shadow of an opaque disc.
+ // Approximate the two rings of petals with the larger outside tier
+ // covering twice the area. Retain contact at the centre of the blossom.
+ let opacity=1-(part.clarity||0)
+ if(part.kind===18&&part.relief?.fine){
+  let transmitted=0
+  for(let k=0;k<10;k++)transmitted+=(k<5?2:1)*T.MathUtils.clamp(part.relief[k]?.sheer??part.relief.sheer??24,0,75)
+  opacity=1-.62*transmitted/1500
+ }
  const previous=parent.children.find(m=>m.material?.userData.contact)
  if(previous){
-  previous.geometry.dispose();previous.geometry=g
+  previous.geometry.dispose();previous.geometry=g;previous.material.opacity=opacity
   return
  }
- const material=new T.MeshBasicMaterial({map:mask(part,plans),color:0x260915,transparent:true,depthWrite:false,opacity:1-(part.clarity||0)})
+ const material=new T.MeshBasicMaterial({map:mask(part,plans),color:0x260915,transparent:true,depthWrite:false,opacity})
  material.userData.contact=true
  const shadow=new T.Mesh(g,material)
  shadow.raycast=()=>{};shadow.userData.moving=true;shadow.renderOrder=part.kind>=18?.9:2.9

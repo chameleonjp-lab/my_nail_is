@@ -14,13 +14,20 @@ const lace=(style,x,y,size,angle,primary,secondary,count,weight,curve=0)=>({
 })
 const axis=(color,width,spacing,offset,angle=0)=>({width,spacing,offset,color,angle})
 const check=(kind,x,y,opacity=95)=>({...defaultWeave(),kind,x,y,opacity,front:true,shine:0})
+// These are private intermediate canvases, never used by the editor or history.
+// Release the previous backing store as soon as its pixels have been copied.
+function advance(layer,tool,args){
+ const next=operate(layer,tool,args)
+ if(layer&&next&&layer!==next)layer.width=0
+ return next
+}
 function light(color,angle,strength,width=1.25,profile='center',x=245,y=410){
  const gel=operate(null,'coat',{color})
- const magnetic=operate(gel,'magnet',{shape:'bar',distance:2,angle,points:[{x,y}]})
- return operate(operate(magnetic,'cure'),'band',{band:{profile,width,strength}})
+ const magnetic=advance(gel,'magnet',{shape:'bar',distance:2,angle,points:[{x,y}]})
+ return advance(advance(magnetic,'cure'),'band',{band:{profile,width,strength}})
 }
 function dust(layer,seed,color,color2,diameter,count,mix,strength,direction='even',fade=1){
- return operate(layer,'glitter',{color,color2,seed,
+ return advance(layer,'glitter',{color,color2,seed,
   powder:{zone:'all',diameter,count,mix,strength,direction,fade,sparkle:.92,spectrum:.02}})
 }
 function tree(){
@@ -49,10 +56,10 @@ export const collections=[
    '赤い3本に中央の光だまりを作り、直径0.12 mmの赤と淡い金のラメを重ねます。親指に「金糸のツリー」を貼ります。',
    '親指は星の下に石とパールを4段に。薬指の金のフレームには石など12粒とリボンを固定します。人差し指と小指に雪を添えます。'],
   nail(i,step){
-   const cream=i===0||i===3,s={hex:cream?'#faf0dc':'#870c21'}
+   const cream=i===0||i===3,s={hex:cream?'#faf0dc':'#951a31'}
    if(!step)return s
    if(!cream){
-    s.layer=dust(light('#ef7d67',[0,34,57,0,39][i],.65),51+i,'#da3f3d','#fff1c1',.12,2200,.11,.64)
+    s.layer=dust(light('#ffb389',[0,34,57,0,39][i],.89,1.52),51+i,'#da3f3d','#fff1c1',.12,2200,.11,.64)
     if(step===2&&i===1)s.seals=[motif(7,.41,.34,1.3,14),motif(7,.68,.66,.8,-11)]
     if(step===2&&i===4)s.seals=[motif(7,.39,.68,1.15,-14)]
    }else if(i===0)s.seals=[lace('fir',.5,.51,2.2,0,gold,'#ac762d',4,4,-24)]
@@ -64,17 +71,17 @@ export const collections=[
    '斜めに磁石を動かして光を集めます。光を細長く残し、赤い微粒子を散らします。',
    '「色」のチェックで縦横の線を黒に。太線の間に細線を残し、「反射の上に柄を重ねる」をオンにします。'],
   nail(i,step){
-   const s={hex:i%2?'#280f21':'#5e151b'}
-   if(step)s.layer=dust(light(i%2?'#cd8e9d':'#ff8862',80-i*4,1.48,1.55,'line'),14+i,'#ae664b','#fae3cc',.11,1360,.1,.44)
+   const s={hex:i%2?'#220d20':'#53132a',reflection:2}
+   if(step)s.layer=dust(light(i%2?'#cd8e9d':'#fc8869',80-i*4,1.48,1.55,'line'),14+i,'#ae664b','#fae3cc',.11,1360,.1,.44)
    if(step===2)s.weave=check('plaid',axis('#0b0510',12,60,39+i*4),axis('#0e0711',11,60,43-i*5),100)
    return s
   }},
  {key:'silk',name:'薄絹のリボン',shape:5,length:10,focus:3,stages:[
-   'アーモンドにくすみのあるローズピンクを塗ります。',
+   'アーモンドにシアーのローズピンクを塗ります。',
    '淡いピンクの磁性ジェルを重ね、光を縦長に寄せます。細かな銀のラメは弱めにします。',
    '親指と薬指に「シール」から「透けるリボン」を重ね、中央にカット石を置きます。中指は大小の石を散らします。'],
   nail(i,step){
-   const s={hex:'#ae737c'}
+   const s={hex:'#ba7e8a',sheer:1}
    if(step)s.layer=dust(light('#f8cad0',78-i*3,.75,1.85,'line',228+i*12,448),38+i,'#e3bcc0',silver,.09,1340,.17,.4)
    if(step===2&&[0,3].includes(i)){
     s.seals=[lace('ribbon',.5,.46,1.75,i?9:-12,'#fffdf7','#ffdede',6,6,10)]
@@ -88,17 +95,17 @@ export const collections=[
    'シャンパン色と銀のラメを混ぜ、先端に向かって密度を高くします。',
    '中指だけツイードに。縦は赤茶、横は生成り、細い金糸を間に入れます。交差する糸の太さと傾きは別々に調整できます。'],
   nail(i,step){
-   const s={hex:i===2?'#d79594':'#d2a990'}
-   if(step)s.layer=dust(null,472+i,'#f4d796',silver,.16,2550,.48,.81,'tip',.92)
+   const s={hex:i===2?'#cc9298':'#c4aca6',reflection:0}
+   if(step)s.layer=dust(null,472+i,'#f4d796',silver,.13,1780,.38,.49,'tip',.92)
    if(step===2&&i===2)s.weave={...check('tweed',axis('#813337',5.6,20,16,3),axis('#fff9ea',5,17,60,1)),threads:true,accent:'#e6bd76',shine:72}
    return s
   }},
  {key:'dot',name:'赤と白の水玉フレンチ',shape:3,length:7,focus:2,stages:[
-   'オーバルを7 mm延長し、桜色の下地を作ります。',
+   'オーバルを7 mm延長し、透ける桜色の下地を作ります。',
    '「色」のフレンチで中指の先端は白、ほかは赤。両端が深くなるようカーブを付けます。',
    '先端だけに白と黒の水玉を2列ずつ入れます。中指の境界に小さな赤いリボンを飾ります。'],
   nail(i,step){
-   const s={hex:'#edc0b4'}
+   const s={hex:'#e6a3aa',sheer:1,reflection:2}
    if(step)s.band={...defaultBand(),fill:'color',color:i===2?'#fffaf3':'#ba0821',depth:14,bow:16,rounding:-51,
     dots:step===2,evenDots:true,dotColor:i===2?'#241a24':'#fffdfa',size:5.5,columns:7,rows:2}
    if(step===2&&i===2)s.parts=[gem(12,'#cb1122',.68,.17,3.2,18)]
@@ -109,8 +116,8 @@ export const collections=[
    '青みのある淡い緑の光を斜めに入れます。爪ごとに光の向きを少し変えます。',
    '「透明な先端」で色の残りを0%にし、「筆とアート」は根元側に限定します。先端に磁性ジェルが残らず、背景が透けます。'],
   nail(i,step){
-   const s={hex:'#264841'}
-   if(step)s.layer=light('#85b9a5',54+i*4,.75,1.4,'arc')
+   const s={hex:'#47635c'}
+   if(step)s.layer=light('#9dd4bf',54+i*4,.97,1.62,'arc')
    if(step===2)s.band={...defaultBand(),fill:'clear',depth:11,bow:5,rounding:-47,opacity:0,ink:'body'}
    return s
   }},
@@ -119,7 +126,7 @@ export const collections=[
    '人差し指と中指に「多色ぼかし」を使い、根元へ向けて赤紫を明るくします。',
    '薬指に高精細の八重花を置きます。外側の花びらを透かし、内側を濃くします。親指と中指に小さな金のスタッズを散らします。'],
   nail(i,step){
-   const s={hex:[0,3].includes(i)?'#f4dfbe':'#4b1122'}
+   const s={hex:[0,3].includes(i)?'#f3e4c7':'#340c1e',reflection:2}
    if(step&&[1,2].includes(i))s.gradient={angle:0,flow:null,stops:['#3d0b1b','#711e38',i===1?'#bf8293':'#943454'].map((color,k)=>({color,at:[8,53,95][k],width:6,opacity:100}))}
    if(step===2&&i===3){
     const relief={fine:true,sheer:20,10:{color:'#d79778'}}
@@ -134,8 +141,8 @@ export const collections=[
    '中指は銀のラメを多めに。人差し指は縦横ともに45度傾けた金の格子を作ります。',
    '格子の左右の区画を黄と緑に塗り分けます。薬指には中央にカット石、その両側に金の粒を並べます。'],
   nail(i,step){
-   const s={hex:['#e19e0c','#fffbec','#c9c4b9','#e19e0c','#4c552c'][i]}
-   if(step&&i===2)s.layer=dust(null,109,silver,'#fffcea',.23,3000,.35,.95)
+   const s={hex:['#f3b51b','#fffbec','#c9c4b9','#f3b51b','#4c552c'][i],reflection:i===0||i===3?2:1}
+   if(step&&i===2)s.layer=dust(null,109,silver,'#fffcea',.18,2900,.35,.79)
    if(step&&i===1){
     s.weave=check('grid',axis('#ba8029',1.1,44,0,45),axis('#ba8029',1.1,44,0,45))
     if(step===2)s.weave.cells={mode:'custom',a:'#dfa214',b:'#525e31',marks:{'-1:0':'a','0:-1':'b'}}
@@ -148,18 +155,40 @@ export const collections=[
    '親指に細かい銀のラメを重ねます。紺の2枚は根元側にラメを集めます。',
    '親指は紺の太線でチェックを作り、金糸を重ねます。3枚目に金の曲線と小粒の石を添えます。'],
   nail(i,step){
-   const s={hex:['#c8c3c4','#14233f','#e3c0b1','#14233f','#e3c0b1'][i],tipSize:wideTip(i)}
+   const s={hex:['#c8c3c4','#020420','#e3c0b1','#020420','#e3c0b1'][i],tipSize:wideTip(i),reflection:i===1||i===3?0:1}
    if(step&&[0,1,3].includes(i))s.layer=dust(null,312+i,silver,'#fafafa',.18,i?640:2700,.46,.85,i?'root':'even',i?.25:1)
+   if(step&&[2,4].includes(i))s.layer=dust(null,312+i,silver,'#fff8de',.1,560,.2,.48)
    if(step===2&&i===0)s.weave={...check('plaid',axis('#082052',14,56,56),axis('#0d2652',13,48,48),100),accent:'#e6b554',shine:97}
    if(step===2&&i===2){s.seals=[lace('cord',.48,.51,1.6,-15,gold,ivory,7,3,44)];s.parts=[ice(.46,.39,.9)]}
    return s
   }}
 ]
-export function collectionDesign(index,step=2){
- const c=collections[index]
- const hand=()=>Array.from({length:5},(_,i)=>{
-  const s=c.nail(i,step)
-  return {j:c.shape,E:c.length,art:0,cap:true,finish:0,label:s.hex,...s}
+function nail(c,i,step){
+ const s=c.nail(i,step)
+ return {j:c.shape,E:c.length,art:0,cap:true,finish:0,label:s.hex,...s}
+}
+export function collectionHand(index,step=2){
+ return Array.from({length:5},(_,i)=>nail(collections[index],i,step))
+}
+function bothHands(R){
+ // Paint is immutable, just as in undo history. Only the records and movable
+ // decorations must be separate; a brush stroke replaces the covered layer.
+ const L=R.map(({layer,...info})=>{
+  const copy=structuredClone(info)
+  if(layer)copy.layer=layer
+  return copy
  })
- return {R:hand(),L:hand()}
+ return {R,L}
+}
+export function collectionDesign(index,step=2){
+ return bothHands(collectionHand(index,step))
+}
+export async function prepareCollection(index,step=2,active=()=>true){
+ const R=[]
+ for(let i=0;i<5;i++){
+  await new Promise(done=>setTimeout(done,12))
+  if(!active())return null
+  R.push(nail(collections[index],i,step))
+ }
+ return bothHands(R)
 }

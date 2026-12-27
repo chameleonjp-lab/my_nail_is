@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {studioNormal} from './jewel-finish.js'
 
 const {sin,cos,PI:pi}=Math,tau=2*pi
 const matte={roughness:.65,metalness:.01,clearcoat:.06}
@@ -54,8 +55,12 @@ function flower({get,mesh,sweep,dome},color){
   shade(petal,(x,y,z,j)=>{
    const t=Math.floor(j/24)/24,w=cos(tau*(j%24)/24)
    const lip=.22*w*w+.12*t**5
-   const vein=.064*cos(5*pi*w+t*.85)
-   return (.31+.63*t+lip+vein)*(inner?1.08:.94)
+   const vein=.091*cos(5*pi*w+t*.85)
+   const light=(.25+.75*t+lip+vein)*(inner?1.08:.94)
+   // Warm, slightly rose-coloured roots under the overlap, fading to
+   // thin ivory lips. The pigment itself remains independently editable.
+   const overlap=(1-t)*(1-w*w)
+   return [light,light*(1-.28*overlap),light*(1-.20*overlap)]
   })
   const opacity=1-Math.max(0,Math.min(75,sheer))/100
   mesh(i,petal,{...tint,opacity,transparent:opacity<1,depthWrite:opacity===1,roughness:.49,clearcoat:.46}).renderOrder=inner?2:1
@@ -234,16 +239,28 @@ function animal(part,{dome,get,mesh,thread,series,sweep}){
 // Stage lights and a clear coat can clip pale petals and fleece to white.
 // Preserve the hand-tinted vertex colours and let the environment contribute
 // only part of the light on these small, mostly diffuse decorations.
-function softFinish(material){
- material.customProgramCacheKey=()=>'relief-soft-finish'
+function softFinish(material,petal){
+ const thinEdge=petal?`
+   // The vertex colour follows the root, the veins and the thinner lip.
+   // The opacity slider still controls the whole petal, including its rim.
+   float thin=smoothstep(.25,1.10,vColor.g);
+   float path=mix(.73,1.18,thin)*(1.-.28*rim);
+   float transmission=(1.-gl_FragColor.a)*path;
+   gl_FragColor.a=1.-transmission*(1.-.65*sheen);
+   surface+=vec3(.125*sheen+.037*rim);
+ `:''
+
+ material.customProgramCacheKey=()=>petal?'relief-petal':'relief-soft-finish'
  material.onBeforeCompile=shader=>{
   shader.fragmentShader=shader.fragmentShader.replace('#include <premultiplied_alpha_fragment>',`
+   ${studioNormal}
    vec3 dye=linearToOutputTexel(vec4(diffuseColor.rgb,1.)).rgb;
-   float diffuseLight=clamp(dot(normal,vec3(-.47,.50,.72)),0.,1.);
-   float sheen=pow(max(0.,dot(normal,vec3(-.31,.18,.933))),64.);
+   float diffuseLight=clamp(dot(keyNormal,vec3(-.47,.50,.72)),0.,1.);
+   float sheen=pow(max(0.,dot(keyNormal,vec3(-.31,.18,.933))),64.);
    float rim=pow(1.-clamp(normal.z,0.,1.),2.);
    vec3 surface=dye*(.65+.34*diffuseLight+.05*rim);
    surface+=vec3(.20*sheen*(1.-roughness));
+   ${thinEdge}
    gl_FragColor.rgb=mix(surface,min(vec3(1.),gl_FragColor.rgb),.18);
    #include <premultiplied_alpha_fragment>
   `)
@@ -251,7 +268,7 @@ function softFinish(material){
 }
 export function fineRelief(part,tools){
  const add=tools.mesh,round=tools.dome
- const finish=m=>{softFinish(m.material);return m}
+ const finish=m=>{softFinish(m.material,part.kind===18&&m.userData.component<10);return m}
  tools={...tools,mesh:(...args)=>finish(add(...args)),dome:(...args)=>finish(round(...args))}
  if(part.kind===18)flower(tools,part.color)
  if(part.kind===19)ribbon(tools,part.backed)

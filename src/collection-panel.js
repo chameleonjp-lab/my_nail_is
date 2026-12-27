@@ -3,7 +3,7 @@ import {names} from './forms.mjs'
 
 export function collectionPanel({$,make,start}){
  const list=$('setList'),dialog=$('setDialog')
- const file=key=>'sets/'+key+'.webp?v=20'
+ const file=key=>'sets/'+key+'.webp?v=21'
  const view=(key,small=false)=>{
   const holder=make('span','','nailPlate'),im=make('img')
   im.alt='';im.loading=small?'lazy':'eager';im.decoding='async';im.src=file(key+(small?'-small':''))

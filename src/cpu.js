@@ -1,3 +1,4 @@
+import {studioAxis,studioLight} from './reflection.js'
 import * as T from 'three';
 // Orthographic rasterizer for browsers without WebGL2. Consumes the same glTF skin, pose, lacquer textures and tool geometry.
 export function makeRenderer(){
@@ -26,6 +27,7 @@ export function softwareRenderer(capture=false){
     let geom=mesh.geometry,at=geom.attributes,N=at.position.count,faces=geom.index?.array;
     let skin=mesh.isSkinnedMesh,mat=mesh.material,wire=mesh.children.some(a=>a.userData.w&&a.visible);
     let rgb=mat.color.clone().convertLinearToSRGB(),vertices=mapped.get(geom),gloss=mat.roughness<.48,thin=mat.transparent,film=mesh.userData.film==='clear';
+    const lacquer=mat.userData.lacquer,[cs,sn]=studioAxis.value
     const field=mat.userData.studio?.image,contact=mat.userData.contact,shine=mat.userData.facet??1;
     const mask=contact&&mat.map.image,tex=mask?{w:mask.width,h:mask.height,px:mask.data}:texel(mat.map)
     if(!vertices){vertices=new Float32Array(N*9);mapped.set(geom,vertices)}
@@ -41,7 +43,7 @@ export function softwareRenderer(capture=false){
       pos.applyMatrix4(mesh.matrixWorld);norm.applyNormalMatrix(nmat);
       vertices[j]=W*.5+(pos.x-camera.position.x)*scale;vertices[j+1]=H*.5-(pos.y-camera.position.y)*scale;vertices[j+2]=pos.z;
       if(field){
-        vertices[j+3]=norm.x;vertices[j+4]=norm.y;vertices[j+8]=norm.z
+        vertices[j+3]=cs*norm.x+sn*norm.y;vertices[j+4]=cs*norm.y-sn*norm.x;vertices[j+8]=norm.z
         continue
       }
       if(contact){
@@ -55,7 +57,10 @@ export function softwareRenderer(capture=false){
         const edge=1-Math.abs(norm.z)
         vertices[j+4]=(vertices[j+4]*1.7+edge*edge*104)*mat.userData.facet
       }
-      if(tex && !skin && gloss && mat.clearcoat){
+      if(lacquer){
+          vertices[j+4]=(lacquer<.1?.065:.31)*vertices[j+4]+lacquer*studioLight(norm.x,norm.y,norm.z,mat.roughness)
+          vertices[j+8]=.022+.46*(1-Math.min(1,Math.abs(norm.z)))**5
+      }else if(tex && !skin && gloss && mat.clearcoat){
           const strip=Math.exp(-((norm.x+.255)**2/.00165+(norm.y-.12)**2/.072))
           vertices[j+4]+=strip*93*Math.max(0,norm.z)
       }
@@ -80,15 +85,15 @@ export function softwareRenderer(capture=false){
       if(x0>x1||y0>y1)continue;
       // A transparent contact mask does not write depth. Assign a shared
       // edge to just one triangle so a pixel on it only receives shade once.
-      const skipS=contact&&(by>cy||by===cy&&bx<cx),
-       skipT=contact&&(cy>ay||cy===ay&&cx<ax),skipU=contact&&(ay>by||ay===by&&ax<bx);
+      const unique=contact||thin&&lacquer,skipS=unique&&(by>cy||by===cy&&bx<cx),
+       skipT=unique&&(cy>ay||cy===ay&&cx<ax),skipU=unique&&(ay>by||ay===by&&ax<bx);
       let ds=0,dt=0,du=0;
       if(wire){ds=-det/Math.hypot(bx-cx,by-cy);dt=-det/Math.hypot(cx-ax,cy-ay);du=-det/Math.hypot(ax-bx,ay-by)}
       for(let y=y0;y<=y1;y++){
        let sy=(cx-bx)*(y+.5-cy),ty=(ax-cx)*(y+.5-cy);
        for(let x=x0,ii=y*W+x;x<=x1;x++,ii++){
          let s=((by-cy)*(x+.5-cx)+sy)/det,t=((cy-ay)*(x+.5-cx)+ty)/det,u=1-s-t;
-         if(contact){
+         if(unique){
           if(s<(skipS?1e-9:-1e-9)||t<(skipT?1e-9:-1e-9)||u<(skipU?1e-9:-1e-9))continue;
          }else if(s<-.000001||t<-.000001||u<-.000001)continue;
          let z=s*A[a+2]+t*A[b+2]+u*A[d+2];if(z<=depth[ii])continue;
@@ -111,6 +116,16 @@ export function softwareRenderer(capture=false){
          let line=wire?Math.max(0,.86-Math.min(s*ds,t*dt,u*du))*.84:0;
          let off=ii*4;
          // Films add their light to what is already there, and sheer colour lets it through.
+         if(thin&&lacquer){
+          const fresnel=s*A[a+8]+t*A[b+8]+u*A[d+8]
+          const reflected=(1-see)*Math.min(.95,fresnel+.81*spec/(90+spec))
+          const background=(1-see-reflected)*buf[off+3]/255,alpha=see+reflected+background
+          buf[off]=(buf[off]*background+(r*l+spec)*see+235*reflected)/alpha
+          buf[off+1]=(buf[off+1]*background+(g*l+spec)*see+245*reflected)/alpha
+          buf[off+2]=(buf[off+2]*background+(blue*l+spec)*see+251*reflected)/alpha
+          buf[off+3]=255*alpha
+          continue
+         }
          if(thin){
           const had=buf[off+3]/255,all=see+(1-see)*had,over=film?1:(1-see)*had/(all||1),on=film?.6:see/(all||1)
           buf[off]=buf[off]*over+r*l*on+spec*.8;buf[off+1]=buf[off+1]*over+g*l*on+spec*.8;buf[off+2]=buf[off+2]*over+blue*l*on+spec*.8
@@ -129,7 +144,7 @@ export function softwareRenderer(capture=false){
     scene.traverseVisible(o=>{
       if(o.isMesh&&!o.userData.w&&o.layers.test(camera.layers))(o.userData.moving||o.parent?.userData.moving?dynamic:base).push(o)
     })
-    let newkey=dynamic.length?[W,H,scale,...base.map(o=>o.id+'_'+o.geometry.id+'_'+o.matrixWorld.elements.join(',')+'_'+o.children.some(n=>n.userData.w&&n.visible))].join(':'):'';
+    let newkey=dynamic.length?[W,H,scale,...studioAxis.value,...base.map(o=>o.id+'_'+o.geometry.id+'_'+o.matrixWorld.elements.join(',')+'_'+o.children.some(n=>n.userData.w&&n.visible))].join(':'):'';
     if(key&&key===newkey){frame.data.set(staticPixels);depth.set(staticZ)}
     else{
       depth.fill(-10);frame.data.fill(0);for(let o of base.sort((a,b)=>rank(a)-rank(b)))draw(o,scale,camera);

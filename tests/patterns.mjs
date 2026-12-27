@@ -95,3 +95,14 @@ assert.equal(matchPreset({band:slanted,art:4},{second:'#084252'}).color,'#084252
 assert.equal(matchPreset({band:slanted,art:4},{art:4}),null)
 assert.equal(matchPreset({band:slanted,art:3},{second:'#084252'}),null)
 assert.equal(restored.band.tilt,0)
+
+// A label and output must identify a single control, including both opacity sliders.
+const {patternPanel}=await import('../src/pattern-panel.js')
+const elements={}
+const makeField=id=>elements[id]??={querySelectorAll:()=>[],addEventListener(){}}
+globalThis.document.getElementById=makeField
+patternPanel({names:['親指','人差し指','中指','薬指','小指']})
+const html=elements.patternPanel.innerHTML
+const controls=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1])
+assert.equal(new Set(controls).size,controls.length)
+for(const m of html.matchAll(/\bfor="([^"]+)"/g))assert.ok(controls.includes(m[1]))

@@ -3,12 +3,12 @@ import {defaultBand,defaultWeave,editPattern} from './band.mjs'
 const $=id=>document.getElementById(id)
 const options=items=>items.map(([v,t])=>'<option value="'+v+'">'+t+'</option>').join('')
 const zone=options([['all','爪全体'],['tip','先端だけ'],['body','根元側だけ']])
-const control=(name,key,kind='color',atts='')=>{
- const id='pattern-'+key.replace('.','-')
+const control=(name,key,kind='color',atts='',scope='')=>{
+ const id='pattern-'+scope+key.replace('.','-')
  return '<div class="pm-row"><label for="'+id+'">'+name+'</label><input id="'+id+'" type="'+kind+'" data-field="'+key+'" '+atts+'>'+
  (kind==='range'?'<output for="'+id+'"></output>':'')+'</div>'
 }
-const range=(name,key,min,max,step=1,unit='%')=>control(name,key,'range','min="'+min+'" max="'+max+'" step="'+step+'" data-unit="'+unit+'"')
+const range=(name,key,min,max,step=1,unit='%',scope='')=>control(name,key,'range','min="'+min+'" max="'+max+'" step="'+step+'" data-unit="'+unit+'"',scope)
 const select=(name,key,opts)=>'<label class="pm-row">'+name+'<select data-field="'+key+'">'+opts+'</select></label>'
 const choice=(key,items)=>'<div class="pm-choice">'+items.map(([v,t])=>'<button type="button" data-field="'+key+'" value="'+v+'">'+t+'</button>').join('')+'</div>'
 const axis=k=>control('線の色',k+'.color')+range('線幅',k+'.width',0,8,.1)+range('間隔',k+'.spacing',6,60)+range('傾き',k+'.angle',-60,60,1,'°')+range('開始位置',k+'.offset',0,100)
@@ -25,7 +25,7 @@ export function patternPanel({targets,read,apply,names,finish}){
  '</div><button type="button" class="pm-off" data-field="remove">先端の設定を外す</button></div></details>'+
  '<details id="pm-weave" data-group="weave"><summary>格子・織り柄<span></span></summary><div>'+
  choice('kind',[['grid','格子'],['plaid','チェック'],['tweed','ツイード']])+
- '<div id="pm-weaveEdit">'+select('柄の範囲','zone',zone)+range('濃さ','opacity',5,100)+
+ '<div id="pm-weaveEdit">'+select('柄の範囲','zone',zone)+range('濃さ','opacity',5,100,1,'%','weave-')+
  '<div class="pm-choice" id="pm-dir"><button type="button" value="x">縦の線</button><button type="button" value="y">横の線</button></div>'+
  '<div id="pm-x">'+axis('x')+'</div><div id="pm-y">'+axis('y')+'</div>'+
  '<p class="pm-note">線幅と間隔は爪の幅を基準にします。片方の線幅を0にすると、しま模様になります。</p></div>'+

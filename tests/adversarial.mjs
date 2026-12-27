@@ -9,6 +9,7 @@ globalThis.document={createElement:()=>createCanvas(1,1)}
 const ids=[...fs.readFileSync('dist/index.html','utf8').matchAll(/\sid="([^"]+)"/g)].map(x=>x[1])
 const dupes=ids.filter((x,k)=>ids.indexOf(x)!==k)
 function trial(id,mode){
+ globalThis.gc?.() // Release the previous trial's native canvas buffers between cases.
  let a=null,omitted=false,failedAt
  const run='course'
  for(const [index,s] of recipe(id).entries()){

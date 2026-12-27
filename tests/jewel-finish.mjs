@@ -138,3 +138,39 @@ for(const [kind,radius,angle] of [[4,47,30],[12,50,90],[18,50,15],[19,35,135]]){
  assert.deepEqual(design,snapshot)
 }
 console.log('Retained off-centre mounts on drop, bow, flower and knot')
+
+// The movable studio light must reach every material, but the thin-petal
+// treatment must not be compiled for the pollen or the other relief pieces.
+{
+ const snapshot=sheer=>{
+  const part={...fine,kind:18,relief:{fine:true,sheer}}
+  decorateNail(nail,[part])
+  const petals=nail.children[0].children
+  const shadow=petals[0].children[0]
+  assert.equal(shadow.material.userData.contact,true)
+  for(const petal of petals){
+   const isPetal=petal.userData.component<10
+   const shader={uniforms:{},fragmentShader:T.ShaderLib.physical.fragmentShader}
+   petal.material.onBeforeCompile(shader)
+   assert(shader.fragmentShader.includes('directionalLights[0].direction'))
+   assert.equal(shader.fragmentShader.includes('vColor.g'),isPetal)
+   assert.equal(petal.material.opacity,isPetal?1-sheer/100:1)
+   if(isPetal)assert(petal.geometry.attributes.color)
+  }
+  return {amount:shadow.material.opacity,edges:petals.map(m=>m.geometry.attributes.position.array)}
+ }
+ const opaque=snapshot(0),mist=snapshot(40),clear=snapshot(75)
+ assert.equal(opaque.amount,1)
+ assert(opaque.amount>mist.amount&&mist.amount>clear.amount&&clear.amount>0)
+ assert.deepEqual(opaque.edges,clear.edges)
+ for(const kind of [0,2,6,7,12]){
+  decorateNail(nail,[{...fine,kind}])
+  for(const piece of nail.children[0].children){
+   const shader={uniforms:{},fragmentShader:T.ShaderLib.physical.fragmentShader}
+   piece.material.onBeforeCompile(shader)
+   assert(shader.fragmentShader.includes('directionalLights[0].direction'))
+   assert(shader.fragmentShader.includes('texture2D(jewelField,keyNormal.xy'))
+  }
+ }
+}
+console.log('Moving light field, petal transparency and transmitted shadow with unchanged contact geometry passed')

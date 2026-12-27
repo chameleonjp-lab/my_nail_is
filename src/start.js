@@ -90,7 +90,7 @@ function shown(s,key){
  return s.cap||key!=='col'||h&&(h.sheer??0)!==3?h?.[key]:undefined
 }
 // Values that can be compared between fingers.
-const plain=(s,key)=>{const v=shown(s,key);return key==='coat'?v?[v.kind,v.deep,v.color].join():0:key==='pinch'?v?.left||0:v||0}
+const plain=(s,key)=>{const v=shown(s,key);return key==='reflection'?(v??1):key==='coat'?v?[v.kind,v.deep,v.color].join():0:key==='pinch'?v?.left||0:v||0}
 const look=()=>under?{...work(),band:backBand(current()),col:shown(current(),'col'),finish:shown(current(),'finish'),sheer:shown(current(),'sheer')}:work()
 const ratio=()=>ratioOf(getHand().spec[id],under?outer():work())
 let side='R',mode=0,tab=0,id=1,all=true,sel={R:fresh(),L:fresh()},wire=false,bend=0,want=0,view=0,zoom=1,playing=false,clock=0,demo=0,stamp=0,render=true,object,solo,shell,brush,pen,canvas,ctx,texture,working,lastStep=-1,book,category=0;
@@ -235,7 +235,7 @@ function cap(p,s,an=false,material=null,open=false){
   }
   g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));g.setAttribute('uv',new T.Float32BufferAttribute(coords,2))
  }
- if(!material&&s.cap)trueColour(mat,sheer)
+ if(!material&&s.cap)trueColour(mat,sheer,s.reflection)
  if(!material&&s.cap&&s.weave?.front){
   // Keep this immutable snapshot even when a live tool updates the material.
   const {band,weave}=s
@@ -269,7 +269,7 @@ function lining(p,s,{position,uv,index},plain){
  const mat=new T.MeshPhysicalMaterial(plain?{}:{...shine(finish,b.coat),clearcoatRoughness:.12,envMapIntensity:1.08,map:polish({...b,col:b.col??s.col,finish,sheer,band},false,sizing),...(sheer||inherit?{transparent:true}:{}),...((s.sheer||clearTip(s.band))&&(!inherit||adorned(b))?{side:T.DoubleSide}:{})})
  const n=new T.Mesh(g,mat);wearCoat(n,b.coat)
  if(plain)return n
- trueColour(mat,!!sheer||inherit);applyOptics(mat,sealedOptics(b.layer?.optics,b.seals,sizing),[p.W,p.L+s.E]);addWire(n)
+ trueColour(mat,!!sheer||inherit,b.reflection);applyOptics(mat,sealedOptics(b.layer?.optics,b.seals,sizing),[p.W,p.L+s.E]);addWire(n)
  // An ornament under the fingertip would stand inside the finger.
  n.userData.covers=part=>{
   const x=(.5-part.u)*p.W,y=(1-part.v)*(p.L+s.E)
@@ -399,7 +399,8 @@ function sync(){
  on('tabs',learning?-1:tab);$('tabs').hidden=learning
  $('film').hidden=mode!==3;$('studio').hidden=mode!==3;$('style').hidden=mode===3||learning;$('practiceHand').hidden=mode!==0||!inLesson()
  const mixed=key=>all&&mode===0&&sel[side].some(s=>plain(s,key)!==plain(sel[side][0],key)),pickOf=(key,k)=>mixed(key)?-1:k
- $('mixed').hidden=!(tab===FINISH?['coat']:tab?['col','art','finish','sheer']:['j','E','rise','pinch']).some(mixed)
+ $('mixed').hidden=!(tab===FINISH?['coat']:tab?['col','art','finish','sheer','reflection']:['j','E','rise','pinch']).some(mixed)
+ on('reflection',pickOf('reflection',shown(a,'reflection')??1))
  on('surface',pickOf('finish',shown(a,'finish')||0));if(mode===3){refreshTools();if(guideUI.session())$('studio').hidden=!['art','file','paint','french'].includes(guideUI.job().type)||!!guideUI.session().u.blocked}
  on('lr',side==='R'?0:1);on('wear',+a.cap);on('finishes',pickOf('art',shown(a,'art')||0));on('colors',pickOf('col',shown(a,'col')));on('shapes',pickOf('j',a.j));
  const loose=!!a.tipSize
@@ -876,6 +877,7 @@ const mixNow=mixer(()=>[mode===3?(partsMode?rackUI.color():ink):colors[shown(cur
  }
 })
 $('jMix').onclick=$('ink').onclick=$('mixBase').onclick=mixNow
+click('reflection',reflection=>update({reflection:reflection===1?undefined:reflection}))
 click('surface',finish=>update({finish}))
 let artMode=false,desk,partsMode=false,grip=1,flipped=false,align=false,anchor=false
 let cursor={u:.76,v:.45},alignPlaced=false
@@ -1299,7 +1301,7 @@ function finisher(){
    if(all||what==='seals')if(s.seals)keepSeals(s,[])
    if(all||what==='art'){delete s.artBase;freeCoat(s,null);s.layer=null}
    if(all){
-    s.coat=null;s.art=0;delete s.second;delete s.weave;delete s.band;delete s.gradient
+    s.coat=null;s.art=0;delete s.second;delete s.weave;delete s.band;delete s.gradient;delete s.reflection
     if(!under){s.finish=0;if(s.naturalBase)s.sheer=3}else delete s.finish
     if(under&&!adorned(s))delete sel[side][k].back
    }
@@ -1318,7 +1320,7 @@ function finisher(){
   $('offParts').textContent='パーツを外す'+(p?'（'+p+'個）':'');$('offParts').disabled=!p
   $('offSeals').textContent='シールをはがす'+(s?'（'+s+'枚）':'');$('offSeals').disabled=!s
   $('offArt').textContent='描いた絵を消す'+(a&&group?'（'+a+'本）':'');$('offArt').disabled=!a
-  $('offAll').disabled=!aimed().some(k=>{const s=of(k);return s&&(under?adorned(s):s.cap?s.art||s.finish||adorned({...s,back:0,col:null,finish:null,sheer:null}):painted(s))})
+  $('offAll').disabled=!aimed().some(k=>{const s=of(k);return s&&(under?adorned(s):s.cap?s.art||s.finish||s.reflection!=null||adorned({...s,back:0,col:null,finish:null,sheer:null}):painted(s))})
   $('offWhere').textContent=(group?'5本':names[id])+'の'+(under?'裏':'表')+'から外します。1個ずつ外すときは「シール」「パーツ」で選びます。'
   $('recordList').replaceChildren(...record(sel,{names,forms,labels,patterns}))
  }}

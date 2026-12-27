@@ -1,3 +1,4 @@
+import {attachReflection,coatStart,setStudioAxis} from './reflection.js'
 import {RedFormat,DataTexture,LinearFilter,LinearMipmapLinearFilter} from 'three'
 import {bakePowder,cutPowder,powderCoat,editPowder} from './powder.mjs'
 
@@ -26,6 +27,7 @@ function hasBand(state){
 export function lighting(angle,flash){
  lamp.value=finite(angle,0)*toRad
  strobe.value=flash?1:0
+ setStudioAxis(lamp.value,flash)
 }
 export function optical(old,op,p={}){
  if(op==='band'){
@@ -372,10 +374,11 @@ export function applyOptics(material,state,size){
     float opMix=opF.a;
     if(opKind==2||opKind==8)opMix*=1.-opCover;
   `):beforeLight
+  const target=s.fragmentShader.includes(coatStart)?coatStart:'#include <opaque_fragment>'
   const finish=cover?'vec3 opUnlit=outgoingLight;'+beforeClear+shimmer+
    'outgoingLight=mix(outgoingLight,opUnlit,opCover);':beforeClear+shimmer
   s.fragmentShader=(cover?'uniform sampler2D nailCover;\n':'')+'uniform sampler2D nailPowder;\n'+header+s.fragmentShader.replace('#include <lights_physical_fragment>',covered+'\n#include <lights_physical_fragment>')
-    .replace('#include <opaque_fragment>',finish+'\n#include <opaque_fragment>')
+    .replace(target,finish+'\n'+target)
  }
  const sample=(x,y,r,g,b,e)=>{
   const col=cpu(data.state,x,y,r,g,b,e)
@@ -421,12 +424,15 @@ export function applyOptics(material,state,size){
 // The studio lights add up to about 1.8 on a nail that faces them. Taken back here,
 // lacquer shows the chosen colour, and white keeps its shading on the white stage.
 // Mirrors reflect with their own colour, so they are left as they are.
-export function trueColour(material,sheer){
- material.customProgramCacheKey=()=>'true-colour'+(sheer?'-sheer':'')
+export function trueColour(material,sheer,reflection=1){
+ const coated=!!material.map
+ material.userData.lacquer=coated?([.013,1,1.7][reflection]??1):0
+ // Dim the room lights as well as the panel for a muted, satin surface.
+ if(coated&&reflection===0){material.specularIntensity=.13;material.clearcoat=Math.min(material.clearcoat,.065)}
+ material.customProgramCacheKey=()=>'true-colour2'+(coated?'-coat':'')+(sheer?'-sheer':'')
  material.onBeforeCompile=s=>{
   s.fragmentShader=s.fragmentShader.replace('#include <lights_physical_fragment>','$&\nmaterial.diffuseColor*=.55;')
-  // Light on a see-through nail is as bright as on a covered one.
-  if(sheer)s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>','diffuseColor.a=min(1.,diffuseColor.a+dot(totalSpecular+(clearcoatSpecularDirect+clearcoatSpecularIndirect)*material.clearcoat,vec3(.4)));\n$&')
+  if(coated)attachReflection(s,sheer,material.userData.lacquer)
  }
 }
 export function syncOptics(material,state){

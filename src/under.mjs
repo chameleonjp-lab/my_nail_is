@@ -2,7 +2,7 @@
 // outer face, so brushes, techniques, stickers and ornaments work on it unchanged.
 import {FACE_COUNT} from './contact.mjs'
 // Which decoration a side really carries. An empty record is no decoration.
-export const adorned=b=>!!b&&(b.col!=null||b.finish!=null||!!b.art||(b.sheer!=null&&b.sheer!==3)||!!b.coat||!!b.layer||!!b.seals?.length||!!b.parts?.length)
+export const adorned=b=>!!b&&(b.col!=null||b.finish!=null||!!b.art||!!b.band||!!b.weave||!!b.gradient||(b.sheer!=null&&b.sheer!==3)||!!b.coat||!!b.layer||!!b.seals?.length||!!b.parts?.length)
 // The same for a natural nail. Its record names a colour before one was chosen.
 export const painted=n=>!!n&&adorned({...n,col:null,finish:n.finish||null})
 // Seen from below left and right change places, so the picture is mirrored to

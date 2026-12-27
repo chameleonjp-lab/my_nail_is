@@ -612,6 +612,11 @@ main.full #panel #widthLine{width:300px}
 #studio #powderLayers button{font-size:.8rem;flex:1;padding-inline:2px}
 #studio #powderPanel output{min-width:62px;font-variant-numeric:tabular-nums}
 
+#jShift{margin:auto auto max(12px,env(safe-area-inset-bottom));width:min(340px,94vw);padding:16px;box-shadow:0 4px 28px #31192230}
+#jShift::backdrop{background:#31192218}
+#jShift p{line-height:1.55;margin-bottom:12px}
+#jShift button{flex:auto;min-height:44px}
+@media(min-width:700px),(orientation:landscape) and (min-width:540px){#jShift{margin-right:max(10px,env(safe-area-inset-right));width:min(310px,42vw)}}
 #jOpacity button,#jStackRow button{flex:1;min-height:44px}
 #jewels :is(#jOpacity button.on,#jMount){color:#fff;background:#863857;border-color:#863857}
 #jStackRow{flex-wrap:wrap}
@@ -642,6 +647,34 @@ main.full #panel #widthLine{width:300px}
  #stage.zoomRoom #panelToggle{bottom:auto;top:99px}
 }
 
+/* Colour tab: reusable layers, separate from brushes and ornaments. */
+#patternPanel {margin:12px 0 10px; color:var(--ink);font-size:.9rem;line-height:1.45;min-width:0}
+#patternPanel details {border:0;border-bottom:1px solid var(--line);margin:0;padding:0}
+#patternPanel summary {display:flex;align-items:center;gap:7px;min-height:46px;list-style:none;color:var(--ink);font-size:.94rem;cursor:pointer;padding:8px 3px}
+#patternPanel summary::-webkit-details-marker{display:none}
+#patternPanel summary::before{content:"";height:24px;width:17px;flex:none;border-radius:10px 10px 5px 5px;box-shadow:inset 0 0 0 1px #84224523;background:radial-gradient(ellipse 14px 6px at 50% 0%,#fff4f4 98%,transparent),linear-gradient(105deg,#bf6984,#f8ccda 37%,#b45673)}
+#pm-weave summary::before{background:repeating-linear-gradient(84deg,transparent 0 4px,#69314999 4px 5px),repeating-linear-gradient(-6deg,#e3a5b5 0 5px,#fff 5px 6px)}
+#patternPanel summary::after{content:"";width:7px;height:7px;border-right:1.8px solid currentColor;border-bottom:1.8px solid currentColor;transform:rotate(45deg);margin:0 5px 5px}
+#patternPanel details[open]>summary::after{transform:rotate(225deg);margin:5px 5px 0}
+#patternPanel summary span{font-size:.78rem;font-weight:500;color:#86314e;margin-left:auto}
+#patternPanel .pm-choice,#pm-fingers{display:flex;align-items:stretch;gap:4px;margin:6px auto}
+#patternPanel .pm-choice button{flex:1 1 0;font-size:.875rem;min-width:0;min-height:43px;padding:6px 2px;border-radius:10px}
+#patternPanel button[aria-pressed=true]{background:var(--rose);border-color:var(--rose);color:white}
+#patternPanel .pm-row{display:flex;gap:8px;align-items:center;justify-content:space-between;min-height:45px;font-size:.9rem}
+#patternPanel .pm-row label{min-width:5.3em}
+#patternPanel .pm-row output{min-width:3.6em;text-align:right;font-variant-numeric:tabular-nums;font-size:.875rem;color:#693347}
+#patternPanel input[type=range]{flex:1 1 auto;width:0;min-width:48px;min-height:38px;margin:0;touch-action:pan-y;accent-color:var(--rose)}
+#patternPanel input[type=color]{width:78px;height:36px;padding:1px 4px}
+#patternPanel select{min-width:0;max-width:66%;min-height:39px;font-size:1rem}
+#patternPanel .pm-note{margin:5px 0 10px;font-size:.83rem;line-height:1.65;color:#654854}
+#patternPanel .pm-check,#pm-fingers label{display:flex;align-items:center;justify-content:center;min-height:44px;gap:6px}
+#patternPanel input[type=checkbox]{width:18px;height:18px;accent-color:var(--rose);margin:0}
+#pm-fingers label{font-size:.875rem;flex:1;flex-direction:column;min-height:61px;border-radius:9px;background:var(--bg);text-align:center}
+#pm-fingers label:has(:checked){background:#fae1e7;color:#722243}
+#patternPanel #pm-group summary{font-size:.875rem;min-height:42px}
+#pm-group summary::before{display:none}
+#patternPanel .pm-off{width:100%;margin:8px 0 12px;font-size:.875rem}
+
 #reliefDetail label:has(input){display:flex;align-items:center;gap:5px;min-height:42px;cursor:pointer}
 #reliefDetail input[type=checkbox]{width:21px;height:21px;accent-color:var(--rose-ink)}
 #reliefHornColor{width:42px;height:42px;flex:none}
@@ -657,3 +690,18 @@ main.full #panel #widthLine{width:300px}
 #trimPanel #trimCenter{background:var(--rose);color:white;min-width:82px}
 #jFine button{flex:1}
 #jFine,#bandPanel{margin-block:8px}
+
+/* Keep the action buttons between the side controls on compact screens. */
+@container (max-width:620px){
+ #stage #partBar{left:calc(50% + 17px);bottom:58px;max-width:calc(100% - 158px);padding:0 4px 0 8px;gap:0}
+ #stage #partBar b{overflow:hidden;text-overflow:ellipsis;min-width:0}
+ #stage #partBar button{flex:none;min-width:44px;padding-inline:7px}
+}
+@media(max-width:599px) and (max-height:600px){
+ main:not(.full) #stage:not(.zoomRoom):has(:is(#partBar,#aimBar):not([hidden])) #handling{bottom:113px}
+}
+@media(max-width:370px) and (max-height:600px){
+ main:not(.full) #stage:not(.zoomRoom) #handling{left:3px;gap:0}
+ main:not(.full) #stage:not(.zoomRoom) #handling button{width:36px}
+ main:not(.full) #stage:not(.zoomRoom) #handling #sight{width:47px}
+}

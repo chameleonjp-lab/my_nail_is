@@ -30,6 +30,7 @@ export function photoRig(root,spec,side){
 }
 function copyPart(original){
  const n=original.isMesh?new T.Mesh(original.geometry,original.material):new T.Group()
+ if(original.userData.film)n.userData.film=original.userData.film
  n.renderOrder=original.renderOrder;n.position.copy(original.position);n.quaternion.copy(original.quaternion);n.scale.copy(original.scale)
  for(const child of original.children)if(!child.userData.w&&!child.userData.guide&&!child.userData.covered&&child.visible)n.add(copyPart(child))
  return n

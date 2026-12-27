@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Nail Studio ｜ オリジナルネイルを作る</title><link rel="stylesheet" href="style.css?v=17"><meta name="theme-color" content="#fffcfb"></head>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Nail Studio ｜ オリジナルネイルを作る</title><link rel="stylesheet" href="style.css?v=19"><meta name="theme-color" content="#fffcfb"></head>
 <body><header><div class="logo"><svg viewBox="0 0 38 38" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M18 32C7 30 3 20 5 12c9 2 13 8 13 20Zm2 0c11-2 15-12 13-20-9 2-13 8-13 20ZM13 16C13 10 16 5 19 3c3 2 6 7 6 13M19 11v15"/></svg><span>Nail Studio</span></div>
 <button id="back"><i data-icon="back"></i><span>トップ</span></button><h1 id="place"></h1><button id="workTitle" aria-haspopup="dialog" aria-label="作品の名前を変える"><b id="workName"></b><small id="saved"></small></button>
 <div class="tools"><button id="moreToggle" aria-label="その他のメニュー" aria-expanded="false" aria-controls="more"><i data-icon="more"></i></button><div id="more"><button id="helpOpen" aria-haspopup="dialog"><i data-icon="help"></i>使い方</button><button id="reset"><i data-icon="reset"></i>最初に戻す</button></div><button id="openShoot" class="primary" aria-haspopup="dialog" aria-label="仕上がりを撮影"><i data-icon="camera"></i>撮影</button></div></header>
@@ -155,7 +155,7 @@
 <div class="line" id="jLineRow"><select id="jLine" aria-label="並べ方"></select><select id="jGap" aria-label="すき間"><option value=".985">すき間なし</option><option value="1.15">少しあける</option><option value="1.6">広くあける</option></select><button id="jRow">まとめて並べる</button></div>
 <div class="line" id="jClearRow"><button id="jClear">全部外す</button></div>
 <p>爪の上の薄いパーツは見本です。サイズ・回転・色を決めてから置けます。置いたパーツは、押したまま動かせます。何もない所を押すと、次の見本に戻ります。</p>
-<p>カット石・スクエア・しずく・オーバルは、透け方と反射を変えられます。飾りを選んで「上に置く」を押すと、その中央に別の飾りを重ねられます。</p>
+<p>カット石・スクエア・しずく・オーバルは、透け方と反射を変えられます。飾りを選んで「上に置く」を押すと、中心からの距離と角度を選べます。「縁に12個」でフレームにまとめて飾れます。</p>
 </div>
 <div id="paintKit">
 <div id="inkRow"><div id="inks" aria-label="筆の色"></div><button id="ink"><span></span>色を作る</button><button id="pick" aria-pressed="false" aria-label="爪の上の色を使う">爪から色</button></div>
@@ -207,6 +207,7 @@
 <section id="paint"><div class="line"><h2>ベースの色</h2><output id="cname"></output></div><div id="colorRow"><div id="colors" class="row"></div><button id="mixBase">色を作る<span>（写真や色番号から）</span></button></div>
 <h2>模様</h2><div id="finishes" class="seg"><button>単色</button><button>フレンチ</button><button>グラデ</button><button>花柄</button><button>斜めフレンチ</button><button>ハーフムーン</button><button>縦グラデ</button><button>チーク</button></div>
 <div class="line" id="secondRow" hidden><label for="second">模様の色</label><input type="color" id="second"></div>
+<div id="patternPanel"></div>
 <h2>質感</h2><div class="seg" id="surface"><button>ツヤ</button><button>マット</button><button>パール</button><button>ラメ</button></div>
 <h2>色の透け感</h2><div class="seg" id="sheer"><button>しっかり</button><button>シアー</button><button>クリア</button><button>色なし</button></div>
 <button id="plainBack" class="link" hidden>裏側の飾りをすべて外す</button></section>
@@ -224,6 +225,10 @@
 <div class="line"><h2 id="step"></h2><output id="time"></output></div><p id="hint"></p>
 <div class="playrow"><button id="play" aria-label="再生"></button><input type="range" min="0" max="1000" value="0" id="progress" aria-label="再生位置"><button id="restart" aria-label="最初から"><i data-icon="reset"></i></button></div>
 <div id="steps"></div><p class="small">模型上で動きを観察するデモです。接着剤や硬化器の使用条件、実際の除去方法は製品ごとに異なります。</p><a class="planLink" href="./plan.html" target="_blank" rel="noopener">施術の仕組み・実装計画と検証結果 ↗</a></div></aside></main>
+<dialog id="jShift" aria-labelledby="jShiftText">
+<p id="jShiftText"></p>
+<div class="line"><button id="jShiftCancel" autofocus>やめる</button><button id="jShiftAccept" class="primary">この位置で確定</button></div>
+</dialog>
 <dialog id="workDlg" aria-labelledby="workDlgTitle"><div class="svline svhead"><h2 id="workDlgTitle">作品の名前</h2><button id="closeWork">閉じる</button></div>
 <form id="workForm" class="copyBody"><input id="workNameInput" type="text" maxlength="30" aria-label="作品の名前" autocomplete="off" enterkeyhint="done"><button class="primary wide">名前を決定</button>
 <div id="workExtra"><button type="button" id="copyWork">複製する</button><button type="button" id="dropWork">削除する</button></div></form></dialog>
@@ -259,4 +264,4 @@
 <h2>光の当たり方</h2><div id="shotAngle"></div>
 <h2>背景</h2><div id="tones"></div>
 </div><div class="shotSave"><a id="saveShot" download>写真を保存</a><button id="shareShot" hidden>写真に入れる・送る</button></div></div></dialog>
-<script src="./studio.js?v=17"></script></body></html>
+<script src="./studio.js?v=19"></script></body></html>

@@ -1,4 +1,5 @@
 // Build this test with the same Three.js and esbuild as the studio.
+import './relocation.mjs'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {shape} from '../src/forms.mjs'

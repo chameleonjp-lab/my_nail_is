@@ -1,6 +1,6 @@
 import {polish,shade} from './jewel-finish.js'
 import {reliefTypes,reliefObject,reliefSwatch,fitThreads} from './relief.js'
-import {mount,rootOf} from './mounting.js'
+import {mount,rootOf,mountOffset} from './mounting.js'
 import {boxes,overlaps,touchesNail,fingertip} from './clearance.js'
 import * as T from 'three'
 import {oval,footing,crowded,holds} from './outline.mjs'
@@ -177,6 +177,7 @@ function object(type,color,part={}){
 }
 export function seat(item,g,part,base){
  if(part.over!=null)return mount(item,base,part)
+ item.userData.supportKind=part.kind
  item.userData.turn=-(part.angle??0)*Math.PI/180
  const {position,uv,normal}=g.attributes
  const hit=triangleAt(position.array,uv.array,g.index.array,part.u,part.v)
@@ -220,9 +221,16 @@ function outlines(kind){
  return plans[kind]
 }
 const dummy=new T.Group()
-function stand(g,part){
+function stand(g,part,base){
  dummy.children.length=0
- if(!seat(dummy,g,{...part,kind:-1,over:undefined,angle:part.angle??0}))return null
+ const pivot=base||part
+ if(!seat(dummy,g,{...pivot,kind:-1,over:undefined,angle:pivot.angle??0}))return null
+ if(base){
+  const offset=mountOffset(part,base.size)
+  if(!offset)return null
+  dummy.translateX(offset[0]*.001);dummy.translateY(offset[1]*.001)
+  dummy.rotateZ(((base.angle??0)-(part.angle??0))*Math.PI/180)
+ }
  const axis=v=>v.applyQuaternion(dummy.quaternion).toArray()
  const place=[dummy.position.toArray().map(v=>v*1000),axis(V(1,0,0)),axis(V(0,1,0)),axis(V(0,0,1))]
  return footing(outlines(part.kind),place,part)
@@ -231,10 +239,10 @@ function stand(g,part){
 export function nestle(g,parts,i,[W,L],limit=1,from=0){
  const p=parts[i]
  if(p.over!=null)return p
- const others=parts.filter((_,k)=>rootOf(parts,k)!==i).map(p=>stand(g,p)).filter(Boolean)
- const top=parts.find(t=>t.over===i)
- const clear=q=>{const s=stand(g,q);return s&&!others.some(o=>crowded(o,s))}
- const free=q=>clear(q)&&(!top||clear({...top,u:q.u,v:q.v}))
+ const others=parts.filter((_,k)=>rootOf(parts,k)!==i).map(p=>stand(g,p,parts[p.over])).filter(Boolean)
+ const tops=parts.filter(t=>t.over===i)
+ const clear=(q,base)=>{const s=stand(g,q,base);return s&&!others.some(o=>crowded(o,s))}
+ const free=q=>clear(q)&&tops.every(t=>clear(t,q))
  if(!from&&free(p))return p
  const step=Math.max(.05,p.size*.025)
  for(let r=Math.max(step,from);r<=p.size*limit;r+=step)for(let k=0;k<36;k++){
@@ -251,6 +259,20 @@ export function onPart(part,[W,L],u,v,under=false){
 }
 export function collision(g,parts,mesh=null,hand=null,id=-1){
  const own=[],others=[],bases=new Map(),supports=new Set(parts.map(t=>t?.over))
+ // Reject intersecting layouts before building contact surfaces or testing
+ // the other fingers. A copy search can try dozens of positions in one tap.
+ for(const [i,p] of parts.entries()){
+  if(!p||!Number.isInteger(p.kind)||!types[p.kind]||![p.size,p.u,p.v,p.angle??0].every(Number.isFinite)||p.size<=0||p.size>7||p.u<0||p.u>1||p.v<0||p.v>1)return '配置する範囲を確認してください。'
+  const base=parts[p.over]
+  if(p.over!=null){
+   if(!Number.isInteger(p.over)||p.over>=i||!base||base.over!=null||base.u!==p.u||base.v!==p.v)return '土台を選び直してください。'
+   if(!mountOffset(p,base.size))return '土台の上の位置を確認してください。'
+  }
+  const ground=stand(g,p,base)
+  if(!ground)return '飾りの中心を爪の上に戻してください。'
+  if(own.some((other,k)=>k!==p.over&&crowded(other,ground)))return '飾りが重なります。位置・角度・サイズを調整してください。'
+  own.push(ground)
+ }
  if(mesh)mesh.updateWorldMatrix(true,false)
  const transform=mesh?.matrixWorld||new T.Matrix4()
  if(hand&&parts.length)hand.nails.forEach((n,i)=>{
@@ -262,20 +284,12 @@ export function collision(g,parts,mesh=null,hand=null,id=-1){
  })
  try{
   for(const [i,p] of parts.entries()){
-   if(!p||!Number.isInteger(p.kind)||!types[p.kind]||![p.size,p.u,p.v,p.angle??0].every(Number.isFinite)||p.size<=0||p.size>7||p.u<0||p.u>1||p.v<0||p.v>1)return '配置する範囲を確認してください。'
    const base=bases.get(p.over)
-   if(p.over!=null&&(!base||parts[p.over].u!==p.u||parts[p.over].v!==p.v))
-    return '土台を選び直してください。'
-   const ground=stand(g,p)
-   if(!ground)return '飾りの中心を爪の上に戻してください。'
-   if(own.some((other,k)=>k!==p.over&&crowded(other,ground)))return '飾りが重なります。位置・角度・サイズを調整してください。'
-   own.push(ground)
    if(!others.length&&!base&&!supports.has(i))continue
    const item=object(p.kind,p.color,p),valid=seat(item,g,p,base)
    const hull=valid&&others.length?boxes(item,transform):[]
    if(p.over==null&&supports.has(i))bases.set(i,item)
    else release(item)
-   if(base){release(base);bases.delete(p.over)}
    if(!valid)return base?'土台に届きません。大きさや種類を変えてください。':'飾りの中心を爪の上に戻してください。'
    for(const {nail,items,skin} of others){
     if(overlaps(hull,[skin])||items.some(b=>overlaps(hull,b))||hull.some(box=>touchesNail(box,nail)))
@@ -304,8 +318,8 @@ export function decorateNail(mesh,items=[],coat=mesh.userData.coat){
  })
 }
 // How a part would look before it is put down. It is no part of the nail yet.
-export function phantom(mesh,part){
- for(const child of [...mesh.children])if(child.userData.phantom)release(child)
+export function phantom(mesh,part,append=false){
+ if(!append)for(const child of [...mesh.children])if(child.userData.phantom)release(child)
  if(!part)return null
  const item=object(part.kind,part.color,part)
  item.userData.jewel=false;item.userData.phantom=true

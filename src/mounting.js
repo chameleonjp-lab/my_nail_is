@@ -1,13 +1,13 @@
 // First contact along the surface normal, in the base's local frame (mm).
 import {Vector3} from 'three'
-function triangles(item,size,angle){
+function triangles(item,size,angle,x=0,y=0){
  const result=[],s=Math.sin(angle),c=Math.cos(angle)
  for(const mesh of item.children){
   const geom=mesh.geometry,index=geom.index,attr=geom.attributes.position
   mesh.updateMatrix()
   const vertices=Array.from({length:attr.count},(_,i)=>{
    const v=new Vector3().fromBufferAttribute(attr,i).applyMatrix4(mesh.matrix)
-   return {x:size*(c*v.x-s*v.y),y:size*(s*v.x+c*v.y),z:size*v.z}
+   return {x:x+size*(c*v.x-s*v.y),y:y+size*(s*v.x+c*v.y),z:size*v.z}
   })
   const point=i=>vertices[index?index.getX(i):i]
   for(let i=0;i<(index?.count??attr.count);i+=3){
@@ -51,26 +51,52 @@ function clearance(lower,upper){
  }
  return max
 }
-const supports=new WeakMap()
+// Clockwise from the top of the base, in its own plane. Distance is a
+// percentage of base size so the joint survives copying to a smaller nail.
+export function mountOffset(part,mm){
+ const {radius,angle}=part.mountAt??{radius:0,angle:0}
+ if(!Number.isFinite(radius)||radius<0||radius>50||!Number.isFinite(angle))return null
+ const turn=angle*Math.PI/180,d=radius*mm/100
+ return [Math.sin(turn)*d,Math.cos(turn)*d]
+}
+const wrap=angle=>((angle+180)%360+360)%360-180
+export function series(base,index,style,count,radius,start){
+ return Array.from({length:count},(_,k)=>({
+  ...style,u:base.u,v:base.v,over:index,
+  mountAt:{radius,angle:wrap(start+k*360/count)}
+ }))
+}
+const supports=new WeakMap(),surfaces=new WeakMap()
+function surface(base,mm){
+ const old=surfaces.get(base)
+ // Chains and threads can move with the curvature of the nail.
+ const stable=base.userData.supportKind<15
+ if(stable&&old?.mm===mm)return old.faces
+ const faces=triangles(base,mm,0)
+ if(stable)surfaces.set(base,{mm,faces})
+ return faces
+}
 export function mount(item,base,part){
  const old=supports.get(item)
  base??=old?.base
  if(!base)return false
  const turn=-(part.angle??0)*Math.PI/180-base.userData.turn,mm=base.scale.x*1000
- const key=[mm,part.size,turn].join()
- // Movement of a pair changes only its world transform. Reuse the contact.
- const lift=old?.base===base&&old.key===key?old.lift:clearance(triangles(base,mm,0),triangles(item,part.size,turn))
+ const offset=mountOffset(part,mm)
+ if(!offset)return false
+ const [x,y]=offset,key=[mm,part.size,turn,x,y].join()
+ // Translate the actual upper triangles before measuring contact on the rim.
+ const lift=old?.base===base&&old.key===key&&base.userData.supportKind<15?old.lift:clearance(surface(base,mm),triangles(item,part.size,turn,x,y))
  if(!Number.isFinite(lift))return false
  supports.set(item,{base,key,lift})
  item.quaternion.copy(base.quaternion).normalize()
  item.position.copy(base.position)
- item.translateZ(lift*.001)
+ item.translateX(x*.001);item.translateY(y*.001);item.translateZ(lift*.001)
  item.rotateZ(turn)
  item.scale.setScalar(part.size*.001)
  return true
 }
 
-// Never mutate saved parts. Moving either member or rotating the base
+// Never mutate saved parts. Moving any member or rotating the base
 // preserves the joint. Other edits affect just the selected piece.
 export const rootOf=(parts,i)=>parts[i]?.over??i
 export function changePart(parts,i,change){
@@ -79,18 +105,21 @@ export function changePart(parts,i,change){
  if(change.u!=null||change.v!=null){
   const {u,v}=next[i]
   next[root]={...next[root],u,v}
+  if(u!==parts[root].u||v!==parts[root].v)delete next[root].lattice
  }
  for(let j=0;j<parts.length;j++)if(parts[j].over===root){
   const {u,v}=next[root]
   const angle=i===root&&change.angle!=null?
-   ((parts[j].angle??0)+change.angle-(p.angle??0)+540)%360-180:next[j].angle
+   wrap((parts[j].angle??0)+change.angle-(p.angle??0)):next[j].angle
   next[j]={...next[j],u,v,angle}
  }
  return next
 }
 export function copyPair(parts,i,u,v){
- const root=rootOf(parts,i),base=parts[root],top=parts.find(p=>p.over===root)
- return [...parts,{...base,u,v},...(top?[{...top,u,v,over:parts.length}]:[])]
+ const root=rootOf(parts,i),base={...parts[root],u,v}
+ delete base.lattice
+ const children=parts.filter(p=>p.over===root).map(p=>({...p,u,v,over:parts.length}))
+ return [...parts,base,...children]
 }
 export function removePart(parts,i){
  const map=new Map(),next=[]

@@ -19,7 +19,7 @@ export function softwareRenderer(capture=false){
       c={w:a.width,h:a.height,context:a.getContext('2d',{willReadFrequently:true})};textures.set(m,c)
       const clear=()=>{a.width=0;c.px=null;textures.delete(m);m.removeEventListener('dispose',clear)}
       if(!capture)m.addEventListener('dispose',clear)}
-    c.context.drawImage(img,0,0);c.px=c.context.getImageData(0,0,c.w,c.h).data;c.version=m.version;return c;
+    c.context.clearRect(0,0,c.w,c.h);c.context.drawImage(img,0,0);c.px=c.context.getImageData(0,0,c.w,c.h).data;c.version=m.version;return c;
  }
  const pos=new T.Vector3(),norm=new T.Vector3(),nmat=new T.Matrix3(),bm=new T.Matrix4();
  function draw(mesh,scale,camera){

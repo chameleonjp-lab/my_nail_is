@@ -339,6 +339,7 @@ function updatePowder(d,state){
  replace(d.powder,has?bakePowder(stack,d.size[0],d.size[1],facets,buffer(d.powder)):null)
  replace(d.facets,facets)
 }
+export const powderPixels=material=>store.get(material)?.powder.image.data
 export function applyOptics(material,state,size){
  if(size)material.userData.powderSize=size
  if(!material?.map||!state||store.has(material))return

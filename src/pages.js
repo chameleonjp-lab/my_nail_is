@@ -5,7 +5,7 @@ import {collectionPanel} from './collection-panel.js'
 import {samples} from './samples.js'
 import {drawHelp} from './help.js'
 // Pictures in the list are drawn again when the look of the hand or backdrop changes.
-export const LOOK=16
+export const LOOK=17
 export const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6)
 export function pages({$,lib,studio}){
  let here='',turn=0,urls=[],shown=[],picked=null,origin='',spot=0,returning=false

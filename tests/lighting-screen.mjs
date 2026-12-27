@@ -44,7 +44,7 @@ window.probeLight=async index=>{
   main.position.set(-3*Math.cos(t)-4*Math.sin(t),4*Math.cos(t)-3*Math.sin(t),6)
   main.intensity=flash?2.08:1.62
   nails.forEach(n=>n.rotation.y=tilt*Math.PI/180)
-  renderer.render(shot,cam)
+  renderStudio(renderer,shot,cam)
   if(renderer.getContext().isContextLost())throw Error('context lost')
   ctx.clearRect(0,0,w,h);ctx.drawImage(renderer.domElement,0,0)
   return ctx.getImageData(0,0,w,h).data

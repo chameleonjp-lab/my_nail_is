@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {clone as cloneRig} from 'three/addons/utils/SkeletonUtils.js'
 import {softwareRenderer} from './cpu.js'
+import {renderStudio} from './gel.js'
 import {fitBed} from './bed.mjs'
 
 export const styles=['指先をそろえる','軽く曲げる','扇形に開く','横からの艶','一本に寄る','両手で魅せる','10本すべて見せる','両手を軽く握る','裏側を見せる']
@@ -8,8 +9,8 @@ export const styles=['指先をそろえる','軽く曲げる','扇形に開く'
 // palms open and the fingers curled so that all ten nails face the camera.
 export const pair=style=>style>4&&style<8
 const CURLED=7,BELOW=8
-const tones=[['#ffffff','#ffffff'],['#fffcf6','#e7d6c9'],['#fff1ef','#cf9b9f'],['#f3effa','#a9b1cb'],['#53414e','#201920'],null]
-const CLEAR=tones.length-1
+const tones=[['#ffffff','#ffffff'],['#fffcf6','#e7d6c9'],['#fff1ef','#cf9b9f'],['#f3effa','#a9b1cb'],['#53414e','#201920'],['#eee2d9','#93787b'],null]
+const CLEAR=tones.length-1,STRIPES=CLEAR-1
 const rad=Math.PI/180
 // The thumb crosses the palm with its nail to the front: bend, twist and swing of
 // its three joints in degrees.
@@ -135,7 +136,7 @@ export function freeEdge(px){
   for(let k=i-3;k<i;k++)px[k]=Math.round(255*Math.min(1,encoded(linear(px[k]/255)*255/a)))
  }
 }
-export function renderPlate(api,set,style,scale=1){
+export function renderPlate(api,set,style,scale=1,stripes=false){
  const [width,height]=frame(style).map(n=>n*scale)
  const camera=mount(set,style),scene=new T.Scene(),renderer=api.renderer
  scene.environment=api.scene.environment;scene.environmentIntensity=api.scene.environmentIntensity
@@ -147,7 +148,7 @@ export function renderPlate(api,set,style,scale=1){
   const old=renderer.getRenderTarget()
   const target=new T.WebGLRenderTarget(width,height,{colorSpace:T.SRGBColorSpace,samples:Math.min(renderer.capabilities.maxSamples,4)})
   try{
-   renderer.setRenderTarget(target);renderer.render(scene,camera)
+   renderer.setRenderTarget(target);renderStudio(renderer,scene,camera,stripes)
    const buf=new Uint8Array(width*height*4),image=ctx.createImageData(width,height)
    renderer.readRenderTargetPixels(target,0,0,width,height,buf)
    for(let i=0;i<height;i++)image.data.set(buf.subarray(i*width*4,(i+1)*width*4),(height-i-1)*width*4)
@@ -155,7 +156,7 @@ export function renderPlate(api,set,style,scale=1){
    freeEdge(image.data);ctx.putImageData(image,0,0)
   }finally{renderer.setRenderTarget(old);target.dispose()}
  }else{
-  const cpu=softwareRenderer(true);cpu.setSize(width,height);cpu.render(scene,camera)
+  const cpu=softwareRenderer(true);cpu.setSize(width,height);renderStudio(cpu,scene,camera,stripes)
   ctx.drawImage(cpu.domElement,0,0)
   cpu.domElement.width=0
  }
@@ -182,7 +183,7 @@ export function showcase(api){
   return active=>[...row.children].forEach((b,i)=>{const was=b.getAttribute('aria-pressed')==='true';b.setAttribute('aria-pressed',i===active);if(i===active&&!was&&row.scrollWidth>row.clientWidth+2)row.scrollLeft=b.offsetLeft-row.offsetLeft-40})
  }
  const setPose=group('frames',styles,i=>{style=i;update()})
- const setTint=group('tones',['白','絹白','ローズ','藤色','墨色','透過'],i=>{tone=i;finish()})
+ const setTint=group('tones',['白','絹白','ローズ','藤色','墨色','縞','透過'],i=>{const redraw=tone===STRIPES||i===STRIPES;tone=i;if(redraw)update();else finish()})
  const setSide=group('shotSide',['右手','左手'],i=>{side=i?'L':'R';update()})
  const setDigit=group('shotFinger',api.names,i=>{digit=i;update()})
  const setAngle=group('shotAngle',['左に傾ける','正面','右に傾ける'],i=>{turn=(i-1)*12;update()})
@@ -199,7 +200,7 @@ export function showcase(api){
   if(!plate)return
   const [width,height]=frame(style),canvas=surface(width,height),c=canvas.getContext('2d'),id=++seq,clear=tone===CLEAR
   // Without a background only the hand is kept, with no shadow around it.
-  if(!clear){
+  if(!clear&&tone!==STRIPES){
    const g=c.createLinearGradient(0,0,width*.88,height)
    g.addColorStop(0,tones[tone][0]);g.addColorStop(1,tones[tone][1])
    c.fillStyle=g;c.fillRect(0,0,width,height)
@@ -227,7 +228,7 @@ export function showcase(api){
    await new Promise(r=>requestAnimationFrame(r))
    if(id!==seq||!dialog.open)return
    const set=hands.map(h=>compose(h,source.designs(h),style,digit,turn))
-   plate=renderPlate(api,set,style).frame
+   plate=renderPlate(api,set,style,1,tone===STRIPES).frame
    finish()
   }catch(e){if(id===seq)msg.textContent='撮影できませんでした。ほかのポーズを選んでください。';console.error(e)}
  }

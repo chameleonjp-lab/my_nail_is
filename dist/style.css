@@ -402,7 +402,7 @@ main.full,main.full:has(#tabs[hidden]){display:grid;grid-template:minmax(0,1fr)/
 #sealWay{margin-bottom:10px}#sealPanel #sealWay button{border:0;flex:1;background:none}
 #sealCards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#sealPanel #sealCards button{flex-direction:column;gap:2px;padding:6px 2px;font-size:.8rem}#sealCards canvas{width:48px;height:48px;filter:drop-shadow(0 1px 1px #5b2a3c55)}
 #sealSay{font-size:.875rem;line-height:1.6;margin:8px 0 4px}
-#sealPanel.quick>:not(#sealWay,#sealCards,#sealSay,#sealAngleRow,#sealSizeRow,#sealHue,#sealOn),#sealPanel:not(.quick)>:is(#sealCards,#sealSay,#sealSizeRow,#sealHue,#sealOn){display:none!important}
+#sealPanel.quick>:not(#trimPanel,#sealWay,#sealCards,#sealSay,#sealAngleRow,#sealSizeRow,#sealHue,#sealOn),#sealPanel:not(.quick)>:is(#trimPanel,#sealCards,#sealSay,#sealSizeRow,#sealHue,#sealOn){display:none!important}
 #artKinds{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}#artPanel #artKinds button{padding:5px 12px;border-radius:20px;background:#fff}
 #aActs{display:flex;flex-direction:column;gap:6px;max-width:7.4rem}#artPanel #aActs button{white-space:normal;line-height:1.35;max-width:none}
 #artGuide{border-top:0;padding-top:2px}#artMain>#aStatus{margin:0 0 8px}
@@ -641,3 +641,19 @@ main.full #panel #widthLine{width:300px}
  #stage.zoomRoom #handling button{min-height:38px;width:46px}
  #stage.zoomRoom #panelToggle{bottom:auto;top:99px}
 }
+
+#reliefDetail label:has(input){display:flex;align-items:center;gap:5px;min-height:42px;cursor:pointer}
+#reliefDetail input[type=checkbox]{width:21px;height:21px;accent-color:var(--rose-ink)}
+#reliefHornColor{width:42px;height:42px;flex:none}
+#reliefDetail input[type=range]{min-width:54px}
+
+#trimPanel{border-block:1px solid var(--line);margin:6px 0;padding:6px 0}
+#trimPanel .line,#bandPanel .line{gap:6px;min-height:41px}
+#trimPanel label,#bandPanel label{white-space:nowrap;font-size:.88rem}
+#trimPanel input[type=color]{width:43px;height:36px;vertical-align:middle;padding:1px}
+#trimPanel select,#bandPanel select{min-width:0;flex:1;max-width:100%}
+#trimPanel output,#bandPanel output{min-width:44px;text-align:right}
+#trimPanel button,#bandPanel button{font-size:.84rem;padding:6px;white-space:nowrap}
+#trimPanel #trimCenter{background:var(--rose);color:white;min-width:82px}
+#jFine button{flex:1}
+#jFine,#bandPanel{margin-block:8px}

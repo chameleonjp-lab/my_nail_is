@@ -1,3 +1,4 @@
+import {trims} from './filigree.js'
 import {newSheet,prepFraction,prep,trace,targets,disc,fits,needsTrim,confirm,paths,previewLift,sealOf} from './transfer.mjs'
 import {oval,round,design,enamel,film,motifs,hitSeal,overStroke,sealLayer} from './stickers.js'
 import {palette} from './jewels.js'
@@ -98,11 +99,11 @@ export function transfers(api){
   const b=document.createElement('button'),p=document.createElement('canvas'),t=document.createElement('span')
   p.width=p.height=96
   if(s.kind==='gel')enamel(p.getContext('2d'),{pattern:s.pattern,angle:0},21,3,54,90)
-  else design(p.getContext('2d'),{pattern:s.pattern,angle:0},48,48,45)
+  else design(p.getContext('2d'),{pattern:s.pattern,detail:s.detail,angle:0},48,48,45)
   t.textContent=label;b.append(p,t);return b
  }
  for(const c of cards)by('sealCards').append(picture(c,c.name))
- const nameOf=s=>(s.kind==='gel'?'全面の':'')+motifs[s.pattern]
+ const nameOf=s=>s.detail?trims[s.detail.style]:(s.kind==='gel'?'全面の':'')+motifs[s.pattern]
  const placed=()=>api.work().seals||[]
  // Which sticker on the nail the sliders and the buttons act on.
  let chosen=-1,preview=null,ghost=null
@@ -123,7 +124,7 @@ export function transfers(api){
  }
  const sampleSeal=()=>{
   const {kind,pattern,angle,size,color,edge}=quick,gel=kind==='gel'
-  return {kind,pattern,angle,size,color,edge,x:gel?.5:clamp(ghost.x,.03,.97),y:gel?.93:clamp(ghost.y,.02,.98)}
+  return {kind,pattern,angle,size,color,edge,detail:quick.detail,opacity:quick.opacity,x:gel?.5:clamp(ghost.x,.03,.97),y:gel?.93:clamp(ghost.y,.02,.98)}
  }
  function put(){
   if(!ghostly())return
@@ -135,12 +136,13 @@ export function transfers(api){
  function face(){
   const q=!!quick
   panel.classList.toggle('quick',q);api.on('sealWay',way)
-  api.on('sealCards',q?cards.findIndex(c=>c.kind===quick.kind&&c.pattern===quick.pattern):-1)
+  api.on('sealCards',q&&!quick.detail?cards.findIndex(c=>c.kind===quick.kind&&c.pattern===quick.pattern):-1)
   if(!q){api.bar(null);return}
   const list=placed();if(!list[chosen])chosen=-1
   by('sealAngleRow').hidden=false;by('sealSizeRow').hidden=quick.kind==='gel'
   by('sealAngle').value=quick.angle;by('sealDeg').textContent=quick.angle+'°'
   by('sealSize').value=quick.size;by('sealSizeOut').textContent=Math.round(quick.size*100)+'%'
+  detailFace()
   api.on('sealHue',quick.color?palette.indexOf(quick.color)+1:0)
   by('sealOn').hidden=!list.length
   by('sealPlaced').replaceChildren(...list.map((s,i)=>{const b=picture(s,nameOf(s));b.onclick=()=>pick(i);return b}))
@@ -151,7 +153,7 @@ export function transfers(api){
  function pick(i){
   chosen=i;preview=null
   const s=placed()[i]
-  if(s)Object.assign(quick,{kind:s.kind,pattern:s.pattern,angle:s.angle,size:s.size,color:s.color})
+  if(s)Object.assign(quick,{kind:s.kind,pattern:s.pattern,angle:s.angle,size:s.size,color:s.color,detail:s.detail,opacity:s.opacity})
   show(placed());face()
  }
  function keep(list,fresh){
@@ -164,7 +166,10 @@ export function transfers(api){
   Object.assign(quick,values)
   const list=placed()
   if(list[chosen]){
-   const next=list.slice();next[chosen]={...list[chosen],...values,cut:null}
+   const next=list.slice()
+   next[chosen]={...list[chosen],...values}
+   // The cut is in nail coordinates. A colour edit must not uncover paint.
+   if(['x','y','size','angle'].some(k=>k in values&&values[k]!==list[chosen][k]))next[chosen].cut=null
    if(live){preview=next;show(next)}
    else{preview=null;keep(next)}
   }else show(list)
@@ -183,7 +188,63 @@ export function transfers(api){
   if(keep(next,true)){chosen=next.length-1;show(next);face()}
  }
  // The next sticker is chosen here. What already sits on the nail stays.
- api.click('sealCards',i=>{if(quick){chosen=-1;Object.assign(quick,{kind:cards[i].kind,pattern:cards[i].pattern});show(placed());face()}})
+ const fields=['count','curve','weight','primary','secondary','opacity']
+ const ctrl=k=>by('trim'+k[0].toUpperCase()+k.slice(1))
+ const style=by('trimStyle')
+ for(const [k,label] of Object.entries(trims))style.add(new Option(label,k))
+ style.onchange=()=>{
+  if(!quick)return
+  const t=style.value
+  if(!t){by('sealCards').firstElementChild.click();return}
+  chosen=-1;preview=null;ghost={x:.5,y:.5}
+  const detail={style:t,primary:ctrl('primary').value,secondary:ctrl('secondary').value,
+   count:({bloom:5,ring:20,strand:14,check:6,mesh:9})[t]||15,
+   weight:({spots:14,shell:18,stars:10,ring:9,strand:7,heart:2,glow:10})[t]||4,
+   curve:['strand','cord','tip'].includes(t)?22:0}
+  Object.assign(quick,{detail,kind:'water',pattern:0,color:null,opacity:100,angle:0,
+   size:['strand','cord','check','tip','mesh','spots'].includes(t)?2.2:1})
+  api.front();show(placed());face()
+ }
+ by('trimCenter').onclick=()=>{
+  if(!quick)return
+  api.front();ghost={x:.5,y:.5}
+  if(chosen>=0){
+   if(quick.kind!=='gel')change({x:.5,y:.5})
+  }else put()
+ }
+ function detailFace(){
+  const d=quick.detail,t=d?.style
+  by('trimCenter').hidden=quick.kind==='gel'
+  by('trimCenter').textContent=chosen<0?'中央に貼る':'中央に戻す'
+  by('trimTools').hidden=!d;by('sealHue').hidden=!!d;style.value=t||''
+  for(const k of fields){
+   if(!d&&k!=='opacity')continue
+   const e=ctrl(k),value=k==='opacity'?quick.opacity??100:d[k]
+   if(k==='count'){
+    e.parentElement.hidden=['cord','edge','tip','heart','glow'].includes(t)
+    e.max=t==='bloom'?18:36
+   }
+   if(k==='weight')e.parentElement.hidden=t==='check'
+   if(k==='curve'){
+    e.parentElement.hidden=['stars','shell','spots','check','heart'].includes(t)
+    e.labels[0].textContent=['ring','edge','glow'].includes(t)?'縦の長さ':t==='bloom'?'花びらの幅':t==='mesh'?'うねり':'曲がり'
+   }
+   if(k==='secondary')e.parentElement.hidden=t==='cord'||t==='edge'
+   e.value=value
+   if(e.type==='range')e.nextElementSibling.textContent=value+(k==='opacity'?'%':'')
+  }
+ }
+ for(const k of fields){
+  const e=ctrl(k)
+  e.oninput=()=>{
+   if(!quick)return
+   const v=e.type==='color'?e.value:+e.value
+   if(k==='opacity')change({opacity:v},true)
+   else if(quick.detail)change({detail:{...quick.detail,[k]:v}},true)
+  }
+  e.onchange=settle
+ }
+ api.click('sealCards',i=>{if(quick){chosen=-1;preview=null;Object.assign(quick,{detail:null,opacity:100,kind:cards[i].kind,pattern:cards[i].pattern});show(placed());face()}})
  by('sealHue').replaceChildren(...['もとの色','アイボリー','ゴールド','シルバー','ピンク','ルビー','紫','青緑','ネイビー'].map((name,i)=>{
   const b=document.createElement('button');b.title=name;b.ariaLabel=name
   if(i)b.style.backgroundColor=palette[i-1];else b.textContent='もと'
@@ -248,7 +309,7 @@ export function transfers(api){
  let last={}
  function close(){
   dropPointer()
-  if(quick)last={kind:quick.kind,pattern:quick.pattern,angle:quick.angle,size:quick.size,color:quick.color}
+  if(quick)last={kind:quick.kind,pattern:quick.pattern,angle:quick.angle,size:quick.size,color:quick.color,detail:quick.detail,opacity:quick.opacity}
   if(base){if(quick){if(api.solo())show(placed(),true)}else draw(null);base.width=0;base=null}
   state=rest=quick=preview=null;chosen=-1;started=false;panel.hidden=true;api.bar(null)
   by('studio').classList.remove('sealInProgress')
@@ -339,7 +400,7 @@ export function transfers(api){
     if(str.careful){if(chosen>=0)pick(-1);return 'sight'}
     const gel=quick.kind==='gel',{kind,pattern,angle,size,color,edge}=quick
     str.at=placed().length;str.fresh=str.mark=true
-    str.list=[...placed(),{kind,pattern,angle,size,color,edge,x:gel?.5:clamp(p.x,.03,.97),y:gel?.93:clamp(p.y,.02,.98)}]
+    str.list=[...placed(),{kind,pattern,angle,size,color,edge,detail:quick.detail,opacity:quick.opacity,x:gel?.5:clamp(p.x,.03,.97),y:gel?.93:clamp(p.y,.02,.98)}]
    }else{
     const from=(str.list||placed())[str.at]
     if(!p||from.kind==='gel'||!str.mark&&Math.hypot(p.x-str.begun.x,(p.y-str.begun.y)*1.75)<.025)return

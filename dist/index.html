@@ -51,6 +51,16 @@
 <div id="sealPanel" hidden>
 <div id="sealWay" class="seg" aria-label="貼り方"><button>すぐ貼る</button><button>手順どおりに貼る</button></div>
 <div id="sealCards" class="row" aria-label="シールを選ぶ"></div><p id="sealSay"></p>
+<div id="trimPanel">
+<div class="line"><label for="trimStyle">線と柄</label><select id="trimStyle"><option value="">上のシールを使う</option></select><button id="trimCenter">中央に貼る</button></div>
+<div id="trimTools" hidden>
+<div class="line"><label>色 <input id="trimPrimary" type="color" value="#d8a24c"></label><label>副色 <input id="trimSecondary" type="color" value="#fff3d9"></label></div>
+<div class="line"><label for="trimCount">数</label><input id="trimCount" type="range" min="2" max="36"><output for="trimCount"></output></div>
+<div class="line"><label for="trimWeight">太さ</label><input id="trimWeight" type="range" min="1" max="24"><output for="trimWeight"></output></div>
+<div class="line"><label for="trimCurve">曲がり</label><input id="trimCurve" type="range" min="-100" max="100"><output for="trimCurve"></output></div>
+</div>
+<div class="line"><label for="trimOpacity">濃さ</label><input id="trimOpacity" type="range" min="5" max="100"><output for="trimOpacity"></output></div>
+</div>
 <div id="sealHue" aria-label="シールの色"></div>
 <div class="line" id="sealPick">
 <select id="sealType" aria-label="シールの種類"><option value="water">水転写</option><option value="sticker">粘着式</option><option value="gel">半硬化ジェル</option></select>
@@ -83,6 +93,8 @@
 <div class="line"><label for="powderCount">粒の数</label><input type="range" min="1" max="3000" step="1" value="420" id="powderCount"><output for="powderCount"></output></div>
 <div class="line"><label for="powderMix">副色の割合</label><input type="range" min="0" max="100" value="20" id="powderMix"><output for="powderMix"></output></div>
 <div class="line"><label for="powderStrength">強さ</label><input type="range" min="1" max="100" value="85" id="powderStrength"><output for="powderStrength"></output></div>
+<div class="line"><label for="powderSparkle">きらめき</label><input type="range" min="0" max="100" value="80" id="powderSparkle"><output for="powderSparkle"></output></div>
+<div class="line"><label for="powderSpectrum">虹色の反射</label><input type="range" min="0" max="100" value="15" id="powderSpectrum"><output for="powderSpectrum"></output></div>
 <p id="powderHint"></p><button id="powderPlace" class="primary" hidden>重ねる</button>
 </div></div>
 <div id="powderLayers" hidden>
@@ -90,6 +102,12 @@
 <div class="line"><button id="powderRecall">設定を読む</button><button id="powderEdit">設定を反映</button><button id="powderRemove">層を消す</button></div>
 </div>
 <label id="dualRow"><input type="checkbox" id="dualMag"> 色と副色で縦ぼかしを作る</label><div class="artTop" id="magTools"><select id="magShape" aria-label="磁石の形"><option value="bar">棒磁石</option><option value="round">丸磁石</option><option value="horseshoe">馬蹄形</option></select><button id="reflow">粒子を戻す</button></div>
+<div id="bandPanel" hidden>
+<div class="line"><label for="bandProfile">光の形</label><select id="bandProfile"><option value="original">磁石のまま</option><option value="line">細い光の帯</option><option value="center">中央の光だまり</option><option value="veil">面に広がる光</option><option value="arc">弧を描く光</option></select></div>
+<div class="line"><label for="bandWidth">帯の幅</label><input id="bandWidth" type="range" min="40" max="400" step="5" value="150"><output for="bandWidth"></output></div>
+<div class="line"><label for="bandStrength">光の強さ</label><input id="bandStrength" type="range" min="0" max="200" step="5" value="100"><output for="bandStrength"></output></div>
+<div class="line"><button id="bandApply">今の帯に反映</button><button id="bandReset">磁石のままに戻す</button></div>
+</div>
 <div class="line" id="accentRow" hidden><label for="accent">主役の飾り</label><select id="accent"></select></div><div class="line" id="patternRow"><label for="pattern">図柄</label><select id="pattern"><option>花</option><option>蝶</option><option>結晶</option></select></div>
 <div class="line" id="magHeight"><label for="gap">距離</label><input type="range" id="gap" min="0" max="15" step="0.5" value="2"><output id="gapVal"></output></div>
 <div class="line" id="airGap"><label for="sprayGap">吹付距離</label><input type="range" id="sprayGap" min="10" max="100" step="1" value="50"><output id="sprayGapVal"></output></div>
@@ -102,6 +120,12 @@
 <div class="line"><label for="jSize">サイズ</label><input id="jSize" type="range" min=".5" max="7" step=".1" value="2"><output id="jSizeOut"></output></div>
 <div class="line"><label for="jAngle">回転</label><input id="jAngle" type="range" min="-180" max="180" step="5" value="0"><output id="jAngleOut"></output></div>
 <section id="reliefTools" hidden aria-label="立体の部分編集">
+<div id="reliefDetail" hidden>
+<div class="line"><label><input type="checkbox" id="reliefFine"> 高精細にする</label><label id="reliefRam" hidden><input type="checkbox" id="reliefHorns"> 巻き角</label></div>
+<div class="line" hidden><label for="reliefHornSize">角の大きさ</label><input type="range" id="reliefHornSize"><output for="reliefHornSize"></output><input type="color" id="reliefHornColor" aria-label="巻き角の色"></div>
+<div class="line" hidden><label for="reliefSheer">花の透け方</label><input type="range" id="reliefSheer" max="75"><output for="reliefSheer"></output></div>
+<div class="line" hidden><label for="reliefPetal">この1枚</label><input type="range" id="reliefPetal" max="75"><output for="reliefPetal"></output></div>
+</div>
 <div class="line"><label for="reliefMember">部分編集</label><select id="reliefMember"></select><input type="color" id="reliefColor" aria-label="この部分の色"></div>
 <div class="line"><label for="relief-bend">反り</label><input type="range" id="relief-bend"><output for="relief-bend"></output></div>
 <div class="line"><label for="relief-base">付け根</label><input type="range" id="relief-base"><output for="relief-base"></output></div>
@@ -117,6 +141,7 @@
 </details>
 </section>
 <div class="line"><button id="jMix">色を作る</button><output id="jColor"></output></div>
+<div id="jFine" class="seg" aria-label="飾りの仕上げ"></div>
 <div id="jGlass" hidden>
 <div id="jOpacity" class="line" aria-label="石の透明度"></div>
 <div class="line"><label for="jClarity">透け方</label><input id="jClarity" type="range" min="0" max="100" value="0"><output id="jClarityOut"></output></div>

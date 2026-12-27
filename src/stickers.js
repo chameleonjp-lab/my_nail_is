@@ -1,3 +1,4 @@
+import {trim} from './filigree.js'
 // Stickers stay separate from the drawing, so each one can be moved or taken off.
 // Paint that is added later leaves a hole in the stickers it covers.
 import {disc} from './transfer.mjs'
@@ -14,7 +15,8 @@ export function round(c,x,y,w,h,r,color){
 // The motifs are drawn at the same orientation in the tray and on the nail.
 export function design(c,s,x,y,r){
  c.save();c.translate(x,y);c.scale(r/100,r/100);c.rotate(s.angle*Math.PI/180)
- if(s.pattern===0){
+ if(s.detail)trim(c,s.detail)
+ else if(s.pattern===0){
   for(const [ox,oy,f] of [[-21,13,1],[46,-44,.57],[48,49,.36]]){
    c.save();c.translate(ox,oy);c.scale(f,f)
    for(let i=0;i<5;i++){
@@ -123,6 +125,9 @@ function single(s){
   c.globalCompositeOperation='color';c.fillStyle=s.color;c.fillRect(0,0,512,896)
   c.globalCompositeOperation='destination-in';c.drawImage(keep,0,0);keep.width=0
  }
+ if(s.opacity!=null&&s.opacity<100){
+  c.globalCompositeOperation='destination-in';c.fillStyle='rgba(0,0,0,'+s.opacity/100+')';c.fillRect(0,0,512,896)
+ }
  if(s.cut){c.globalCompositeOperation='destination-out';c.drawImage(s.cut,0,0,512,896)}
  c.globalCompositeOperation='source-over'
  return scratch
@@ -139,23 +144,33 @@ function entry(seals,ratio){
  return e
 }
 export const sealLayer=(seals,ratio)=>entry(seals,ratio).image
-function alphaOf(image){
+function alphaOf(image,soft){
  const a=blank(256,448),c=a.getContext('2d',{willReadFrequently:true})
  c.drawImage(image,0,0,256,448)
  const px=c.getImageData(0,0,256,448).data,mask=new Uint8Array(256*448)
- for(let i=0;i<mask.length;i++)mask[i]=px[4*i+3]>=155?px[4*i+3]:0
+ for(let i=0;i<mask.length;i++)mask[i]=soft||px[4*i+3]>=155?px[4*i+3]:0
  a.width=0;return mask
 }
 // Below a sticker the magnet and mirror effects of the paint do not show.
 export function sealedOptics(optics,seals,ratio){
  if(!optics||!seals?.length)return optics
  const e=entry(seals,ratio)
- if(e.from!==optics){e.mask??=alphaOf(e.image);e.from=optics;e.optics=optical(optics,'paint',{kind:'clear',mask:e.mask})}
+ if(e.from!==optics){
+  const soft=seals.some(s=>s.detail||s.opacity<100)
+  e.mask??=alphaOf(e.image,soft)
+  e.from=optics;e.optics=optical(optics,'paint',{kind:'clear',mask:e.mask,soft})
+ }
  return e.optics
 }
 export function hitSeal(seals,ratio,p){
  for(let i=seals.length-1;i>=0;i--){
   const s=seals[i];if(s.kind==='gel')continue
+  if(s.detail){
+   // A line's open centre must not block taps on underlying decorations.
+   const mask=single({...s,ratio}).getContext('2d').getImageData(Math.floor(p.x*512)-4,Math.floor(p.y*896)-4,9,9)
+   if(mask.data.some((v,k)=>k%4===3&&v>=8))return i
+   continue
+  }
   const {x,y,rx,ry}=disc({...s,ratio})
   if(((p.x-x)/rx)**2+((p.y-y)/ry)**2<1.05)return i
  }
@@ -190,9 +205,14 @@ export function cutSeals(seals,ratio,hole,force=1){
   return {...s,cut:made.get(s.cut)}
  }).filter(s=>{
   const small=blank(64,112),c=small.getContext('2d',{willReadFrequently:true})
-  c.drawImage(single({...s,ratio}),0,0,64,112)
+  const image=single({...s,ratio})
+  c.drawImage(image,0,0,64,112)
   const left=c.getImageData(0,0,64,112).data.some((v,i)=>i%4===3&&v>60);small.width=0
-  return left
+  if(left||(!s.detail&&!(s.opacity<100)))return left
+  // Very fine lines can disappear in the thumbnail even before a stroke.
+  const data=image.getContext('2d').getImageData(0,0,512,896).data
+  for(let i=3;i<data.length;i+=4)if(data[i])return true
+  return false
  })
 }
 // Stickers over a stroke that is still being drawn.

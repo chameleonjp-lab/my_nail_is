@@ -9,18 +9,45 @@ const limit=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
 const byte=v=>limit(Math.round(v),0,255)
 const finite=(v,f)=>Number.isFinite(+v)?+v:f
 const lamp={value:0},strobe={value:0}
+const profiles=['original','line','center','veil','arc']
+function bandSettings(p,prior){
+ if(p?.profile==='original'||p===null)return undefined
+ if(!profiles.includes(p?.profile))return prior
+ const width=limit(finite(p.width,prior?.width??1.5),.4,4)
+ const strength=limit(finite(p.strength,prior?.strength??1),0,2)
+ if(prior?.profile===p.profile&&prior.width===width&&prior.strength===strength)return prior
+ return {profile:p.profile,width,strength}
+}
+const bandUniform=b=>b?[profiles.indexOf(b.profile),b.width,b.strength]:[0,1,1]
+function hasBand(state){
+ if(state)for(let i=3;i<state.ink.length;i+=4)if((state.ink[i]&127)===1&&state.field[i])return true
+ return false
+}
 export function lighting(angle,flash){
  lamp.value=finite(angle,0)*toRad
  strobe.value=flash?1:0
 }
 export function optical(old,op,p={}){
+ if(op==='band'){
+  const band=bandSettings(p.band,old?.band)
+  if(band===old?.band||!hasBand(old))return old
+  // The shape of reflected light can change even after the gel has set.
+  // Keep both the magnet's orientation field and every powder coat intact.
+  const next={...old}
+  if(band)next.band=band
+  else delete next.band
+  return next
+ }
  if(op==='powder'||op==='removePowder'||op==='changePowder'){
   const stack=old?.powders||[],index=p.index??stack.findLastIndex(q=>q.tool)
   const o=old||{ink:new Uint8Array(4*N),field:new Uint8Array(4*N),wet:0}
   if(op==='removePowder')return stack[index]?.tool?{...o,powders:editPowder(stack,index,null)}:old
   const change=op==='changePowder'
   if(change&&!stack[index]?.tool)return old
-  const coat=powderCoat(p.tool,p,p.reserve,change?stack[index]:null)
+  const prior=change?stack[index]:null
+  // Updating only the finish must not silently replace the density gradient.
+  const settings=prior?{color:prior.color,color2:prior.color2,...p,powder:{...prior,...p.powder}}:p
+  const coat=powderCoat(p.tool??prior?.tool,settings,p.reserve,prior)
   if(!coat)return old
   return {...o,powders:change?editPowder(stack,index,coat):[...stack,coat]}
  }
@@ -89,6 +116,14 @@ export function optical(old,op,p={}){
    frac=limit((1-z)*(k===2||k===3||k===7?1.2:7),0,1)
   }
   if(!(frac>0))continue
+  // A translucent transfer is a viewing mask. Keep the magnet direction
+  // under the feathered edge instead of cutting a hole in the highlight.
+  if(p.soft&&k===0&&frac<1&&(prev&127)===1){
+   const transmission=1-frac
+   field[n+3]=byte(field[n+3]*(old.band?transmission**2:transmission))
+   changed++
+   continue
+  }
   // A translucent swatch can still carry a dense reflective powder.
   if(p.mask&&k>1){
    if(k===2||k===3||k===4||k===5||k===7)frac=1-Math.exp(-frac*10.5)
@@ -106,6 +141,8 @@ export function optical(old,op,p={}){
  }
  if(!changed)return old
  const result={ink,field,wet}
+ const band=mag?bandSettings(p.band,old.band):old?.band
+ if(band&&!all&&(mag||cure||hasBand(result)))result.band=band
  if(old?.powders?.length&&!all)result.powders=op==='paint'?cutPowder(old.powders,p.mask):old.powders
  return result
 }
@@ -114,6 +151,8 @@ export function optical(old,op,p={}){
 const header=`
 uniform sampler2D nailInk;
 uniform sampler2D nailField;
+uniform sampler2D nailFacets;
+uniform vec3 nailBand;
 uniform float nailLamp;
 uniform float nailFlash;
 vec3 opRand(vec2 cell){
@@ -173,12 +212,29 @@ const beforeClear=`
   if(opKind==1){
    float slope=(opF.b*255.-128.)/127.;
    float q=slope+dot(opAxis,opGlance)*1.02;
-   float shine=exp(-(8.+27.*opMix)*q*q);
    float dust=smoothstep(.79,1.,opGrit.r+.13*opGrit.g);
-   float pearl=(.06+.18*sh)*(1.-opMix)+opMix*(shine*(.37+.42*opGrit.b+.58*dust)+.047);
-   vec3 metal=.10+.61*sqrt(tint)+.42*sqrt(max(diffuseColor.rgb,vec3(.0)));
-   outgoingLight=outgoingLight*(.51-.26*opMix)+.047*tint+lightReach*metal*pearl;
-   outgoingLight+=.08*facet*wink+opMix*shine*dust*.28;
+   if(nailBand.x<.5){
+    float shine=exp(-(8.+27.*opMix)*q*q);
+    float pearl=(.06+.18*sh)*(1.-opMix)+opMix*(shine*(.37+.42*opGrit.b+.58*dust)+.047);
+    vec3 metal=.10+.61*sqrt(tint)+.42*sqrt(max(diffuseColor.rgb,vec3(.0)));
+    outgoingLight=outgoingLight*(.51-.26*opMix)+.047*tint+lightReach*metal*pearl;
+    outgoingLight+=.08*facet*wink+opMix*shine*dust*.28;
+   }else{
+    vec2 tangent=vec2(opAxis.y,-opAxis.x);
+    float along=dot((opUV-.5)*vec2(1.,1.75)+.19*opGlance,tangent);
+    float span=.185,falloff=0.;
+    if(nailBand.x==2.){span=.51;falloff=12.*along*along;}
+    if(nailBand.x==3.){span=.79;falloff=1.4*along*along;}
+    if(nailBand.x==4.){span=.25;q+=1.65*along*along-.16;}
+    float radius=(q*q/(span*span)+falloff)/(nailBand.y*nailBand.y);
+    float halo=.69*exp(-radius)+.31*exp(-.19*radius);
+    float grains=.76+.31*opGrit.b+.45*dust+.45*wink*facet;
+    float glow=halo*grains*nailBand.z*sqrt(opMix)*smoothstep(0.,.06,opMix)*lightReach;
+    vec3 pearl=.17+.49*sqrt(tint)+.23*sqrt(max(diffuseColor.rgb,vec3(0.)));
+    outgoingLight=outgoingLight*.68+.065*tint+pearl*glow;
+    vec3 excess=max(outgoingLight-vec3(.64),vec3(0.));
+    outgoingLight=min(outgoingLight,vec3(.64))+.36*excess/(.36+excess);
+   }
   }else if(opKind==2){
    vec3 chrome=(.10+.72*strip+.15*sh+.24*smoothstep(.32,.36,reflection.y))*(.36+.64*tint);
    outgoingLight=mix(outgoingLight,outgoingLight*.70+chrome,opMix);
@@ -209,7 +265,7 @@ const beforeClear=`
  }
 `
 const store=new WeakMap()
-// A single additional sampler for all powder coats. The light still reaches
+// Both powder maps are shared across coats. The light still reaches
 // the magnetic film beneath the gaps and translucent edges of each grain.
 const shimmer=`
  if(any(greaterThan(abs(opUV-vec2(.004,.002)),vec2(.00005)))){
@@ -220,6 +276,18 @@ const shimmer=`
    float gleam=exp(-72.*delta.x*delta.x-3.*delta.y*delta.y);
    float glint=exp(-54.*pow(abs(dot(opGlance,vec2(.69,.724))+(opGrit.r-.5)*1.9),2.));
    vec3 surface=shade*shade*(.42+.42*opNdL+glint*1.2+gleam*.78)+vec3(.025+.26*gleam+.12*glint);
+   vec4 facets=clamp(texture2D(nailFacets,opUV)/max(powder.a,.0001),0.,1.);
+   if(facets.g+facets.b>0.){
+    float angle=6.283185*facets.r;
+    float tilt=dot(opGlance,vec2(cos(angle),sin(angle)))+1.45*(facets.a-.5);
+    float flash=exp(-87.*tilt*tilt);
+    float hue=angle+6.*tilt;
+    vec3 film=.59+.41*cos(hue+vec3(0.,2.0944,4.1888));
+    vec3 metal=mix(shade*shade,.32*shade+film*.68,facets.b);
+    vec3 flake=metal*(.31+.43*opNdL+.48*gleam+1.85*flash+.39*glint);
+    flake+=(.035+.62*flash+.23*glint)*mix(vec3(1.),film,facets.b);
+    surface=mix(surface,flake,facets.g)+facets.b*(1.-facets.g)*.48*film;
+   }
    outgoingLight=mix(outgoingLight,surface,powder.a*.94);
   }
  }
@@ -229,12 +297,20 @@ function updatePowder(d,state){
  const stack=state?.powders
  if(stack===d.stack)return
  d.stack=stack
- const has=!!stack?.length,tex=d.powder
+ const has=!!stack?.length
+ // Reuse these derived buffers during a brush drag. None of these arrays
+ // belong to a saved work or its undo history.
+ const buffer=tex=>tex.image.width===256?tex.image.data:new Uint8Array(4*256*448)
+ const facets=stack?.some(p=>p.sparkle||p.spectrum)?buffer(d.facets):null
  // WebGL allocates immutable storage. A first preview can replace the
  // transparent placeholder before the material is remounted.
- if((tex.image.width>1)!==has)tex.dispose()
- tex.image={data:has?bakePowder(stack,...d.size):blank,width:has?256:1,height:has?448:1}
- tex.needsUpdate=true
+ function replace(tex,data){
+  if((tex.image.width>1)!==!!data)tex.dispose()
+  tex.image={data:data||blank,width:data?256:1,height:data?448:1}
+  tex.needsUpdate=true
+ }
+ replace(d.powder,has?bakePowder(stack,d.size[0],d.size[1],facets,buffer(d.powder)):null)
+ replace(d.facets,facets)
 }
 export function applyOptics(material,state,size){
  if(size)material.userData.powderSize=size
@@ -242,19 +318,23 @@ export function applyOptics(material,state,size){
  const ink=new DataTexture(state.ink,W,H),field=new DataTexture(state.field,W,H)
  field.minFilter=field.magFilter=LinearFilter
  ink.needsUpdate=field.needsUpdate=true
- const powder=new DataTexture(blank,1,1)
- powder.magFilter=LinearFilter;powder.minFilter=LinearMipmapLinearFilter;powder.generateMipmaps=true
- powder.needsUpdate=true
- const data={state,field,ink,powder,size:material.userData.powderSize||[]}
+ const powder=new DataTexture(blank,1,1),facets=new DataTexture(blank,1,1)
+ for(const tex of [powder,facets]){
+  tex.magFilter=LinearFilter;tex.minFilter=LinearMipmapLinearFilter;tex.generateMipmaps=true
+  tex.needsUpdate=true
+ }
+ const data={state,field,ink,powder,facets,band:{value:bandUniform(state.band)},size:material.userData.powderSize||[]}
  updatePowder(data,state)
  store.set(material,data)
  const prev=material.onBeforeCompile
  const key=material.customProgramCacheKey()
- material.customProgramCacheKey=()=>key+'-optics7'
+ material.customProgramCacheKey=()=>key+'-optics8'
  material.onBeforeCompile=function(s,r){
   prev.call(this,s,r)
   Object.assign(s.uniforms,{nailInk:{value:ink},nailField:{value:field},nailLamp:lamp,nailFlash:strobe})
   s.uniforms.nailPowder={value:powder}
+  s.uniforms.nailFacets={value:facets}
+  s.uniforms.nailBand=data.band
   s.fragmentShader='uniform sampler2D nailPowder;\n'+header+s.fragmentShader.replace('#include <lights_physical_fragment>',beforeLight+'\n#include <lights_physical_fragment>')
     .replace('#include <opaque_fragment>',beforeClear+shimmer+'\n#include <opaque_fragment>')
  }
@@ -264,12 +344,27 @@ export function applyOptics(material,state,size){
   const buf=powder.image.data,i=4*((x>>1)+256*(y>>1)),a=buf[i+3]/255
   if(a){
    const glint=.9+.34*Math.cos(x*.045+lamp.value)+(e?.[2]||0)*.25
-   for(let k=0;k<3;k++)col[k]=col[k]*(1-.94*a)+buf[i+k]*glint
+   const f=facets.image.data
+   if(f[i+1]||f[i+2]){
+    const opacity=buf[i+3],sparkle=f[i+1]/opacity,spectrum=f[i+2]/opacity
+    const angle=f[i]/opacity*Math.PI*2
+    const du=(x/512-.5)*1.1-.23*Math.cos(lamp.value)+(e?.[2]||0)
+    const dv=(y/896-.5)*.3-.23*Math.sin(lamp.value)-(e?.[6]||0)
+    const tilt=du*Math.cos(angle)+dv*Math.sin(angle)+1.45*(f[i+3]/opacity-.5)
+    const flash=Math.exp(-87*tilt*tilt),hue=angle+6*tilt
+    for(let k=0;k<3;k++){
+     const film=.59+.41*Math.cos(hue+2.0944*k)
+     const tint=buf[i+k]*(1-.64*spectrum)+opacity*.64*spectrum*film
+     const flake=tint*(.58+.22*glint+.88*flash)+opacity*(.04+.68*flash)*(1-spectrum+spectrum*film)
+     const base=buf[i+k]*glint+opacity*.48*film*spectrum
+     col[k]=col[k]*(1-.94*a)+base*(1-sparkle)+flake*sparkle
+    }
+   }else for(let k=0;k<3;k++)col[k]=col[k]*(1-.94*a)+buf[i+k]*glint
   }
   return col
  }
  const free=()=>{
-  field.dispose();ink.dispose();powder.dispose();store.delete(material)
+  field.dispose();ink.dispose();powder.dispose();facets.dispose();store.delete(material)
   material.removeEventListener('dispose',free)
  }
  material.addEventListener('dispose',free)
@@ -295,6 +390,7 @@ export function syncOptics(material,state){
   d[key].image.data=state?.[key]||new Uint8Array(4*N)
   d[key].needsUpdate=true
  }
+ d.band.value=bandUniform(state?.band)
  updatePowder(d,state);d.state=state
 }
 
@@ -315,7 +411,29 @@ function cpu(state,x,y,r,g,b,e){
  let shine=0,mul=1
  if(k===1){
   let z=(f[i+2]-128+(f[i]-128)*du+(f[i+1]-128)*dv)/127
-  shine=26+mix*Math.exp(-24*z*z)*(105+80*h)
+  if(state.band){
+   const {profile,width,strength}=state.band
+   // Bilinear interpolation avoids stepped highlights at narrow widths.
+   const px=limit(x*.25-.375,0,W-1),py=limit(y*.25-.375,0,H-1)
+   const ix=px|0,iy=py|0,dx=px-ix,dy=py-iy
+   const l=4*(ix+W*iy),right=ix<W-1?4:0,down=iy<H-1?4*W:0
+   const read=k=>(1-dy)*((1-dx)*f[l+k]+dx*f[l+right+k])+dy*((1-dx)*f[l+down+k]+dx*f[l+down+right+k])
+   const ax=(read(0)-128)/127,ay=(read(1)-128)/127
+   mix=read(3)/255
+   z=(read(2)-128)/127+ax*du+ay*dv
+   const along=(u+.19*du)*ay-(1.75*v+.19*dv)*ax
+   let span=.185,falloff=0
+   if(profile==='center'){span=.51;falloff=12*along*along}
+   if(profile==='veil'){span=.79;falloff=1.4*along*along}
+   if(profile==='arc'){span=.25;z+=1.65*along*along-.16}
+   const radius=(z*z/(span*span)+falloff)/(width*width)
+   const halo=.69*Math.exp(-radius)+.31*Math.exp(-.19*radius)
+   const fade=Math.min(1,mix/.06)
+   shine=18+strength*Math.sqrt(mix)*fade*fade*(3-2*fade)*halo*(111+63*h+(h>.91?42:0))
+   // Roll off the brightest grains, retaining colour on light lacquers.
+   const roll=v=>v<=209?v:209+46*(v-209)/(46+v-209)
+   return [roll(r*.68+shine*(.47+.53*a[i]/255)),roll(g*.68+shine*(.47+.53*a[i+1]/255)),roll(b*.68+shine*(.47+.53*a[i+2]/255))]
+  }else shine=26+mix*Math.exp(-24*z*z)*(105+80*h)
   mul=.68
  }else if(k===3||k===7||k===6){
   let q=(du*du+dv*dv)*(k===7?19:12)+(k===6?(x/75|0)+(y/59|0):0)

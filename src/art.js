@@ -21,7 +21,7 @@ export function operate(old,t,p={}){
   const opt=optical(old?.optics,command,{...p,tool:command==='powder'?t:p.tool,reserve:old?.reserve})
   if(opt===old?.optics)return null
   a=copy(old);a.optics=opt
- }else if(['magnet','reset','coat'].includes(t)){
+ }else if(['magnet','reset','coat','band'].includes(t)){
   if(t==='magnet'&&(!(p.distance>0)||!Number.isFinite(p.distance)||!pts.length||pts.some(q=>!Number.isFinite(q.x+q.y))))return null
   if(t==='coat'&&old?.reserve)return null
   let opt=old?.optics

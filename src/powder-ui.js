@@ -2,7 +2,7 @@ import {powderTools} from './powder.mjs'
 import {operate,materials} from './art.js'
 
 const $=k=>document.getElementById(k)
-const controls={Diameter:' mm',Count:' 粒',Mix:'%',Fade:'%',Strength:'%'}
+const controls={Diameter:' mm',Count:' 粒',Mix:'%',Fade:'%',Strength:'%',Sparkle:'%',Spectrum:'%'}
 const input=k=>$('powder'+k)
 const n=k=>+input(k).value
 
@@ -15,6 +15,7 @@ export function powderDesk({free,tool,nail,params,commit,sync,fail}){
   if(!active())return {}
   if(input('Zone').value==='legacy')return {legacy:true}
   return {powder:{zone:input('Zone').value,direction:input('Direction').value,
+   sparkle:n('Sparkle')/100,spectrum:n('Spectrum')/100,
    diameter:n('Diameter'),count:n('Count'),mix:n('Mix')/100,fade:n('Fade')/100,strength:n('Strength')/100}}
  }
  function refresh(){
@@ -62,7 +63,7 @@ export function powderDesk({free,tool,nail,params,commit,sync,fail}){
   $('mat').value=q.tool;$('aColor').value=q.color;$('aSecond').value=q.color2
   input('Zone').value=q.zone;input('Direction').value=q.direction
   for(const key in controls){
-   const value=q[key[0].toLowerCase()+key.slice(1)]
+   const value=q[key[0].toLowerCase()+key.slice(1)]??0
    input(key).value=controls[key]==='%'?Math.round(100*value):value
   }
   sync()

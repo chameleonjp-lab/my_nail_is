@@ -1,5 +1,5 @@
 // A cured magnetic film is never rasterised into a powder coat. Store the
-// area and the recipe. One deterministic texture is built for the visible stack.
+// area and the recipe. The visible stack shares one tint and one facet map.
 const W=256,H=448,N=W*H
 const bound=(n,a,b,f)=>Number.isFinite(n)?Math.min(b,Math.max(a,n)):f
 const valid=c=>/^#[0-9a-f]{6}$/i.test(c)
@@ -61,6 +61,7 @@ export function powderCoat(tool,p,reserve,previous){
   diameter:bound(cfg.diameter,.06,1.2,tool==='foil'?.56:.16),
   count:Math.round(bound(cfg.count,1,3000,tool==='foil'?45:420)),
   mix:bound(cfg.mix,0,1,0),strength:bound(cfg.strength,0,1,.85),
+  sparkle:bound(cfg.sparkle,0,1,previous?.sparkle??0),spectrum:bound(cfg.spectrum,0,1,previous?.spectrum??0),
   direction:['tip','root','left','right'].includes(cfg.direction)?cfg.direction:'even',
   fade:bound(cfg.fade,.05,1,1)}
  if(mask&&spec.direction!=='even'&&!mask.some((v,i)=>v&&weight(spec,((i%W)+.5)/W,((i>>8)+.5)/H)>0))return null
@@ -117,27 +118,46 @@ export function sprinkle(coat,add){
 }
 const rgb=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16))
 // Premultiplied tint avoids dark fringes when the nail is zoomed out.
-export function bakePowder(stack,width=10,length=17.5){
- const image=new Uint8Array(4*N)
- function lay(i,c,a,t){
+export function bakePowder(stack,width=10,length=17.5,facets,image=new Uint8Array(4*N)){
+ image.fill(0)
+ // All four channels are premultiplied by coverage. A transparent new
+ // layer must not replace the normals of the grains showing through it.
+ if(facets)facets.fill(0)
+ let sparkle,spectrum
+ function lay(i,c,a,t,phase,tilt){
   const x=i*4,b=1-a
   for(let j=0;j<3;j++)image[x+j]=Math.round(Math.min(255,c[j]*t)*a+image[x+j]*b)
   image[x+3]=Math.round(255*a+image[x+3]*b)
+  if(facets){
+   facets[x]=Math.round(phase*255*a+facets[x]*b)
+   facets[x+1]=Math.round(sparkle*255*a+facets[x+1]*b)
+   facets[x+2]=Math.round(spectrum*255*a+facets[x+2]*b)
+   facets[x+3]=Math.round(tilt*255*a+facets[x+3]*b)
+  }
  }
  for(const coat of stack){
   if(coat.cut){
-   for(let i=0;i<N;i++)if(coat.cut[i])for(let j=i*4;j<i*4+4;j++)image[j]=Math.round(image[j]*(1-coat.cut[i]/255))
+   for(let i=0;i<N;i++)if(coat.cut[i])for(let j=i*4;j<i*4+4;j++){
+    const retain=1-coat.cut[i]/255
+    image[j]=Math.round(image[j]*retain)
+    if(facets)facets[j]=Math.round(facets[j]*retain)
+   }
    continue
   }
+  sparkle=coat.sparkle||0;spectrum=coat.spectrum||0
   const {mask,tool,strength,diameter}=coat,a=rgb(coat.color),b=rgb(coat.color2)
   if(tool==='mirror'){
-   for(let i=0;i<N;i++)if(!mask||mask[i])lay(i,a,strength*weight(coat,((i%W)+.5)/W,((i>>8)+.5)/H),1)
+   for(let i=0;i<N;i++)if(!mask||mask[i]){
+    const phase=facets?rnd(i+coat.seed):0
+    lay(i,a,strength*weight(coat,((i%W)+.5)/W,((i>>8)+.5)/H),1,phase,.44+.12*phase)
+   }
    continue
   }
   const foil=tool==='foil',rx=diameter*.5*W/width,ry=diameter*.5*H/length
   sprinkle(coat,(x,y,second,phase)=>{
    x*=W;y*=H
    const r=.94+phase*.12,s=foil?Math.sin(phase*6.283):0,c=foil?Math.cos(phase*6.283):1
+   const tilt=rnd(phase*4294967296)
    const minX=Math.max(0,Math.floor(x-1.2*rx-.5)),maxX=Math.min(W,Math.ceil(x+1.2*rx+.5))
    const minY=Math.max(0,Math.floor(y-1.2*ry-.5)),maxY=Math.min(H,Math.ceil(y+1.2*ry+.5))
    for(let j=minY;j<maxY;j++)for(let i=minX;i<maxX;i++){
@@ -146,7 +166,12 @@ export function bakePowder(stack,width=10,length=17.5){
     const dx=(i+.5-x)/rx,dy=(j+.5-y)/ry,u=dx*c+dy*s,v=dy*c-dx*s
     const d=foil?Math.max(Math.abs(u+.25*v),1.45*Math.abs(v-.12*u),Math.abs(.74*u+.9*v)):Math.sqrt(u*u+v*v)
     const opacity=Math.max(0,Math.min(1,.5+(r-d)*Math.min(rx,ry)))*strength
-    if(opacity)lay(k,second?b:a,opacity,.76+.48*phase+(foil&&u>v?.16:0))
+    if(!opacity)continue
+    // Give the folds of a foil flake and the bevel of a round grain
+    // independent normals, without consuming any placement samples.
+    const bevel=foil?(u>v?.17:-.12)+(v+.55*u>.23?.1:0):d>.63?.28*u-.18*v:0
+    const tone=.76+.48*phase+(foil&&u>v?.16:0)
+    lay(k,second?b:a,opacity,tone*(1+sparkle*(bevel-.08)),phase,Math.min(1,Math.max(0,tilt+bevel)))
    }
   })
  }

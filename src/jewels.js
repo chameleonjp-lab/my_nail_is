@@ -1,3 +1,4 @@
+import {polish,shade} from './jewel-finish.js'
 import {reliefTypes,reliefObject,reliefSwatch,fitThreads} from './relief.js'
 import {mount,rootOf} from './mounting.js'
 import {boxes,overlaps,touchesNail,fingertip} from './clearance.js'
@@ -45,6 +46,7 @@ export function glass(mesh,{clarity=0,shine=.7,over}){
   }
  }
  m.userData.glint.value=r
+ for(const child of mesh.children)if(child.material?.userData.contact)child.material.opacity=1-a
  if(changed)m.needsUpdate=true
 }
 function object(type,color,part={}){
@@ -75,26 +77,45 @@ function object(type,color,part={}){
  }
  function crystal(n=10,ratio=1,drop=false){
   const vertices=[],faces=[]
-  for(let j=0;j<3;j++)for(let i=0;i<n;i++){
+  const rings=part.fine?[[.92,0],[1,.13],[.83,.226],[.59,.292],[.33,.34]]:[[.92,0],[1,.13],[.51,.34]]
+  for(let j=0;j<rings.length;j++)for(let i=0;i<n;i++){
    let a=(i+(n===4?.5:.5*(j%2)))*tau/n,x=Math.cos(a),y=Math.sin(a)
-   const r=(n===4?.69:.5)*[.92,1,.51][j]
-   vertices.push(x*r*ratio*(drop?.8-.34*y:1),y*r,[0,.13,.34][j])
+   const r=(n===4?.69:.5)*rings[j][0]
+   const split=part.fine&&n===4&&(j===2||j===3)?(i%2?.014:-.014):0
+   vertices.push(x*r*ratio*(drop?.8-.34*y:1),y*r,rings[j][1]+split)
    let k=i+j*n,next=(i+1)%n+j*n
-   if(j)faces.push(k-n,next-n,k,next-n,next,k)
-   if(j===2&&i>0&&i<n-1)faces.push(n*2,k,next)
+   if(j){
+    // Alternate the facet diagonals as the crown rings turn back.
+    if(part.fine&&(j%2===0||n===4&&i%2))faces.push(k-n,next-n,next,k-n,next,k)
+    else faces.push(k-n,next-n,k,next-n,next,k)
+   }
+   if(j===rings.length-1&&i>0&&i<n-1)faces.push(n*j,k,next)
   }
   // The central tip of the pavilion reaches the real nail surface.
   // Older designs keep their original geometry and material.
-  const adjusted=part.clarity!=null||part.shine!=null||part.over!=null
+  const adjusted=part.fine||part.clarity!=null||part.shine!=null||part.over!=null
   if(adjusted){
    vertices.push(0,0,-.02-.012/part.size)
-   for(let i=0;i<n;i++)faces.push(3*n,(i+1)%n,i)
+   for(let i=0;i<n;i++)faces.push(rings.length*n,(i+1)%n,i)
   }
   const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geom.setIndex(faces)
   const faceted=geom.toNonIndexed();faceted.computeVertexNormals();geom.dispose()
   const item=add(faceted,0,0,.02,color,.33,.12);item.material.flatShading=true
   if(adjusted)glass(item,part)
   item.userData.plan=()=>({edge:Array.from({length:n},(_,i)=>vertices.slice(3*(n+i),3*(n+i)+2))})
+  if(part.fine){
+   // A thin setting follows the actual girdle, inside its widest perimeter.
+   const rim=[],idx=[]
+   for(let i=0;i<n;i++){
+    const j=3*(n+i),k=2*i,next=2*((i+1)%n)
+    const x=vertices[j],y=vertices[j+1]
+    rim.push(x,y,.131,x*.954,y*.954,.163)
+    idx.push(k,next,k+1,k+1,next,next+1)
+   }
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(rim,3))
+   g.setIndex(idx);g.computeVertexNormals()
+   add(g,0,0,.02,'#efc77f',.84,.19)
+  }
   // A central facet catches light from a different angle.
   if(n!==4)ring(0,0,.05,.46,.038,'#f1c47f').scale.x=ratio*(drop?.78:1)
  }
@@ -147,6 +168,10 @@ function object(type,color,part={}){
    shape([[-.015,0],[-.015,.28],[-.11,.352],[-.104,.375],[-.015,.32],[0,.47],[.015,.32],[.104,.375],[.11,.352],[.015,.28],[.015,0]],color,.053).rotation.z=k*tau/6
   }bead(0,0,.118,.09,.09,.09,'#fffbea');break
  }
+ if(part.fine)for(const child of root.children){
+  const m=child.material
+  polish(child,m.userData.glint?'crystal':m.metalness<.3?'pearl':'metal')
+ }
  root.userData.jewel=true
  return root
 }
@@ -183,6 +208,7 @@ export function seat(item,g,part,base){
    link.rotateX(j%2?.86:0)
   }
  }
+ if(item.userData.shaded)shade(item,g,part)
  return true
 }
 const plans=[]
@@ -268,6 +294,10 @@ export function decorateNail(mesh,items=[],coat=mesh.userData.coat){
   coatPart(item,coat)
   item.userData.index=index
   if(!seat(item,mesh.geometry,part,support(mesh,part))){release(item);return}
+  if(part.fine&&part.kind<18&&part.over==null){
+   shade(item,mesh.geometry,part,outlines(part.kind))
+   item.userData.shaded=true
+  }
   item.userData.covered=!!mesh.userData.covers?.(part)
   item.visible=!item.userData.covered||!!mesh.userData.off
   mesh.add(item)
@@ -280,7 +310,7 @@ export function phantom(mesh,part){
  const item=object(part.kind,part.color,part)
  item.userData.jewel=false;item.userData.phantom=true
  if(!seat(item,mesh.geometry,part,support(mesh,part))){release(item);return null}
- item.traverse(o=>{if(o.material){o.material.transparent=true;o.material.opacity=.66}})
+ item.traverse(o=>{if(o.material){o.material.transparent=true;o.material.opacity*=.66}})
  mesh.add(item);return item
 }
 export function swatch(k,color){

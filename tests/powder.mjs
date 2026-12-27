@@ -102,3 +102,66 @@ const corner=(256+63+(448+60)*512)*4+3
 assert.equal(px(circle)[corner],0)
 assert.ok(px(square)[corner]>150)
 assert.deepEqual(px(circle),px(operate(null,'dot',{...dotSample,square:false})))
+
+// Facet light and colour can be adjusted independently on an existing coat.
+const option={...recipe,sparkle:.9,spectrum:.37}
+const vivid=place(layer,'glitter',option,[],'changePowder')
+assert.deepEqual(optical(layer,'changePowder',{powder:{sparkle:.9,spectrum:.37}}),vivid)
+assert.deepEqual(points(vivid.powders[0]),pos)
+assert.equal(vivid.ink,base.ink)
+assert.equal(vivid.field,base.field)
+const reloaded=await unpack(structuredClone(await pack(vivid)))
+assert.deepEqual(reloaded,vivid)
+const legacy={...layer.powders[0]}
+delete legacy.sparkle;delete legacy.spectrum
+assert.deepEqual(bakePowder([legacy]),before)
+const facets=new Uint8Array(4*256*448)
+const colour=bakePowder(vivid.powders,10,17.5,facets)
+const other=new Uint8Array(facets.length)
+assert.deepEqual(bakePowder(reloaded.powders,10,17.5,other),colour)
+assert.deepEqual(facets,other)
+assert.notDeepEqual(colour,before)
+for(let i=0;i<colour.length;i+=4){
+ assert.equal(colour[i+3],before[i+3])
+ if(!colour[i+3])assert.equal(facets[i+1]+facets[i+2],0)
+}
+const mixed=place(vivid,'foil',{...option,zone:'lasso',direction:'even',spectrum:0,sparkle:.55},rect)
+const covered=optical(mixed,'paint',{kind:'clear',mask:new Uint8Array(256*448).fill(255)})
+bakePowder(covered.powders,10,17.5,other)
+assert(other.every(v=>v===0))
+const sparkleMat=new MeshPhysicalMaterial({map:new Texture()})
+applyOptics(sparkleMat,layer,[10,17.5])
+const sh={fragmentShader:'',uniforms:{}}
+sparkleMat.onBeforeCompile(sh)
+const facetTex=sh.uniforms.nailFacets.value
+assert.equal(facetTex.image.width,1)
+const sampleCoat=(coat,angle)=>{
+ syncOptics(sparkleMat,coat)
+ lighting(angle,false)
+ const values=[]
+ for(let i=0;i<colour.length;i+=4)if(colour[i+3]>180){
+  values.push(...sparkleMat.userData.opticalCPU((i>>2&255)*2,(i>>10)*2,91,30,54))
+  if(values.length>=3000)break
+ }
+ assert(values.length>500&&values.every(Number.isFinite))
+ return values
+}
+const classic=sampleCoat(layer,30),lit=sampleCoat(vivid,30)
+assert.notDeepEqual(lit,classic)
+assert.deepEqual(facetTex.image.data,facets)
+assert.deepEqual(sampleCoat(reloaded,30),lit)
+assert.notDeepEqual(sampleCoat(place(layer,'glitter',{...option,spectrum:0},[],'changePowder'),30),lit)
+assert.notDeepEqual(sampleCoat(place(layer,'glitter',{...option,sparkle:0},[],'changePowder'),30),lit)
+// With no magnetic base, changing the light still changes the particles.
+const plain=place(null,'glitter',option)
+assert.notDeepEqual(sampleCoat(plain,-86),sampleCoat(plain,83))
+assert.deepEqual(sampleCoat(remove(mixed),30),lit)
+assert.deepEqual(sampleCoat(layer,30),classic)
+assert.equal(facetTex.image.width,1)
+sparkleMat.dispose()
+const retouched=operate(top,'band',{band:{profile:'arc',width:1.4,strength:1.2}})
+assert.equal(retouched.optics.powders,top.optics.powders)
+assert.equal(retouched.optics.field,top.optics.field)
+assert.deepEqual(await unpack(structuredClone(await pack(retouched.optics))),retouched.optics)
+assert.deepEqual(operate(retouched,'band',{band:null}).optics,top.optics)
+console.log('Facet colour, movement, erasing, stored placement and legacy rendering passed')

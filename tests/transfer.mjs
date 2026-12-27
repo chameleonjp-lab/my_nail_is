@@ -97,8 +97,9 @@ const bath=prep(newSheet('water'),move)
 assert.equal(prep(bath,{...dip,interrupted:true}),bath)
 assert.equal(prep(soft,{...move,x:600}),soft)
 // Exercise the actual tray and nail controllers without a browser.
+globalThis.Option=class{constructor(text,value){Object.assign(this,{text,value})}}
 const elements={}
-const get=k=>elements[k]??={classList:{toggle(){},remove(){}},selectedIndex:1,append(){},replaceChildren(){}}
+const get=k=>elements[k]??={classList:{toggle(){},remove(){}},selectedIndex:1,add(){},parentElement:{},labels:[{}],nextElementSibling:{},append(){},replaceChildren(){}}
 document.getElementById=get;document.addEventListener=()=>{}
 globalThis.window={addEventListener(){}}
 globalThis.requestAnimationFrame=()=>1
@@ -167,7 +168,13 @@ assert.equal(seals.length,2);assert.equal(ui.focus().pattern,3)
 {const n=saves;stroke([{x:.52,y:.31},{x:.62,y:.41}]);assert.equal(saves,n+1);assert(Math.abs(seals[0].x-.6)<1e-9&&Math.abs(seals[0].y-.4)<1e-9);assert.equal(seals[1].y,.75)}
 {const n=saves,before=seals;get('sealSize').value=1.6;get('sealSize').oninput();get('sealSize').value=1.8;get('sealSize').oninput();assert.equal(saves,n);assert.equal(seals,before);get('sealSize').onchange();assert.equal(saves,n+1);assert.equal(seals[0].size,1.8);assert.equal(before[0].size,1)}
 get('sealAngle').value=30;get('sealAngle').oninput();get('sealAngle').onchange();assert.equal(seals[0].angle,30)
+const partialCut=createCanvas(256,448)
+partialCut.getContext('2d').fillRect(128,0,128,448)
+seals=[{...seals[0],cut:partialCut},seals[1]]
+get('trimOpacity').value=45;get('trimOpacity').oninput();get('trimOpacity').onchange()
+assert.equal(seals[0].cut,partialCut)
 clicks.sealHue(1);assert.match(seals[0].color,/^#/);clicks.sealHue(0);assert.equal(seals[0].color,null)
+assert.equal(seals[0].cut,partialCut)
 ui.double();assert.equal(seals.length,3);assert.equal(seals[2].size,1.8);assert.notEqual(seals[2].y,seals[0].y)
 ui.take();assert.equal(seals.length,2);assert.match(undone,/ハート/);assert.equal(barText,null)
 {const n=saves;ui.take();assert.equal(saves,n)}

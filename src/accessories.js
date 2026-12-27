@@ -46,6 +46,8 @@ export function rack({$,list,buttons,on,items,save,mesh,redraw,note,undoNote,cla
   $('jStackNote').textContent=stack>=0?types[host.kind]+'の中央に重ねます。上の種類・サイズを選んでください。':
    paired?child?'上だけ外せます。動かすと土台も動きます。':'移動・回転・複製・取り外しは上下まとめて行います。':''
   $('jRow').disabled=stack>=0
+  $('jFine').hidden=style.kind>=18
+  on('jFine',style.fine?1:0)
   $('jGlass').hidden=!isStone(style.kind)
   const clarity=style.clarity??0
   on('jOpacity',clarity===0?0:clarity<.7?1:2)
@@ -73,7 +75,7 @@ export function rack({$,list,buttons,on,items,save,mesh,redraw,note,undoNote,cla
  $('jStack').onclick=()=>{
   if(selected<0||items()[selected].over!=null||upper(selected)>=0)return
   stack=selected;host=items()[stack];selected=-1;preview=null
-  style={kind:0,size:Math.min(defaults[0],Math.max(.5,Math.round(host.size*4)/10)),color:colorFor(0),angle:host.angle??0}
+  style={fine:!!style.fine,kind:0,size:Math.min(defaults[0],Math.max(.5,Math.round(host.size*4)/10)),color:colorFor(0),angle:host.angle??0}
   refresh()
  }
  $('jPartner').onclick=()=>pick(items()[selected]?.over??upper(selected))
@@ -85,6 +87,7 @@ export function rack({$,list,buttons,on,items,save,mesh,redraw,note,undoNote,cla
   unstack();selected=next.length-1;save(next);refresh()
  }
  $('jMount').onclick=fixOnTop
+ list('jFine',['標準','高精細'],k=>replace({fine:k===1}))
  list('jOpacity',['不透明','半透明','透明'],k=>replace({clarity:[0,.46,.82][k]}))
  function replace(change,live=false){
   Object.assign(style,change)
@@ -103,7 +106,7 @@ export function rack({$,list,buttons,on,items,save,mesh,redraw,note,undoNote,cla
  // The kind is chosen for the next part. What already sits on the nail stays.
  list('jTypes',types,k=>{
   selected=-1;preview=null;redraw()
-  style={kind:k,color:colorFor(k),size:defaults[k],angle:style.angle}
+  style={fine:!!style.fine,kind:k,color:colorFor(k),size:defaults[k],angle:style.angle}
   if(isStone(k))Object.assign(style,{clarity:0,shine:.7})
   refresh()
  })

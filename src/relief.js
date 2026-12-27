@@ -3,6 +3,7 @@
 import * as T from 'three'
 import {oval} from './outline.mjs'
 import {FACE_COUNT} from './contact.mjs'
+import {fineRelief} from './fine-relief.js'
 
 const pi=Math.PI,tau=2*pi,{sin,cos}=Math
 export const reliefTypes=['八重花','結び','編み目','動物','立体線']
@@ -20,9 +21,10 @@ export function drawn(part){
 export function detail(part,i){
  const {kind,relief,color}=part
  const defaults={color,bend:50,base:50,flip:false}
+ if(kind===18&&relief?.fine&&i<10)defaults.sheer=relief.sheer??24
  if(kind===18&&i===10)defaults.color='#db9843'
  if(kind===19&&i===3)defaults.color='#f8ca8e'
- if(kind===21&&i===3)defaults.color='#c29073'
+ if(kind===21&&i===3)defaults.color=relief?.fine?'#ffdbc1':'#c29073'
  if(kind===21&&i>=4)defaults.color='#462a2b'
  const j=i-members[kind-18].length
  if(j>=0)return {...defaults,width:38,turn:0,x:0,y:0,...drawn(part)[j]}
@@ -50,7 +52,8 @@ function thread(path,radius,steps,sides=10){
  const ring=curve.computeFrenetFrames(steps,false),centres=curve.getSpacedPoints(steps)
  return sweep(steps,sides,(t,a)=>{
   const j=Math.round(steps*t)
-  return centres[j].clone().addScaledVector(ring.normals[j],radius*cos(a)).addScaledVector(ring.binormals[j],radius*sin(a)).toArray()
+  const r=typeof radius==='function'?radius(t,a):radius
+  return centres[j].clone().addScaledVector(ring.normals[j],r*cos(a)).addScaledVector(ring.binormals[j],r*sin(a)).toArray()
  })
 }
 const series=(n,f)=>Array.from({length:n+1},(_,i)=>f(i/n))
@@ -79,7 +82,9 @@ export function reliefObject(part){
   m.position.set(x,y,z);m.scale.set(w,h,d)
   return m
  }
- if(part.kind===18){
+ const fine=part.kind<22&&part.relief?.fine
+ if(fine)fineRelief(part,{mesh,dome,get,thread,sweep,series})
+ if(!fine&&part.kind===18){
   for(let i=0;i<10;i++){
    const inner=i>=5,angle=pi/2-tau*(i+(inner?.5:0))/5,{base,bend}=get(i)
    const petal=sweep(16,16,(t,a)=>{
@@ -95,7 +100,7 @@ export function reliefObject(part){
   dome(10,0,0,.106,.095,.095,.106,{color:part.color})
   dome(10,0,0,.211,.096,.096,.042+.0004*get(10).bend,{metalness:.48})
  }
- if(part.kind===19){
+ if(!fine&&part.kind===19){
   for(let i=0;i<2;i++){
    const sign=i?1:-1
    const {bend,base}=get(i)
@@ -119,7 +124,7 @@ export function reliefObject(part){
   dome(3,0,.055,.092,.132,.116,.092)
   dome(3,0,.055,.19,.115,.102,.045+get(3).bend*.00048)
  }
- if(part.kind===20){
+ if(!fine&&part.kind===20){
   const {bend,flip}=get(0)
   for(const sign of [-1,1]){
    const path=series(48,t=>{
@@ -133,7 +138,7 @@ export function reliefObject(part){
    mesh(i,thread(rib,.036,64),{roughness:.57})
   }
  }
- if(part.kind===21){
+ if(!fine&&part.kind===21){
   for(const i of [0,1]){
    const sign=i?1:-1,{bend,base}=get(i)
    const x=sign*(.25+.00054*bend),y=.145+.00092*base,turn=-sign*(.2+.01*bend)
@@ -164,11 +169,15 @@ export function reliefObject(part){
  if(lines.length){
   root.updateMatrixWorld(true)
   const base=root.children.slice(),ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,0,-1))
+  // For long strokes on a dense form, index the surface once instead of
+  // casting hundreds of rays through every triangle on every edit.
+  const dense=fine&&lines.reduce((n,line)=>n+line.points.length,0)>24
+  const depth=dense?surfaceDepth(base,true):null
   for(let j=0;j<lines.length;j++){
    const i=members[part.kind-18].length+j,line=get(i),radius=.008+line.width*.00034
    const path=projectedLine(line).map(([x,y])=>{
     ray.ray.origin.set(x,y,1)
-    const z=ray.intersectObjects(base,false)[0]?.point.z||0
+    const z=(depth?depth(x,y):ray.intersectObjects(base,false)[0]?.point.z)||0
     return [x,y,z+radius*.86]
    }).filter((p,k,arr)=>!k||Math.hypot(...p.map((v,i)=>v-arr[k-1][i]))>.0001)
    if(path.length>1)mesh(i,thread(path,radius,Math.max(12,Math.min(path.length*2,96))))
@@ -191,34 +200,49 @@ export function reliefSwatch(kind,color){
  return '<svg aria-hidden="true" viewBox="0 0 32 32" fill="'+color+'" stroke="#814858">'+icon+'</svg>'
 }
 
+// A nail is a single surface whereas an ornament can have overlapping
+// solids. For the latter choose the highest front-facing triangle.
+function surfaceDepth(meshes,top=false){
+ const size=top?32:12,bins=Array.from({length:size*size},()=>[])
+ const bin=x=>Math.max(0,Math.min(size-1,Math.floor((x+.6)*size/1.2)))
+ for(const {geometry,matrixWorld} of meshes){
+  const {position}=geometry.attributes
+  const count=top?position.count:Math.min(FACE_COUNT,position.count)
+  const vertices=Array.from({length:count},(_,i)=>new T.Vector3().fromBufferAttribute(position,i).applyMatrix4(matrixWorld))
+  const index=geometry.index.array
+  for(let j=0;j<index.length;j+=3){
+   const a=vertices[index[j]],b=vertices[index[j+1]],c=vertices[index[j+2]]
+   if(!a||!b||!c)continue
+   const x0=Math.min(a.x,b.x,c.x),x1=Math.max(a.x,b.x,c.x),y0=Math.min(a.y,b.y,c.y),y1=Math.max(a.y,b.y,c.y)
+   if(x0>.6||x1<-.6||y0>.6||y1<-.6)continue
+   const bx=b.x-a.x,by=b.y-a.y,cx=c.x-a.x,cy=c.y-a.y,det=bx*cy-by*cx
+   if(top?det<=1e-10:Math.abs(det)<1e-10)continue
+   const tri={a,bx,by,cx,cy,bz:b.z-a.z,cz:c.z-a.z,det}
+   for(let y=bin(y0);y<=bin(y1);y++)for(let x=bin(x0);x<=bin(x1);x++)bins[x+y*size].push(tri)
+  }
+ }
+ return (x,y)=>{
+  let height
+  for(const q of bins[bin(x)+bin(y)*size]){
+   const dx=x-q.a.x,dy=y-q.a.y
+   const u=(dx*q.cy-dy*q.cx)/q.det,v=(dy*q.bx-dx*q.by)/q.det
+   if(u>=-1e-6&&v>=-1e-6&&u+v<=1.000001){
+    const z=q.a.z+q.bz*u+q.cz*v
+    if(!top)return z
+    if(height==null||z>height)height=z
+   }
+  }
+  return height
+ }
+}
+
 // Soft strands follow a curved nail even when they are turned sideways. Bin
 // just the face triangles under the work area, then interpolate their depth.
 // Always start from the original mesh so dragging cannot accumulate offsets.
 const rest=new WeakMap()
 export function fitThreads(item,nail){
- const size=12,bins=Array.from({length:size*size},()=>[])
- const bin=x=>Math.max(0,Math.min(size-1,Math.floor((x+.6)*10)))
  item.updateMatrix()
- const inverse=item.matrix.clone().invert(),{position}=nail.attributes
- const vertices=Array.from({length:Math.min(FACE_COUNT,position.count)},(_,i)=>new T.Vector3().fromBufferAttribute(position,i).applyMatrix4(inverse))
- const index=nail.index.array
- for(let j=0;j<index.length;j+=3){
-  const a=vertices[index[j]],b=vertices[index[j+1]],c=vertices[index[j+2]]
-  if(!a||!b||!c)continue
-  const x0=Math.min(a.x,b.x,c.x),x1=Math.max(a.x,b.x,c.x),y0=Math.min(a.y,b.y,c.y),y1=Math.max(a.y,b.y,c.y)
-  if(x0>.6||x1<-.6||y0>.6||y1<-.6)continue
-  const bx=b.x-a.x,by=b.y-a.y,cx=c.x-a.x,cy=c.y-a.y,det=bx*cy-by*cx
-  if(Math.abs(det)<1e-10)continue
-  const tri={a,bx,by,cx,cy,bz:b.z-a.z,cz:c.z-a.z,det}
-  for(let y=bin(y0);y<=bin(y1);y++)for(let x=bin(x0);x<=bin(x1);x++)bins[x+y*size].push(tri)
- }
- const depth=(x,y)=>{
-  for(const q of bins[bin(x)+bin(y)*size]){
-   const dx=x-q.a.x,dy=y-q.a.y
-   const u=(dx*q.cy-dy*q.cx)/q.det,v=(dy*q.bx-dx*q.by)/q.det
-   if(u>=-1e-6&&v>=-1e-6&&u+v<=1.000001)return q.a.z+q.bz*u+q.cz*v
-  }
- }
+ const depth=surfaceDepth([{geometry:nail,matrixWorld:item.matrix.clone().invert()}])
  for(const m of item.children){
   if(m.scale.x!==1)continue
   const g=m.geometry,p=g.attributes.position

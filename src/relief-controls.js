@@ -6,6 +6,28 @@ export function reliefEditor($,replace,note){
  const panel=$('reliefTools'),select=$('reliefMember'),pad=$('reliefPad')
  let part,kindShown=-1,index=0,count=0,pointer=null,trail=[]
  const sliders=['bend','base','width','turn','x','y']
+ const fine=$('reliefFine')
+ const full=document.createElement('label'),body=document.createElement('input')
+ body.type='checkbox';body.id='reliefBody'
+ full.append(body,' 全身')
+ $('reliefRam').after(full)
+ function setShape(change){
+  if(part)replace({relief:{...part.relief,...change}})
+ }
+ fine.onchange=()=>setShape({fine:fine.checked})
+ body.onchange=()=>setShape({body:body.checked})
+ $('reliefHorns').onchange=e=>setShape({horns:e.target.checked})
+ $('reliefHornColor').onchange=e=>setShape({hornColor:e.target.value})
+ for(const key of ['hornSize','sheer','petal']){
+  const input=$('relief'+key[0].toUpperCase()+key.slice(1))
+  input.oninput=()=>{input.nextElementSibling.textContent=input.value+'%'}
+  input.onchange=()=>key==='petal'?update({sheer:+input.value}):setShape({[key]:+input.value})
+ }
+ function range(id,visible,value){
+  const input=$(id)
+  input.parentNode.hidden=!visible
+  if(visible){input.value=value;input.oninput()}
+ }
  const text=[
   i=>i===10?['高さ']:['端の反り','付け根'],
   i=>i===2?['隙間']:i===3?['高さ']:['輪の開き','持ち上げ'],
@@ -44,6 +66,16 @@ export function reliefEditor($,replace,note){
   }
   index=Math.min(index,options.length-1);select.value=index
   const item=detail(part,index),line=index>=count
+  const shape=part.relief??{}
+  $('reliefDetail').hidden=kind===4
+  fine.checked=!!shape.fine
+  $('reliefRam').hidden=full.hidden=kind!==3||!fine.checked
+  body.checked=!!shape.body
+  $('reliefHorns').checked=!!shape.horns
+  $('reliefHornColor').value=shape.hornColor??'#c9905c'
+  range('reliefHornSize',kind===3&&fine.checked&&shape.horns,shape.hornSize??50)
+  range('reliefSheer',kind===0&&fine.checked,shape.sheer??24)
+  range('reliefPetal',kind===0&&fine.checked&&index<10,item.sheer)
   const titles=line?['','','太さ','向き','左右','上下']:text[kind](index)
   sliders.forEach((key,i)=>{
    const input=$('relief-'+key)

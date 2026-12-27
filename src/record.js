@@ -1,5 +1,6 @@
 // What each nail is made of, in words, to repeat a design or to show it to someone.
 import {motifs} from './stickers.js'
+import {trims} from './filigree.js'
 import {types} from './jewels.js'
 import {coats} from './topcoat.js'
 import {arts} from './service.mjs'
@@ -9,7 +10,7 @@ function side(s,col,{labels,patterns}){
  return [col==null?'':labels[col]+['','（シアー）','（クリア）'][s.sheer||0],
   s.art?patterns[s.art]:'',['','マット','パール','ラメ'][s.finish||0]&&'質感は'+['','マット','パール','ラメ'][s.finish],
   s.layer?s.chosen?arts[s.chosen][1]:'手描き':'',
-  s.seals?.length?'シール（'+tally(s.seals.map(x=>(x.kind==='gel'?'全面の':'')+motifs[x.pattern]))+'）':'',
+  s.seals?.length?'シール（'+tally(s.seals.map(x=>trims[x.detail?.style]??((x.kind==='gel'?'全面の':'')+motifs[x.pattern])))+'）':'',
   s.parts?.length?'パーツ（'+tally(s.parts.map(x=>types[x.kind]))+'）':'',
   s.coat?'コートは'+coats[s.coat.kind]+(s.coat.deep?'・ぷっくり':''):''].filter(Boolean)
 }

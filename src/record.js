@@ -8,7 +8,10 @@ const tally=list=>[...list.reduce((m,x)=>m.set(x,(m.get(x)||0)+1),new Map())].ma
 function side(s,col,{labels,patterns}){
  if(!s)return []
  return [col==null?'':labels[col]+['','（シアー）','（クリア）'][s.sheer||0],
-  s.art?patterns[s.art]:'',['','マット','パール','ラメ'][s.finish||0]&&'質感は'+['','マット','パール','ラメ'][s.finish],
+  s.art&&(!s.band||s.band.fill==='keep'||![1,4].includes(s.art))?patterns[s.art]:'',
+  s.band?.fill==='color'?'フレンチ（深さ'+s.band.depth+'%）':s.band?.fill==='clear'?'透明な先端（色の残り'+s.band.opacity+'%）':'',
+  s.band?.dots?'水玉（'+s.band.columns+'個 × '+s.band.rows+'列）':'',
+  s.weave?{grid:'格子',plaid:'チェック',tweed:'ツイード'}[s.weave.kind]:'',['','マット','パール','ラメ'][s.finish||0]&&'質感は'+['','マット','パール','ラメ'][s.finish],
   s.layer?s.chosen?arts[s.chosen][1]:'手描き':'',
   s.seals?.length?'シール（'+tally(s.seals.map(x=>trims[x.detail?.style]??((x.kind==='gel'?'全面の':'')+motifs[x.pattern])))+'）':'',
   s.parts?.length?'パーツ（'+tally(s.parts.map(x=>types[x.kind]))+'）':'',

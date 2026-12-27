@@ -13,7 +13,7 @@ const lines=[
  ['ぐるりと囲む',()=>[curve(200,t=>{const a=-2*Math.PI*t,x=Math.sin(a),y=Math.cos(a),e=v=>Math.sign(v)*Math.abs(v)**.6;return [.5+.41*e(x),.5+.42*e(y)]})]],
  ['全体に散らす',()=>null]
 ]
-export function rack({$,list,buttons,on,items,save,mesh,redraw,note,undoNote,clash,span,ready,under}){
+export function rack({$,list,buttons,on,items,save,mesh,redraw,note,undoNote,clash,span,ready,under,aimBar}){
  const relief=reliefEditor($,replace,note)
  let selected=-1,style={kind:0,color:colorFor(0),size:defaults[0],angle:0},preview=null
  // The sample on the nail: what the next part will be, where it will sit.
@@ -23,7 +23,34 @@ export function rack({$,list,buttons,on,items,save,mesh,redraw,note,undoNote,cla
  const mounted=()=>({...style,over:stack,u:host.u,v:host.v})
  const node=i=>mesh().children.find(o=>o.userData.jewel&&o.userData.index===i)
  const free=(p,limit=4,from=0)=>nestle(mesh().geometry,[...items(),p],items().length,span(),limit,from)
+ // A proposed move belongs to the visible mesh only, not the design or its undo list.
+ const shift=$('jShift')
+ let pending=null
+ function review(next,i,from,confirm,prior=selected){
+  const nail=mesh(),warning=clash(next)
+  if(warning){decorateNail(nail,items());pick(prior);note(warning);return}
+  pending={nail,confirm,prior}
+  selected=-1
+  phantom(nail,null);decorateNail(nail,next);shown=node(i);redraw()
+  const amount=far(from,next[i]).toFixed(2)
+  $('jShiftText').textContent='重なるため、約'+amount+' mmずらした位置を表示しています。'
+  shift.showModal()
+ }
+ function settle(accept){
+  if(!pending)return
+  const {nail,confirm,prior}=pending
+  pending=null;shift.close()
+  if(mesh()!==nail)return
+  shown=null
+  if(accept&&ready())confirm()
+  else {decorateNail(nail,items());pick(prior)}
+  aimBar()
+ }
+ $('jShiftAccept').onclick=()=>settle(true)
+ $('jShiftCancel').onclick=()=>settle(false)
+ shift.oncancel=e=>{e.preventDefault();settle(false)}
  function sample(){
+  if(pending)return
   if(!mesh())return
   if(!ready()||selected>=0){phantom(mesh(),null);shown=null;return}
   if(stack>=0){shown=phantom(mesh(),mounted());redraw();return}
@@ -31,6 +58,7 @@ export function rack({$,list,buttons,on,items,save,mesh,redraw,note,undoNote,cla
   shown=phantom(mesh(),{...style,...ghost});redraw()
  }
  function refresh(){
+  if(pending)return
   const parts=items()
   if(stack>=0&&parts[stack]!==host)unstack()
   if(!parts[selected])selected=-1
@@ -199,7 +227,7 @@ export function rack({$,list,buttons,on,items,save,mesh,redraw,note,undoNote,cla
    if(str.careful){selected=-1;preview=null;refresh();return 'sight'}
    if(!hit)return
    str.moving=items().length;str.du=str.dv=0;phantom(mesh(),null)
-   str.parts=[...items(),{...style,u:hit.uv.x,v:hit.uv.y}]
+   str.parts=[...items(),{...style,over:undefined,u:hit.uv.x,v:hit.uv.y}]
    decorateNail(mesh(),str.parts);str.mark=true;redraw()
    return
   }
@@ -213,9 +241,14 @@ export function rack({$,list,buttons,on,items,save,mesh,redraw,note,undoNote,cla
  }
  const far=(a,b)=>{const [W,L]=span();return Math.hypot((a.u-b.u)*W,(a.v-b.v)*L)}
  function put(){
+  if(pending)return
   if(stack>=0){fixOnTop();return}
   const old=items(),p=ghost&&free({...style,...ghost},1.5)
   if(!p||home&&far(ghost,home)>style.size*9){note('ここには空きがありません。見本を動かすか、サイズを小さくしてください');return}
+  if(p.u!==ghost.u||p.v!==ghost.v)return review([...old,p],old.length,ghost,()=>place(old,p))
+  place(old,p)
+ }
+ function place(old,p){
   save([...old,p]);if(items().length===old.length)return
   // The sample steps aside, so that pressing again sets the next one right beside it.
   // They gather around the place that was aimed at, nearest first.
@@ -223,13 +256,16 @@ export function rack({$,list,buttons,on,items,save,mesh,redraw,note,undoNote,cla
   const key=[style.kind,style.size,style.angle].join(),near=home.key===key?Math.max(0,far(p,home)-style.size*.1):0;home.key=key
   selected=-1;const next=free({...p,u:home.u,v:home.v},9,near);ghost=next?{u:next.u,v:next.v}:{u:p.u,v:p.v};refresh()
  }
- return {trace,refresh,take,double,put,color:()=>style.color,recolor:color=>replace({color}),ghost:()=>shown&&(host||ghost),sampleNode:()=>shown,aimAt(u,v){if(stack>=0)return;ghost={u,v};home=null;sample()},selection:()=>node(selected),reset(){unstack();selected=-1;preview=ghost=shown=home=null},
+ return {trace,refresh,take,double,put,color:()=>style.color,recolor:color=>replace({color}),ghost:()=>shown&&(host||ghost),sampleNode:()=>shown,aimAt(u,v){if(pending||stack>=0)return;ghost={u,v};home=null;sample()},selection:()=>node(selected),reset(){if(pending){pending=null;shift.close()}unstack();selected=-1;preview=ghost=shown=home=null},
   finish(str){
    if(!str.mark){sample();return}
-   // Put down on top of a neighbour, a part slides beside it.
-   const i=rootOf(str.parts,str.moving),p=nestle(mesh().geometry,str.parts,i,span())
-   if(p)str.parts=changePart(str.parts,i,{u:p.u,v:p.v})
-   selected=str.moving;save(str.parts);refresh()
+   const i=rootOf(str.parts,str.moving),from=str.parts[i],p=nestle(mesh().geometry,str.parts,i,span())
+   const commit=parts=>{selected=str.moving;save(parts);refresh()}
+   if(p&&p!==from){
+    const next=changePart(str.parts,i,{u:p.u,v:p.v})
+    return review(next,i,from,()=>commit(next),str.prior)
+   }
+   commit(str.parts)
   },
   cancel(str){decorateNail(mesh(),items());pick(str.prior??-1)}
  }

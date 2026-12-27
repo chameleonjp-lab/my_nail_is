@@ -245,7 +245,7 @@ export function atelier(api){
    str.revision=str.version
    if(!next)return
    const mat=api.solo().material,tx=mat.map,c=tx.image.getContext('2d')
-   c.clearRect(0,0,512,896);c.drawImage(str.base,0,0);c.drawImage(next,0,0);api.over(c,a,next);tx.needsUpdate=true
+   c.clearRect(0,0,512,896);c.drawImage(str.base,0,0);api.previewInk(c,next);api.over(c,a,next);tx.needsUpdate=true
    syncOptics(mat,api.veil(next.optics));api.render()
   })
  }

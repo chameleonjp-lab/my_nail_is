@@ -600,3 +600,42 @@ main.full #panel #widthLine{width:300px}
 @media(max-width:599px){main:not(.full) #studio #toolbox button{padding:2px 0}main:not(.full) #studio #toolbox svg{height:24px}main:not(.full) #inkRow{margin-bottom:5px}main:not(.full) #widthLine{margin:0 0 6px}#top{padding:7px 0 5px}}
 @media(max-height:540px) and (min-width:600px){main:not(.full) #aimBar{top:58px;bottom:auto;left:auto;right:8px;transform:none}#stage #aimBar button{padding:6px 11px}}
 @media(max-width:599px) and (max-height:600px){main:not(.full) #stage #handling button{width:48px;min-width:0;padding:2px 0;font-size:.75rem;letter-spacing:-.04em}}
+
+#powderPanel,#powderLayers{padding:10px 8px 4px;margin:8px 0;border:1px solid var(--line);border-radius:12px;background:#fffaf9}
+#studio #powderPanel :is(input,select),#studio #powderLayers select{min-width:0;margin-left:6px}
+#studio #powderPanel :is(input,select),#studio #powderLayers :is(button,select),#studio #powderPlace{min-height:44px}
+#studio #powderPanel label,#powderHint{font-size:.83rem;line-height:1.55}
+#powderHint{margin:4px 0 8px;color:#78405a}
+#studio #powderPlace{width:100%;margin-bottom:6px}
+#studio #powderLayers button{font-size:.8rem;flex:1;padding-inline:2px}
+#studio #powderPanel output{min-width:62px;font-variant-numeric:tabular-nums}
+
+#jOpacity button,#jStackRow button{flex:1;min-height:44px}
+#jewels :is(#jOpacity button.on,#jMount){color:#fff;background:#863857;border-color:#863857}
+#jStackRow{flex-wrap:wrap}
+#jStackNote{font-size:.82rem;line-height:1.5;color:#643748;flex:1 0 100%}
+#jGlass output{width:50px;white-space:nowrap}
+#reliefTools{margin:8px 0;padding:8px;border:1px solid var(--soft-edge);border-radius:14px;background:#fffaf8}
+#reliefTools .line{gap:6px;flex-wrap:wrap}
+#reliefTools output{width:3em;text-align:right;font-variant-numeric:tabular-nums}
+#reliefTools input[type=range]{height:40px}
+#reliefMember{flex:1;min-width:0;height:42px;padding:4px;color:#61223c;border:1px solid var(--edge);background:white;border-radius:10px;font:inherit}
+#reliefColor{width:42px;height:42px;flex:none}
+#reliefTools summary,#reliefRedraw{line-height:1.5;padding:10px 0;cursor:pointer;color:var(--rose-ink)}
+#reliefTools #reliefPad{display:block;width:min(190px,100%);height:auto;margin:8px auto;border-radius:50%;border:1px solid #a16d80;background:radial-gradient(circle,#fff9f5 0 1%,transparent 1% 49%,#fff8 49% 50%,transparent 50%),#ded6d3;touch-action:none;cursor:crosshair}
+
+#jewels #jColor{width:auto;border-left:1.5em solid;padding-left:.5em}
+#fitTabs {display:flex; margin:6px 0 10px}
+#fitTabs button {flex:1;min-height:40px}
+#tipControls .line {display:grid;grid-template-columns:4.5em minmax(0,1fr) 5.1em;min-height:42px}
+#tipControls input {width:100%;min-width:0}
+#tipControls output {text-align:right}
+#fitWarning {color:#8d2946}
+@media(max-width:599px) and (min-height:540px){
+ main:not(.full) #stage.zoomRoom{flex-basis:min(calc(100dvh - 250px),62dvh)}
+}
+@media(max-width:599px) and (max-height:660px){
+ #stage.zoomRoom #handling{flex-direction:column;bottom:58px;padding:2px;gap:1px}
+ #stage.zoomRoom #handling button{min-height:38px;width:46px}
+ #stage.zoomRoom #panelToggle{bottom:auto;top:99px}
+}

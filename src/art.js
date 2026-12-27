@@ -1,5 +1,6 @@
 import {evaluateStep,remember} from './quality.mjs'
 import {optical} from './optics.js'
+import {powderTools} from './powder.mjs'
 import {media} from './media.mjs'
 import {accepts,recipe} from './recipes.mjs'
 export const materials={magnet:'磁石',magpaint:'磁性ジェル',mirror:'ミラー粉',aurora:'オーロラ粉',polar:'偏光ジェル',flash:'フラッシュ',glitter:'ラメ',glass:'ガラス片',brush:'筆',sheer:'シアー',sponge:'スポンジ',spray:'エアブラシ',tape:'テープ',stencil:'型紙',thread:'糸引き',dot:'ドット',dry:'かすれ筆',pull:'引き抜き',blend:'なじませ筆',duo:'二色平筆',bloom:'にじみ',ink:'水彩',foil:'ホイル',stamp:'スタンプ',reverse:'裏彩色',sticker:'シール',petal:'立体花弁',quilt:'キルト',knit:'ニット',shell:'人魚の鱗',drop:'水滴',flower:'押し花',film:'フィルム',clear:'透明ジェル',sculpt:'立体ジェル',glue:'固定ジェル',jewel:'パーツ'}
@@ -15,7 +16,12 @@ export function copy(old){
 }
 export function operate(old,t,p={}){
  let a,pts=p.points||[],last=pts.at(-1)||{}
- if(['magnet','reset','coat'].includes(t)){
+ if(t==='removePowder'||t==='changePowder'||powderTools.includes(t)&&(p.powder||!p.art&&!p.legacy&&old?.optics?.ink.some((v,i)=>i%4===3&&v===1))){
+  const command=powderTools.includes(t)?'powder':t
+  const opt=optical(old?.optics,command,{...p,tool:command==='powder'?t:p.tool,reserve:old?.reserve})
+  if(opt===old?.optics)return null
+  a=copy(old);a.optics=opt
+ }else if(['magnet','reset','coat'].includes(t)){
   if(t==='magnet'&&(!(p.distance>0)||!Number.isFinite(p.distance)||!pts.length||pts.some(q=>!Number.isFinite(q.x+q.y))))return null
   if(t==='coat'&&old?.reserve)return null
   let opt=old?.optics

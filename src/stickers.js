@@ -104,7 +104,7 @@ export function enamel(c,s,x,y,w,h){
  for(let i=0;i<18;i++)oval(c,x+w*(.09+(i*17%43)/50),y+h*(.10+.8*i/18),w*.009,w*.006,'#f9de93')
 }
 // A nail is wider and shorter than its picture. The ratio keeps a motif round.
-export const ratioOf=(p,s)=>Math.max(.3,Math.min(1.6,(p.W/512)/((p.L+(s.cap&&!s.naturalBase?s.E:.6))/896)))
+export const ratioOf=(p,s)=>s.tipSize?1.75*s.tipSize.width/s.tipSize.length:Math.max(.3,Math.min(1.6,(p.W/512)/((p.L+(s.cap&&!s.naturalBase?s.E:.6))/896)))
 export function film(c,s){
  const {x,y,rx,ry}=disc(s)
  if(s.kind==='gel'){enamel(c,s,(x-rx)*512,(y-ry-.13)*896,rx*1024,(2*ry+.13)*896);return}

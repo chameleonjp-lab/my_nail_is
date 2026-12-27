@@ -20,6 +20,7 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {forms,en,names,surface,shape,formNotes} from './forms.mjs';
+import {wideTip,tipSpec,edgeParts,fitInk} from './tip-size.mjs'
 import {fitBed} from './bed.mjs'
 import {adorned,painted,underside,outline,dashes} from './under.mjs'
 import {ratioOf,sealLayer,sealedOptics,changedPaint,cutSeals,overStroke,motifs} from './stickers.js'
@@ -162,6 +163,7 @@ function polish(s,an=false,ratio=1){
  return tx
 }
 function cap(p,s,an=false,material=null,open=false){
+ p=tipSpec(p,s)
  const sizing=ratioOf(p,s),sheer=!an&&!!s.sheer
  let {v,f,uv,c}=shape(p,s.cap?s.j:2,s.cap?s.E:.6,s.cap),g=new T.BufferGeometry();
  if(s.naturalBase){
@@ -212,8 +214,8 @@ function cap(p,s,an=false,material=null,open=false){
   g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));g.setAttribute('uv',new T.Float32BufferAttribute(coords,2))
  }
  if(!material&&s.cap)trueColour(mat,sheer)
- if(!material&&s.cap)applyOptics(mat,sealedOptics(s.layer?.optics,s.seals,sizing))
- const n=new T.Mesh(g,mat);n.userData.tip=tip;addWire(n)
+ if(!material&&s.cap)applyOptics(mat,sealedOptics(s.layer?.optics,s.seals,sizing),[p.W,p.L+(s.naturalBase?.6:s.E)])
+ const n=new T.Mesh(g,mat);n.userData.tip=tip;n.userData.loose=!!s.tipSize;addWire(n)
  if(sheer)n.renderOrder=1
  if(inner)n.add(n.userData.lining=lining(p,s,inner,!!material))
  if(!an)wearCoat(n,s.coat)
@@ -237,11 +239,11 @@ function lining(p,s,{position,uv,index},plain){
  const mat=new T.MeshPhysicalMaterial(plain?{}:{...shine(finish,b.coat),clearcoatRoughness:.12,envMapIntensity:1.08,map:polish({...b,col:b.col??s.col,finish,sheer},false,sizing),...(sheer?{transparent:true}:{}),...(s.sheer?{side:T.DoubleSide}:{})})
  const n=new T.Mesh(g,mat);wearCoat(n,b.coat)
  if(plain)return n
- trueColour(mat,!!sheer);applyOptics(mat,sealedOptics(b.layer?.optics,b.seals,sizing));addWire(n)
+ trueColour(mat,!!sheer);applyOptics(mat,sealedOptics(b.layer?.optics,b.seals,sizing),[p.W,p.L+s.E]);addWire(n)
  // An ornament under the fingertip would stand inside the finger.
  n.userData.covers=part=>{
   const x=(.5-part.u)*p.W,y=(1-part.v)*(p.L+s.E)
-  return y<reach.get(p)(x)+part.size*.3
+  return !s.tipSize&&y<reach.get(p)(x)+part.size*.3
  }
  if(b.parts?.length)decorateNail(n,b.parts)
  return n
@@ -262,7 +264,7 @@ function dress(){
  if(!n)return
  n.userData.off=lifted
  let mark=n.children.find(c=>c.userData.guide)
- if(lifted&&!mark){
+ if(lifted&&!outer().tipSize&&!mark){
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(dashes(n.geometry.attributes.position,reach.get(getHand().spec[id])),3))
   g.computeVertexNormals()
   mark=new T.Mesh(g,new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide}));mark.userData.guide=true;n.add(mark)
@@ -274,8 +276,10 @@ function dress(){
  }
  for(const c of n.children)if(c.userData.jewel)c.visible=lifted||!c.userData.covered
 }
-function updateCap(h,i){
- dispose(h.caps[i]);let s=sel[h.s][i];fitBed(h.nails[i],h.spec[i],s.cap);if(!s.cap&&!painted(s.natural)){h.caps[i]=null;return} s=work(s)
+function updateCap(h,i,forPhoto=false){
+ dispose(h.caps[i]);let s=sel[h.s][i];fitBed(h.nails[i],h.spec[i],s.cap)
+ // A detached set never needs a duplicate of every texture on the hidden hand.
+ if(s.tipSize&&!forPhoto||!s.cap&&!painted(s.natural)){h.caps[i]=null;return} s=work(s)
  let n=cap(h.spec[i],s);h.nails[i].add(n);n.userData.f=i;h.caps[i]=n;
 }
 // At close range show the selected finger without the neighbours blocking a side view.
@@ -284,7 +288,11 @@ function detail(h,active){
  h.nails.forEach((n,i)=>n.visible=!active||i===id);
  if(!h.baseGeom){h.baseGeom=o.geometry;h.parts=[]}
  if(active&&!h.parts[id]){
-   const g=h.baseGeom,part=g.clone(),indices=[],js=g.attributes.skinIndex,k=h.spec[id].k;
+   const g=h.baseGeom,part=new T.BufferGeometry(),indices=[],js=g.attributes.skinIndex,k=h.spec[id].k;
+   // Each close-up changes only the index. Share the full-resolution skin buffers.
+   part.attributes={...g.attributes}
+   part.morphAttributes=g.morphAttributes
+   part.morphTargetsRelative=g.morphTargetsRelative
    const src=g.index.array;
    for(let j=0;j<src.length;j+=3){
      let ok=true;for(let i=0;i<3;i++){
@@ -310,9 +318,11 @@ const undoNote=t=>note(t,['戻す',()=>$('undo').click()])
 function extra(){return Math.max(0,...sel[side].map(s=>s.cap?s.E-8:0))}
 let spaLayer,bath
 function size(){
+ const phoneEdit=mode===3&&view===0&&!guideUI?.session()&&matchMedia('(any-pointer: coarse) and (max-width: 599px)').matches
+ $('stage').classList.toggle('zoomRoom',phoneEdit&&zoom>=1.23)
  let w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;
  let aspect=w/h;renderer.setSize(w,h,false);
- const p=getHand()?.spec[id],span=p?(p.L+(mode===2?(demo===0?current().E:4):outer().E))*.001:.025
+ const p=getHand()&&tipSpec(getHand().spec[id],outer()),span=p?(p.L+(mode===2?(demo===0?current().E:4):outer().E))*.001:.025
  const whole=wholeHand(view),touchRoom=mode===3&&!whole&&matchMedia('(any-pointer: coarse)').matches&&guideUI?.job()?.type!=='handcare'?liftFor(h):0
  // The guide of the first work covers more of the lower edge than the buttons do.
  const edge=(w<=800?119:154)/2,box=$('coach'),foot=Math.max(edge+touchRoom,box&&!box.hidden?box.offsetHeight+14:0)
@@ -320,6 +330,13 @@ function size(){
  const factor=Math.max(1.55,1/safe)
  let d=(whole?Math.max(.226+extra()*.0013,(.19+extra()*.001)/safe,.16/aspect):
   mode===2?Math.max(.041,span*factor,.026/aspect):Math.max(mode===3?.023:.035,span*factor,(p?.W||12)*.00165/aspect))/zoom
+ // The first zoom step expands the work area. Keep the touch point above
+ // the view strip, even when the brush itself sits a finger-width higher.
+ if(phoneEdit&&zoom>=1){
+  const room=Math.max(100,w-174)
+  const fit=Math.max(span/safe,(p?.W||12)*.001*h/room)
+  d=Math.max(d,fit/Math.max(1,zoom/1.24))
+ }
  if(guideUI?.job()?.type==='handcare')d=Math.max(.158,.124/aspect)
  framing.position.y=(foot-edge)*d/(2*h)
  camera.left=-d*aspect/2;camera.right=-camera.left;camera.top=d*.5;camera.bottom=-camera.top;camera.updateProjectionMatrix();render=true
@@ -330,7 +347,7 @@ const wholeHand=v=>mode===0&&v!==4||mode===3&&v===4
 function aim(v=0,reset=true){
  if(under&&v===0&&(mode===3||mode===1))v=3
  view=v;if(reset){zoom=1;pivot.position.set(0,0,0)}
- let h=getHand();if(!h)return;arrange(v);let p=h.spec[id],q=new T.Quaternion(),o=V(),r=side==='R'?1:-1;
+ let h=getHand();if(!h)return;arrange(v);let p=tipSpec(h.spec[id],outer()),q=new T.Quaternion(),o=V(),r=side==='R'?1:-1;
  if(guideUI?.job()?.type==='handcare'){
   detail(h,false);space.position.set(0,-.044,0);space.quaternion.identity()
   pivot.rotation.set(0,guideUI.job().stage===2?Math.PI:0,0)
@@ -338,7 +355,7 @@ function aim(v=0,reset=true){
  }
  if(wholeHand(v))o.set(-.010*r,.083+extra()*.0005,-.005);
  else{
-   if((mode!==1)){q.fromArray(p.q);o.fromArray(p.o).multiplyScalar(.001)}
+   if(mode!==1&&!outer().tipSize){q.fromArray(p.q);o.fromArray(p.o).multiplyScalar(.001)}
    let ext=mode===2?(demo===0?current().E:4):outer().E;
    o.add(V(0,(p.L*.5+ext*.5)*.001,-.0017).applyQuaternion(q))
  }
@@ -355,15 +372,26 @@ function sync(){
  $('mixed').hidden=!(tab===FINISH?['coat']:tab?['col','art','finish','sheer']:['j','E','rise','pinch']).some(mixed)
  on('surface',pickOf('finish',shown(a,'finish')||0));if(mode===3){refreshTools();if(guideUI.session())$('studio').hidden=!['art','file','paint','french'].includes(guideUI.job().type)||!!guideUI.session().u.blocked}
  on('lr',side==='R'?0:1);on('wear',+a.cap);on('finishes',pickOf('art',shown(a,'art')||0));on('colors',pickOf('col',shown(a,'col')));on('shapes',pickOf('j',a.j));
- $('lr').style.visibility=mode===1?'hidden':'visible';
+ const loose=!!a.tipSize
+ $('lr').style.visibility=mode===1&&!loose?'hidden':'visible';
  for(const [name,active] of [['wire',wire],['loose',mode===1],['scope',fullHand]]){$(name).classList.toggle('on',active);$(name).setAttribute('aria-pressed',active)}
  $('openShoot').hidden=mode===2||practice
- $('loose').hidden=mode>1||learning;$('scope').hidden=mode!==3||practice
+ $('loose').hidden=mode>1||learning||loose;$('scope').hidden=mode!==3||practice||loose
  $('openCopy').hidden=learning||all
  $('history').hidden=learning&&!practice
  $('sides').hidden=practice||learning||!tab||mode===2;on('sides',Number(under));$('plainBack').hidden=!under||!adorned(a.back)
  $('pose').hidden=mode!==0;$('lesson').hidden=mode!==2;
- $('wear').hidden=tab!==0;$('config').hidden=tab!==0||!a.cap;$('naturalNote').hidden=tab!==0||a.cap
+ $('tipFit').hidden=tab!==0||learning
+ $('tipControls').hidden=!loose;on('fitTabs',Number(loose))
+ if(loose){
+  for(const key of ['Width','Length','Round']){
+   const value=a.tipSize[key.toLowerCase()]
+   $('tip'+key).value=value;$('tip'+key+'Out').textContent=value+(key==='Round'?'%':' mm')
+  }
+  const outside=edgeParts(a.parts,a.tipSize)
+  $('fitWarning').textContent=(outside.length?'縁にかかる飾りの候補 '+outside.join('、')+'。パーツで確認してください。':'')+(shell&&a.parts?.length?collision(shell.geometry,a.parts):'')
+ }
+ $('wear').hidden=tab!==0||loose;$('config').hidden=tab!==0||!a.cap||loose;$('naturalNote').hidden=tab!==0||a.cap
  $('paint').hidden=tab!==1;$('finishing').hidden=tab!==FINISH;if(tab===FINISH)finishing.refresh()
  on('sheer',pickOf('sheer',a.cap||under?shown(a,'sheer')||0:[0,1,2,3][holder(a)?.sheer??3]));buttons('sheer')[3].hidden=under||a.cap
  $('secondRow').hidden=!shown(a,'art')||mixed('art');$('second').value=shown(a,'second')||defaultSecond(shown(a,'art'))
@@ -374,6 +402,7 @@ function sync(){
  $('desc').textContent=forms[a.j];showShapeGroup(a.j>=10?1:0);$('formNote').textContent=formNotes[a.j];$('cname').textContent=(labels[shown(a,'col')]||'色なし').toUpperCase();$('mm').textContent=a.E+' mm';
  $('title').textContent=practice?'コースで練習':mode===2?'お手本の動き':learning?'練習用の手':tabNames[tab];
  let p=h.spec[id];$('note').textContent=mode===1?names[id]+'の自爪幅 '+p.W+' mm ・ 横断面の半径 '+p.R+' mm。ドラッグで裏側まで確認できます。':all?'5本をまとめて変えています。上で指を選ぶか、爪をタップすると、1本ずつ変えられます。':names[id]+'だけを変えています。5本まとめて変えるときは「全指」を選びます。';
+ if(loose)$('note').textContent=names[id]+'のチップ　'+a.tipSize.width+' × '+a.tipSize.length+' mm'
  const whole=mode===0,group=groupable()
  list('fingers',group?['全指',...names]:names,chooseFinger);
  on('fingers',group?(all?0:id+1):id);
@@ -385,7 +414,7 @@ function sync(){
   $('keepPractice').hidden=!inLesson()||![...sel.R,...sel.L].some(s=>s.lastService)
  }
  $('pose').innerHTML=icon('hand')+(want?'指を伸ばす':'指を曲げる');$('pose').classList.toggle('on',!!want)
- list('viewbar',whole?['手の甲','手のひら','側面','先端','爪拡大']:['正面','側面','先端','裏側',...(mode===3&&!practice?['手全体']:[])],v=>{
+ list('viewbar',whole?['手の甲','手のひら','側面','先端','爪拡大']:['正面','側面','先端','裏側',...(mode===3&&!practice&&!loose?['手全体']:[])],v=>{
   if(!practice&&(v===0&&under&&mode||v===3&&mode===3&&a.cap)){setUnder(v===3);return}
   if(mode===3){turn=v!==0;anchor=alignPlaced=armed=picking=false;refreshTools();guideUI.inspect(v)}if(v===4&&(want||bend)){bend=want=0;h.mixer.setTime(0);sync()}aim(v)})
  on('viewbar',view);refreshHistory();stripMode();render=true
@@ -396,6 +425,8 @@ function cleanDemo(){
 // The hidden copy on the hand only needs rebuilding when leaving this view.
 let editedCap,practised=false
 function show(reset=true){
+ if(mode===0&&current().tipSize)mode=1
+ if(current().tipSize)fullHand=false
  dropOffer()
  if(under&&(!tab||mode===2||inLesson()||!current().cap))under=false
  const sealing=seals.started()
@@ -500,9 +531,48 @@ function chooseFinger(k){
  show(far||mode!==was)
 }
 click('tabs',openTab)
-click('lr',k=>{bend=want=0;Object.values(hands).forEach(h=>h.mixer.setTime(0));changeSide(k?'L':'R')});click('wear',i=>update({cap:!!i}));click('finishes',art=>update({art}));
+click('lr',k=>{if(mode===1&&current().tipSize)mode=0;bend=want=0;Object.values(hands).forEach(h=>h.mixer.setTime(0));changeSide(k?'L':'R')});click('wear',i=>update({cap:!!i}));click('finishes',art=>update({art}));
 click('lengthChoices',i=>update({E:[7,15,25,40][i]}))
 $('len').oninput=e=>update({E:+e.target.value},'length');$('len').onchange=()=>merging='';
+// Save the other fit in the same format as a saved design. Never nest backups.
+function fitMode(loose){
+ if(!!current().tipSize===loose)return
+ saveState()
+ sel[side]=sel[side].map(({otherFit,...s},k)=>{
+  const saved=portable({R:[s],L:[]}).R[0]
+  const p=getHand().spec[k]
+  const next=otherFit?adopt({R:[otherFit],L:[]}).R[0]:{
+   ...s,cap:true,file:null,pinch:null,round:0,tipSize:{width:+p.W.toFixed(1),length:+(p.L+s.E).toFixed(1),round:40}
+  }
+  return {...next,otherFit:saved}
+ })
+ for(let i=0;i<5;i++)updateCap(getHand(),i)
+ mode=loose?1:0;all=false;show();panel.scrollTop=0
+}
+$('fitLoose').onclick=()=>fitMode(true)
+$('fitHand').onclick=()=>fitMode(false)
+function resizeTip(i,d){
+ const s=sel[side][i]
+ const previous=s.inkFit?.result===s.layer&&s.inkFit?s.inkFit:{source:s.layer,size:s.tipSize}
+ const layer=fitInk(previous.source,previous.size,d)
+ sel[side][i]={...s,tipSize:d,layer,inkFit:layer?{...previous,result:layer}:null}
+ updateCap(getHand(),i)
+}
+$('fitWide').onclick=()=>{
+ saveState()
+ for(let i=0;i<5;i++)resizeTip(i,wideTip(i))
+ show();note('5枚を足用にしました。幅・長さ・丸みは1枚ずつ調整できます')
+}
+for(const key of ['Width','Length','Round']){
+ const el=$('tip'+key)
+ el.oninput=()=>{$('tip'+key+'Out').textContent=el.value+(key==='Round'?'%':' mm')}
+ el.onchange=()=>{
+  const prop=key.toLowerCase(),s=current()
+  if(!s.tipSize||+el.value===s.tipSize[prop])return
+  saveState();resizeTip(id,{...s.tipSize,[prop]:+el.value})
+  unmount();mountSolo();aim(view);sync()
+ }
+}
 function listColors(){
  list('colors',labels,col=>update({col}));buttons('colors').forEach((b,i)=>{b.hidden=i>7&&!ownColors.has(i);b.setAttribute('aria-label',labels[i]);b.title=labels[i];b.textContent='';b.style.background=colors[i]})
 }
@@ -627,7 +697,8 @@ function mountSolo(){
  let h=getHand()
  shell=cap(h.spec[id],outer(),false,null,under&&mode===3)
  solo=under&&shell.userData.lining||shell
- if(mode===3){
+ if(mode===3&&outer().tipSize){h.root.visible=false;space.add(shell);shell.userData.moving=solo.userData.moving=true}
+ else if(mode===3){
   if(h.caps[id])h.caps[id].visible=false
   h.nails[id].add(shell);shell.userData.moving=solo.userData.moving=true;fitBed(h.nails[id],h.spec[id],shell.userData.tip)
  }else space.add(shell)
@@ -644,7 +715,7 @@ function setUnder(to){
   rackUI.reset()
   if(turned){if(to&&tool===6)tool=0;makeTool()}
   seals.close();unmount();mountSolo();useTools(tab);aim(0)
-  if(to&&!told){told=true;note('いまは裏側です。点線より下は、指に付けると隠れます')}
+  if(to&&!told&&!outer().tipSize){told=true;note('いまは裏側です。点線より下は、指に付けると隠れます')}
  }else aim(under&&mode===0?1:0)
  sync();panel.scrollTop=0
 }
@@ -670,7 +741,8 @@ function listInks(){
 }
 function setInk(value){ink=value;refreshTools();makeTool()}
 listInks()
-const mixNow=mixer(()=>[mode===3?ink:colors[shown(current(),'col')??0],getHand().spec[id],outer()],value=>{
+const mixNow=mixer(()=>[mode===3?(partsMode?rackUI.color():ink):colors[shown(current(),'col')??0],getHand().spec[id],outer()],value=>{
+ if(mode===3&&partsMode){rackUI.recolor(value);return}
  if(mode===3){if(!inks.some(c=>c[1]===value)){inks.push([value,value]);if(inks.length>14)inks.splice(8,1);listInks()}setInk(value)}
  else{
   let col=colors.indexOf(value)
@@ -678,7 +750,7 @@ const mixNow=mixer(()=>[mode===3?ink:colors[shown(current(),'col')??0],getHand()
   ownColors.add(col);listColors();update({col})
  }
 })
-$('ink').onclick=$('mixBase').onclick=mixNow
+$('jMix').onclick=$('ink').onclick=$('mixBase').onclick=mixNow
 click('surface',finish=>update({finish}))
 let artMode=false,desk,partsMode=false,grip=1,flipped=false,align=false,anchor=false
 let cursor={u:.76,v:.45},alignPlaced=false
@@ -692,7 +764,7 @@ const sighting=()=>canSight()&&habit[putting()?'put':'draw']
 // Numbers about the brush are for those who ask for them.
 let figures=recall('figures')==='1'
 $('figures').checked=figures;$('figures').onchange=()=>{figures=$('figures').checked;remember('figures',Number(figures));render=true}
-const partError=parts=>collision(solo.geometry,parts,solo,getHand(),id)
+const partError=parts=>collision(solo.geometry,parts,solo,outer().tipSize?null:getHand(),id)
 const rackUI=rack({$,list,buttons,on,items:()=>work().parts||[],save:parts=>{
  const warning=parts.length>=(work().parts?.length||0)&&partError(parts)
  if(warning){note(warning);decorateNail(solo,work().parts);render=true;return}
@@ -700,7 +772,7 @@ const rackUI=rack({$,list,buttons,on,items:()=>work().parts||[],save:parts=>{
  saveState();work().parts=parts;commitLayer(work().layer)
  if(more)note('この場所は、指に付けると隠れます')
 },mesh:()=>solo,redraw:()=>render=true,note,undoNote,clash:parts=>partError(parts),ready:()=>partsMode&&mode===3&&!turn&&!stroke,under:()=>under,
- span:()=>{const p=getHand().spec[id],s=outer();return [p.W,p.L+s.E]}})
+ span:()=>{const s=outer(),p=tipSpec(getHand().spec[id],s);return [p.W,p.L+s.E]}})
 const machine=drill({
  $,on,click,sheet,cpu:!renderer.isWebGLRenderer,side:()=>side,id:()=>id,
  grip:()=>grip,facing:()=>flipped,customer:getHand,source:()=>hands.R,target:()=>getHand().nails[id],turn:()=>turn,
@@ -1011,6 +1083,7 @@ function snapshot(){
  return {lighting:desk.capture(),file,layer,parts,artBase,chosen,seq,removal,sheetKind,sheetBase}
 }
 function restoreDesign({sel:next,lighting,under:back}){
+ const switched=!!current().tipSize!==!!next[side][id].tipSize
  const changed=changedNails(sel,next),here=changed.some(([s,k])=>s===side&&(k===id||mode===0))
  sel=next
  // The way back also returns to the side on which the change was made.
@@ -1018,6 +1091,7 @@ function restoreDesign({sel:next,lighting,under:back}){
  back=!!back&&(!here||current().cap)&&mode!==2
  const turned=back!==under;under=back
  for(const [s,k] of changed)if(hands[s]&&!(mode===3&&s===side&&k===id))updateCap(hands[s],k)
+ if(switched){mode=current().tipSize?1:0;show();return}
  if(changed.length&&!here){
   // Show the finger that was just changed rather than changing it out of sight.
   const [s,k]=changed.find(([s])=>s===side)||changed[0]
@@ -1194,6 +1268,7 @@ function setUp(str){
  str.copies=+w.mirror?around(+w.mirror,middle()):[p=>p]
  str.gate=w.where==='on'&&work().layer?drawnOn(work().layer):null
  str.behind=w.where==='under'&&!!work().layer&&![5,SMUDGE].includes(tool)
+ if(tool===4&&!str.behind&&work().layer?.optics?.ink.some((v,i)=>i%4===3&&v===1))str.powderMask=new Uint8Array(count)
  str.path=[];str.long=0
  str.colors=ink.slice(1).match(/../g).map(x=>parseInt(x,16))
  return str
@@ -1214,6 +1289,7 @@ function paintTexels(str,from,to,film,foot=str.foot,size=1){
    str.field[k]=Math.max(str.field[k],film.depth*Math.min(1,d*5)*(.98-.12*u*u+ridge*Math.sin((k%256)*1.34)))
   }else{
    const rgba=str.pixels.data,i=4*k
+   if(str.powderMask)str.powderMask[k]=255
    if(tool===4&&Math.random()>.19)return
    const rgb=tool===4&&Math.random()<.22?[255,244,196]:str.colors
    rgba[i]=rgb[0];rgba[i+1]=rgb[1];rgba[i+2]=rgb[2]
@@ -1249,7 +1325,7 @@ function draw(str,hand,film){
 }
 // The whole line once more: with both ends thin, or straightened.
 function redraw(str,points){
- str.field.fill(0);str.pixels?.data.fill(0)
+ str.field.fill(0);str.pixels?.data.fill(0);str.powderMask?.fill(0)
  const w=str.ways,parts=points?[points.map(at=>({at,film:str.path.at(-1).film,foot:str.foot}))]:str.runs
  for(const run of parts){
   const all=lengthOf(run.map(p=>p.at)),bends=w.steady&&!points&&run.length>2
@@ -1306,7 +1382,8 @@ function smudge(str,x,y,film){
 }
 // The size of a round tip in points of the picture at this place of the nail.
 function texFoot(x,y,f){
- const p=getHand().spec[id],a=outer(),u=(under?-1:1)*(2*x/512-1),v=1-y/896
+ const a=outer(),p=tipSpec(getHand().spec[id],a),u=(under?-1:1)*(2*x/512-1),v=1-y/896
+ if(a.tipSize)return {rx:512*f.rx/a.tipSize.width,ry:896*f.ry/a.tipSize.length}
  const surf=(w,t)=>surface(p,a.naturalBase?2:a.j,a.E,w,t,!a.naturalBase)
  return {rx:512*f.rx/Math.max(1,surf(1,v)[0]-surf(-1,v)[0]),ry:896*f.ry/Math.max(1,surf(u,1)[1]-surf(u,0)[1])}
 }
@@ -1491,12 +1568,20 @@ function finishStroke(){
     }
    }
   }
-  if(work().layer?.optics&&(stroke.behind||tool===SMUDGE))stroke.layer.optics=work().layer.optics
+  if(str.powderMask){
+   // The quick glitter brush shares the editable stack on a cured band.
+   // Discard its provisional canvas so removal also restores the pigment.
+   const old=work().layer,amount=str.powderMask.reduce((n,v)=>n+Number(!!v),0)
+   stroke.layer=copyLayer(old)
+   stroke.layer.optics=optical(old.optics,'powder',{tool:'glitter',color:ink,color2:'#fff4c4',
+    seed:(old.optics.powders?.length||0)+1,powder:{mask:str.powderMask,count:Math.max(1,Math.round(amount*.04)),mix:.22,strength:+$('flow').value/100}})
+  }
+  else if(work().layer?.optics&&(stroke.behind||tool===SMUDGE))stroke.layer.optics=work().layer.optics
   else if(work().layer?.optics){
    const mask=tool<2?stroke.field.map(v=>v>0?255:0):stroke.pixels?.data.filter((_,i)=>i%4===3)
    stroke.layer.optics=optical(work().layer.optics,'paint',{kind:tool===4?'glitter':'clear',mask,color:ink})
   }
-  saveState();if(!stroke.behind&&tool!==SMUDGE)paintOver(...hole);commitLayer(stroke.layer)
+  saveState();if(!stroke.behind&&tool!==SMUDGE&&!str.powderMask)paintOver(...hole);commitLayer(stroke.layer)
  }
  stroke=null
 }
@@ -1866,22 +1951,28 @@ copier({
   if(here.side!==side||here.id!==id)return
   saveState()
   for(const t of targets){
-   sel[t.side][t.id]=designFor(from,getHand().spec[id],hands[t.side].spec[t.id])
+   const target=sel[t.side][t.id],next=designFor(from,tipSpec(getHand().spec[id],from),tipSpec(hands[t.side].spec[t.id],target))
+   for(const key of ['tipSize','otherFit']){delete next[key];if(target[key])next[key]=target[key]}
+   sel[t.side][t.id]=next
    updateCap(hands[t.side],t.id)
   }
   Object.values(hands).forEach(h=>{h.root.visible=h===getHand()&&mode!==1})
-  if(mode===3){turn=true;aim(4);refreshTools()}else sync()
+  if(mode===3){turn=!outer().tipSize;if(!turn)getHand().root.visible=false;aim(turn?4:0);refreshTools()}else sync()
   note(targets.length+'本に写しました')
  }
 })
 const photograph=showcase({renderer,scene,names,load,title:()=>room==='make'?meta.name:'',
  ready:()=>{
   if(seals.started()){note('シールの貼り付けを完了するか、取り消してから撮影してください');return false}
-  putDownMachine();if(mode===1)openMode(0)
-  return !!getHand()&&!stroke&&!guideUI.session()&&(mode===0||mode===3)
+  putDownMachine();if(mode===1&&!outer().tipSize)openMode(0)
+  return !!getHand()&&!stroke&&!guideUI.session()&&(mode===0||mode===3||mode===1&&outer().tipSize)
  },
  current:()=>{machine.stop();return {digit:id,side,close:mode===3}},
- designs:h=>h.nails.map((n,j)=>h===getHand()&&mode===3&&j===id?shell:h.caps[j]),
+ designs:h=>h.nails.map((n,j)=>{
+  if(h===getHand()&&mode===3&&j===id)return shell
+  if(!h.caps[j]&&sel[h.s][j].tipSize)updateCap(h,j,true)
+  return h.caps[j]
+ }),
  resume:()=>{render=true}
 })
 // Works are kept without a save button. Every change is written a moment later.

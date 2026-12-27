@@ -1,4 +1,5 @@
-import {DataTexture,LinearFilter} from 'three'
+import {DataTexture,LinearFilter,LinearMipmapLinearFilter} from 'three'
+import {bakePowder,cutPowder,powderCoat,editPowder} from './powder.mjs'
 
 // Each edit returns an immutable pair of maps; a magnet shares the pigment
 // buffer with the original. A cure never changes the particle field.
@@ -13,6 +14,16 @@ export function lighting(angle,flash){
  strobe.value=flash?1:0
 }
 export function optical(old,op,p={}){
+ if(op==='powder'||op==='removePowder'||op==='changePowder'){
+  const stack=old?.powders||[],index=p.index??stack.findLastIndex(q=>q.tool)
+  const o=old||{ink:new Uint8Array(4*N),field:new Uint8Array(4*N),wet:0}
+  if(op==='removePowder')return stack[index]?.tool?{...o,powders:editPowder(stack,index,null)}:old
+  const change=op==='changePowder'
+  if(change&&!stack[index]?.tool)return old
+  const coat=powderCoat(p.tool,p,p.reserve,change?stack[index]:null)
+  if(!coat)return old
+  return {...o,powders:change?editPowder(stack,index,coat):[...stack,coat]}
+ }
  const all=op==='coat',mag=op==='magnet',reset=op==='reset',cure=op==='cure',k=kinds.indexOf(p.kind)
  if(!all&&!mag&&!reset&&!cure&&op!=='paint')return old
  if(!mag&&!reset&&!cure&&k<0)return old
@@ -93,7 +104,10 @@ export function optical(old,op,p={}){
   field[n+3]=k===1?0:byte(255*(1-(1-frac)*(1-(prev===k&&(local||p.mask)&&k!==8?field[n+3]/255:0))))
   changed++
  }
- return changed?{ink,field,wet}:old
+ if(!changed)return old
+ const result={ink,field,wet}
+ if(old?.powders?.length&&!all)result.powders=op==='paint'?cutPowder(old.powders,p.mask):old.powders
+ return result
 }
 // Use the actual tangent basis of the curved nail. Screen-space UVs would
 // slide on tilt. The camera in the studio is orthographic.
@@ -195,25 +209,67 @@ const beforeClear=`
  }
 `
 const store=new WeakMap()
-export function applyOptics(material,state){
+// A single additional sampler for all powder coats. The light still reaches
+// the magnetic film beneath the gaps and translucent edges of each grain.
+const shimmer=`
+ if(any(greaterThan(abs(opUV-vec2(.004,.002)),vec2(.00005)))){
+  vec4 powder=texture2D(nailPowder,opUV);
+  if(powder.a>0.){
+   vec3 shade=powder.rgb/max(powder.a,.0001);
+   vec2 delta=reflect(-opEye,normal).xy-opL.xy;
+   float gleam=exp(-72.*delta.x*delta.x-3.*delta.y*delta.y);
+   float glint=exp(-54.*pow(abs(dot(opGlance,vec2(.69,.724))+(opGrit.r-.5)*1.9),2.));
+   vec3 surface=shade*shade*(.42+.42*opNdL+glint*1.2+gleam*.78)+vec3(.025+.26*gleam+.12*glint);
+   outgoingLight=mix(outgoingLight,surface,powder.a*.94);
+  }
+ }
+`
+const blank=new Uint8Array(4)
+function updatePowder(d,state){
+ const stack=state?.powders
+ if(stack===d.stack)return
+ d.stack=stack
+ const has=!!stack?.length,tex=d.powder
+ // WebGL allocates immutable storage. A first preview can replace the
+ // transparent placeholder before the material is remounted.
+ if((tex.image.width>1)!==has)tex.dispose()
+ tex.image={data:has?bakePowder(stack,...d.size):blank,width:has?256:1,height:has?448:1}
+ tex.needsUpdate=true
+}
+export function applyOptics(material,state,size){
+ if(size)material.userData.powderSize=size
  if(!material?.map||!state||store.has(material))return
  const ink=new DataTexture(state.ink,W,H),field=new DataTexture(state.field,W,H)
  field.minFilter=field.magFilter=LinearFilter
  ink.needsUpdate=field.needsUpdate=true
- const data={state,field,ink}
+ const powder=new DataTexture(blank,1,1)
+ powder.magFilter=LinearFilter;powder.minFilter=LinearMipmapLinearFilter;powder.generateMipmaps=true
+ powder.needsUpdate=true
+ const data={state,field,ink,powder,size:material.userData.powderSize||[]}
+ updatePowder(data,state)
  store.set(material,data)
  const prev=material.onBeforeCompile
  const key=material.customProgramCacheKey()
- material.customProgramCacheKey=()=>key+'-optics6'
+ material.customProgramCacheKey=()=>key+'-optics7'
  material.onBeforeCompile=function(s,r){
   prev.call(this,s,r)
   Object.assign(s.uniforms,{nailInk:{value:ink},nailField:{value:field},nailLamp:lamp,nailFlash:strobe})
-  s.fragmentShader=header+s.fragmentShader.replace('#include <lights_physical_fragment>',beforeLight+'\n#include <lights_physical_fragment>')
-    .replace('#include <opaque_fragment>',beforeClear+'\n#include <opaque_fragment>')
+  s.uniforms.nailPowder={value:powder}
+  s.fragmentShader='uniform sampler2D nailPowder;\n'+header+s.fragmentShader.replace('#include <lights_physical_fragment>',beforeLight+'\n#include <lights_physical_fragment>')
+    .replace('#include <opaque_fragment>',beforeClear+shimmer+'\n#include <opaque_fragment>')
  }
- material.userData.opticalCPU=(x,y,r,g,b,e)=>cpu(data.state,x,y,r,g,b,e)
+ material.userData.opticalCPU=(x,y,r,g,b,e)=>{
+  const col=cpu(data.state,x,y,r,g,b,e)
+  if(!data.stack?.length||(x<3&&y<3))return col
+  const buf=powder.image.data,i=4*((x>>1)+256*(y>>1)),a=buf[i+3]/255
+  if(a){
+   const glint=.9+.34*Math.cos(x*.045+lamp.value)+(e?.[2]||0)*.25
+   for(let k=0;k<3;k++)col[k]=col[k]*(1-.94*a)+buf[i+k]*glint
+  }
+  return col
+ }
  const free=()=>{
-  field.dispose();ink.dispose();store.delete(material)
+  field.dispose();ink.dispose();powder.dispose();store.delete(material)
   material.removeEventListener('dispose',free)
  }
  material.addEventListener('dispose',free)
@@ -239,7 +295,7 @@ export function syncOptics(material,state){
   d[key].image.data=state?.[key]||new Uint8Array(4*N)
   d[key].needsUpdate=true
  }
- d.state=state
+ updatePowder(d,state);d.state=state
 }
 
 // Software renderer: approximate the tangent frame to bound per-pixel cost.

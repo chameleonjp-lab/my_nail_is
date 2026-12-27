@@ -197,7 +197,8 @@ function deposit(s,path){
   for(let y=ya;y<=yb;y++)for(let x=xa;x<=xb;x++){
    const k=x+y*W,b=4*k
    if(reserve?.[k]&&!masks)continue
-   const ex=(x-p.x)/rx,ey=(y-p.y)/ry,d=1-ex*ex-ey*ey
+   const ex=(x-p.x)/rx,ey=(y-p.y)/ry
+   const d=s.square?1-Math.max(ex*ex,ey*ey):1-ex*ex-ey*ey
    if(d<=0)continue
    const u=ex*ca+ey*sa,v=-ex*sa+ey*ca
    if(masks){
@@ -311,7 +312,7 @@ export function media(old,op,params={}){
  }
  const wet=makeWet(old)
  const s={wet,mask,heights,rgba:wet.rgba,prior:old?.wet?.rgba,hadWet:!!old?.wet,reserve:old?.reserve?.slice(),
-  art:params.art|0,tool:params.tool||'brush',angle:num(params.angle,0)*Math.PI/180,angleDeg:clamp(num(params.inclination,55),0,90),
+  square:params.tool==='dot'&&params.square===true,art:params.art|0,tool:params.tool||'brush',angle:num(params.angle,0)*Math.PI/180,angleDeg:clamp(num(params.inclination,55),0,90),
   color:rgb(params.color,[191,47,111]),color2:rgb(params.color2,[255,239,209]),pattern:clamp(params.pattern|0,0,2),
   flow:clamp(num(params.flow,.8)),seed:params.seed|0,eta:clamp(num(params.eta,7.5),.735,22.76),distance:clamp(num(params.distance,50),10,100)}
  if(op==='lift'){

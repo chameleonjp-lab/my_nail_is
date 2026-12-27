@@ -1,3 +1,5 @@
+import {reliefTypes,reliefObject,reliefSwatch,fitThreads} from './relief.js'
+import {mount,rootOf} from './mounting.js'
 import {boxes,overlaps,touchesNail,fingertip} from './clearance.js'
 import * as T from 'three'
 import {oval,footing,crowded,holds} from './outline.mjs'
@@ -6,16 +8,47 @@ import {release} from './instruments.js'
 import {coatPart} from './topcoat.js'
 const V=(...p)=>new T.Vector3(...p)
 const tau=Math.PI*2
-export const types=['パール','丸ビーズ','カット石','スクエア','しずく','オーバル','スタッズ','フレーム','ハート','星','月','花','リボン','蝶','葉','チェーン','クロス','結晶']
+export const types=['パール','丸ビーズ','カット石','スクエア','しずく','オーバル','スタッズ','フレーム','ハート','星','月','花','リボン','蝶','葉','チェーン','クロス','結晶',...reliefTypes]
 export const palette=['#fff1d8','#dcaa54','#d1dae8','#e08299','#bd244e','#8e68cd','#52b2b6','#283248']
-export const defaults=[2,1.5,2.4,2.2,3,2.8,1,3,3,3,3,3.6,4.2,4,3,5,3,4]
-const swatches=[0,1,3,5,6,2,1,1,3,1,1,0,3,5,6,1,2,2]
+export const defaults=[2,1.5,2.4,2.2,3,2.8,1,3,3,3,3,3.6,4.2,4,3,5,3,4,6,6,6.5,6,5]
+const swatches=[0,1,3,5,6,2,1,1,3,1,1,0,3,5,6,1,2,2,3,5,0,0,6]
 export const colorFor=k=>palette[swatches[k]]
 const getOutline=(n,outer=.5,inner=.22)=>Array.from({length:n*2},(_,i)=>{
  const a=Math.PI/2+Math.PI*i/n,r=i%2?inner:outer
  return [Math.cos(a)*r,Math.sin(a)*r]
 })
-function object(type,color){
+export const isStone=kind=>kind>=2&&kind<=5
+// Alpha controls the pigment only. Facet reflection remains visible even
+// through a very clear stone, and uses the local normal, not a painted spot.
+export function glass(mesh,{clarity=0,shine=.7,over}){
+ const m=mesh.material
+ const a=T.MathUtils.clamp(clarity,0,1),r=T.MathUtils.clamp(shine,0,1)
+ const changed=m.transparent!==(a>0)
+ m.transparent=a>0;m.depthWrite=!m.transparent;m.opacity=1-a
+ mesh.renderOrder=over==null?3:4
+ m.userData.facet=r
+ m.metalness=0;m.specularIntensity=r;m.clearcoat=r;m.roughness=.35-.25*r
+ m.envMapIntensity=.65+.55*r
+ if(!m.userData.glint){
+  m.userData.glint={value:r}
+  m.customProgramCacheKey=()=>'stone-reflection'
+  m.onBeforeCompile=shader=>{
+   shader.uniforms.glint=m.userData.glint
+   shader.fragmentShader='uniform float glint;\n'+shader.fragmentShader.replace('#include <premultiplied_alpha_fragment>',`
+    float edge=pow(1.-abs(normal.z),2.);
+    float glimmer=dot(totalSpecular,vec3(.27,.61,.12));
+    float gleam=glint*clamp(.65*edge+.8*glimmer,0.,.86);
+    gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.),gleam);
+    gl_FragColor.a+=gleam*(1.-gl_FragColor.a);
+    #include <premultiplied_alpha_fragment>
+   `)
+  }
+ }
+ m.userData.glint.value=r
+ if(changed)m.needsUpdate=true
+}
+function object(type,color,part={}){
+ if(type>=18&&type<18+reliefTypes.length)return reliefObject({...part,kind:type,color})
  const root=new T.Group()
  function add(geo,x,y,z,col=color,metal=.36,rough=.22){
   const m=new T.MeshPhysicalMaterial({color:col,metalness:metal,roughness:rough,clearcoat:.83,clearcoatRoughness:.13,envMapIntensity:1.25})
@@ -50,9 +83,17 @@ function object(type,color){
    if(j)faces.push(k-n,next-n,k,next-n,next,k)
    if(j===2&&i>0&&i<n-1)faces.push(n*2,k,next)
   }
+  // The central tip of the pavilion reaches the real nail surface.
+  // Older designs keep their original geometry and material.
+  const adjusted=part.clarity!=null||part.shine!=null||part.over!=null
+  if(adjusted){
+   vertices.push(0,0,-.02-.012/part.size)
+   for(let i=0;i<n;i++)faces.push(3*n,(i+1)%n,i)
+  }
   const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geom.setIndex(faces)
   const faceted=geom.toNonIndexed();faceted.computeVertexNormals();geom.dispose()
   const item=add(faceted,0,0,.02,color,.33,.12);item.material.flatShading=true
+  if(adjusted)glass(item,part)
   item.userData.plan=()=>({edge:Array.from({length:n},(_,i)=>vertices.slice(3*(n+i),3*(n+i)+2))})
   // A central facet catches light from a different angle.
   if(n!==4)ring(0,0,.05,.46,.038,'#f1c47f').scale.x=ratio*(drop?.78:1)
@@ -109,7 +150,9 @@ function object(type,color){
  root.userData.jewel=true
  return root
 }
-export function seat(item,g,part){
+export function seat(item,g,part,base){
+ if(part.over!=null)return mount(item,base,part)
+ item.userData.turn=-(part.angle??0)*Math.PI/180
  const {position,uv,normal}=g.attributes
  const hit=triangleAt(position.array,uv.array,g.index.array,part.u,part.v)
  if(!hit)return false
@@ -118,9 +161,10 @@ export function seat(item,g,part){
  // Seen from below, right is the other way, so an upright ornament stays upright.
  const x=V(g.userData.under?-1:1,0,0).projectOnPlane(n).normalize()
  item.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,V().crossVectors(n,x),n))
- item.rotateZ(-part.angle*Math.PI/180)
+ item.rotateZ(item.userData.turn)
  item.position.fromArray(point).addScaledVector(n,.000012)
  item.scale.setScalar(part.size*.001)
+ if(part.kind===20||part.kind===22)fitThreads(item,g)
  if(part.kind===15){
   // Fit the five individual links to the local curved surface.
   const basis=V(1,0,0).applyQuaternion(item.quaternion)
@@ -152,15 +196,19 @@ function outlines(kind){
 const dummy=new T.Group()
 function stand(g,part){
  dummy.children.length=0
- if(!seat(dummy,g,{...part,kind:-1,angle:part.angle??0}))return null
+ if(!seat(dummy,g,{...part,kind:-1,over:undefined,angle:part.angle??0}))return null
  const axis=v=>v.applyQuaternion(dummy.quaternion).toArray()
  const place=[dummy.position.toArray().map(v=>v*1000),axis(V(1,0,0)),axis(V(0,1,0)),axis(V(0,0,1))]
  return footing(outlines(part.kind),place,part)
 }
 // The nearest spot where a part has room, for one that was put onto its neighbours.
 export function nestle(g,parts,i,[W,L],limit=1,from=0){
- const others=parts.filter((_,k)=>k!==i).map(p=>stand(g,p)).filter(Boolean),p=parts[i]
- const free=q=>{const s=stand(g,q);return s&&!others.some(o=>crowded(o,s))}
+ const p=parts[i]
+ if(p.over!=null)return p
+ const others=parts.filter((_,k)=>rootOf(parts,k)!==i).map(p=>stand(g,p)).filter(Boolean)
+ const top=parts.find(t=>t.over===i)
+ const clear=q=>{const s=stand(g,q);return s&&!others.some(o=>crowded(o,s))}
+ const free=q=>clear(q)&&(!top||clear({...top,u:q.u,v:q.v}))
  if(!from&&free(p))return p
  const step=Math.max(.05,p.size*.025)
  for(let r=Math.max(step,from);r<=p.size*limit;r+=step)for(let k=0;k<36;k++){
@@ -176,7 +224,7 @@ export function onPart(part,[W,L],u,v,under=false){
  return outlines(part.kind).some(o=>holds(o.edge,p)&&!(o.hole&&holds(o.hole,p)))
 }
 export function collision(g,parts,mesh=null,hand=null,id=-1){
- const own=[],others=[]
+ const own=[],others=[],bases=new Map(),supports=new Set(parts.map(t=>t?.over))
  if(mesh)mesh.updateWorldMatrix(true,false)
  const transform=mesh?.matrixWorld||new T.Matrix4()
  if(hand&&parts.length)hand.nails.forEach((n,i)=>{
@@ -186,31 +234,40 @@ export function collision(g,parts,mesh=null,hand=null,id=-1){
   const group=[...nail.children,...(nail.userData.lining?.children||[])].filter(o=>o.userData.jewel&&!o.userData.covered)
   others.push({nail,skin:fingertip(hand.spec[i],n.matrixWorld),items:group.map(o=>boxes(o,nail.matrixWorld))})
  })
- for(const p of parts){
-  if(!p||!Number.isInteger(p.kind)||!types[p.kind]||![p.size,p.u,p.v,p.angle??0].every(Number.isFinite)||p.size<=0||p.size>7||p.u<0||p.u>1||p.v<0||p.v>1)return '配置する範囲を確認してください。'
-  const item=object(p.kind,p.color)
-  const valid=seat(item,g,{...p,angle:p.angle??0})
-  const hull=valid?boxes(item,transform):[]
-  release(item)
-  if(!valid)return '飾りの中心を爪の上に戻してください。'
-  const ground=stand(g,p)
-  if(own.some(other=>crowded(other,ground)))return '飾りが重なります。位置・角度・サイズを調整してください。'
-  for(const {nail,items,skin} of others){
-   if(overlaps(hull,[skin])||items.some(b=>overlaps(hull,b))||hull.some(box=>touchesNail(box,nail)))
-    return 'ほかの指か飾りに触れています。位置や角度を変えてください。'
+ try{
+  for(const [i,p] of parts.entries()){
+   if(!p||!Number.isInteger(p.kind)||!types[p.kind]||![p.size,p.u,p.v,p.angle??0].every(Number.isFinite)||p.size<=0||p.size>7||p.u<0||p.u>1||p.v<0||p.v>1)return '配置する範囲を確認してください。'
+   const base=bases.get(p.over)
+   if(p.over!=null&&(!base||parts[p.over].u!==p.u||parts[p.over].v!==p.v))
+    return '土台を選び直してください。'
+   const ground=stand(g,p)
+   if(!ground)return '飾りの中心を爪の上に戻してください。'
+   if(own.some((other,k)=>k!==p.over&&crowded(other,ground)))return '飾りが重なります。位置・角度・サイズを調整してください。'
+   own.push(ground)
+   if(!others.length&&!base&&!supports.has(i))continue
+   const item=object(p.kind,p.color,p),valid=seat(item,g,p,base)
+   const hull=valid&&others.length?boxes(item,transform):[]
+   if(p.over==null&&supports.has(i))bases.set(i,item)
+   else release(item)
+   if(base){release(base);bases.delete(p.over)}
+   if(!valid)return base?'土台に届きません。大きさや種類を変えてください。':'飾りの中心を爪の上に戻してください。'
+   for(const {nail,items,skin} of others){
+    if(overlaps(hull,[skin])||items.some(b=>overlaps(hull,b))||hull.some(box=>touchesNail(box,nail)))
+     return 'ほかの指か飾りに触れています。位置や角度を変えてください。'
+   }
   }
-  own.push(ground)
- }
+ }finally{for(const item of bases.values())release(item)}
  return ''
 }
 export const conflict=(g,parts)=>!!collision(g,parts)
+const support=(mesh,p)=>p.over==null?null:mesh.children.find(o=>o.userData.jewel&&o.userData.index===p.over)
 export function decorateNail(mesh,items=[],coat=mesh.userData.coat){
  for(const child of [...mesh.children])if(child.userData.jewel)release(child)
  items.forEach((part,index)=>{
-  const item=object(part.kind,part.color)
+  const item=object(part.kind,part.color,part)
   coatPart(item,coat)
   item.userData.index=index
-  if(!seat(item,mesh.geometry,part)){release(item);return}
+  if(!seat(item,mesh.geometry,part,support(mesh,part))){release(item);return}
   item.userData.covered=!!mesh.userData.covers?.(part)
   item.visible=!item.userData.covered||!!mesh.userData.off
   mesh.add(item)
@@ -220,13 +277,14 @@ export function decorateNail(mesh,items=[],coat=mesh.userData.coat){
 export function phantom(mesh,part){
  for(const child of [...mesh.children])if(child.userData.phantom)release(child)
  if(!part)return null
- const item=object(part.kind,part.color)
+ const item=object(part.kind,part.color,part)
  item.userData.jewel=false;item.userData.phantom=true
- if(!seat(item,mesh.geometry,part)){release(item);return null}
+ if(!seat(item,mesh.geometry,part,support(mesh,part))){release(item);return null}
  item.traverse(o=>{if(o.material){o.material.transparent=true;o.material.opacity=.66}})
  mesh.add(item);return item
 }
 export function swatch(k,color){
+ if(k>=18&&k<18+reliefTypes.length)return reliefSwatch(k,color)
  const dark='#643144'
  const path=['<circle cx="16" cy="16" r="12"/>','<circle cx="16" cy="16" r="9" stroke="url(#gold1)" stroke-width="8" fill="none"/>','<path d="M4 10 12 4H21L29 14 23 26 12 28 3 20Z M4 10 12 13 20 11 23 19 15 23 9 18 12 13 M12 4V13 M21 4 20 11 29 14M23 26V19M12 28 15 23M3 20 9 18"/>','<path d="M5 5H27V27H5Z M5 5 11 11H21L27 5 M27 27 21 21H11L5 27M11 11V21M21 11V21"/>','<path d="M16 2 Q-5 26 16 29 Q37 26 16 2Z"/>','<ellipse cx="16" cy="16" rx="9" ry="13"/>','<circle cx="16" cy="16" r="7"/>','<circle cx="16" cy="16" r="11" stroke-width="3" stroke="url(#gold7)" fill="none"/>','<path d="M16 28 4 16 C-3 4 10 0 16 9 C22 0 35 4 28 16Z"/>','<path d="M16 2 20 11 30 12 22 19 25 29 16 24 7 29 10 19 2 12 12 11Z"/>','<path d="M23 3A14 14 0 1 0 23 29Q5 15 23 3"/>',Array.from({length:6},(_,i)=>'<ellipse rx="3.4" ry="6.4" cx="16" cy="8.5" transform="rotate('+60*i+' 16 16)"/>').join('')+'<circle cx="16" cy="16" r="4" fill="#dca45b"/>','<path d="M16 13 4 6Q0 12 4 19L14 17 6 26 11 25 12 29 16 18 20 29 21 25 26 26 18 17 28 19Q32 12 28 6Z"/><circle cx="16" cy="15" r="4"/>','<path d="M16 14Q-2 -5 3 12Q3 17 9 17Q2 25 10 28Q14 28 16 21Q18 28 22 28Q30 25 23 17Q29 17 29 12Q34 -5 16 14Z"/>','<path d="M16 3Q4 16 16 29Q28 16 16 3L16 27"/>','<g fill="none" stroke="#bb8548" stroke-width="2"><ellipse cx="7" cy="16" rx="6" ry="3"/><ellipse cx="16" cy="16" rx="6" ry="3"/><ellipse cx="25" cy="16" rx="6" ry="3"/></g>','<path d="M14 2H18V11H26V15H18V30H14V15H6V11H14Z"/>',Array.from({length:6},(_,i)=>'<path transform="rotate('+i*60+' 16 16)" stroke="#846376" stroke-width="1.6" fill="none" d="M16 16V2M12 5 16 9 20 5"/>').join('')][k]
  return '<svg aria-hidden="true" viewBox="0 0 32 32"><defs><radialGradient id="gold'+k+'" cx="32%" cy="27%" r="79%"><stop stop-color="#fff"/><stop offset=".29" stop-color="'+color+'"/><stop offset=".85" stop-color="'+color+'"/><stop offset="1" stop-color="'+dark+'"/></radialGradient></defs><g stroke="#6c433e" stroke-width=".55" fill="url(#gold'+k+')">'+path+'</g></svg>'

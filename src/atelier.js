@@ -2,6 +2,7 @@ import {types} from './jewels.js'
 import {info,operate,track,materials,part,demoArt,copy} from './art.js'
 import {optical,lighting,syncOptics} from './optics.js'
 import {arts} from './service.mjs'
+import {powderDesk} from './powder-ui.js'
 const $=k=>document.getElementById(k),val=k=>+$(k).value
 export function atelier(api){
  let timer,flash=false,token='',serial=0,browse=false
@@ -13,8 +14,9 @@ export function atelier(api){
  const msg=t=>$('aStatus').textContent=t
  // What went wrong is also shown beside the nail, where the eyes are.
  const fail=t=>{msg(t);api.note(t)}
+ const powder=powderDesk({free:()=>!id(),tool,nail,params,commit:store,sync:api.sync,fail})
  function params(t){
-  return {kind:val('accent'),two:$('dualMag').checked,tool:t,art:id(),color:$('aColor').value,color2:$('aSecond').value,flow:val('flow')/100,eta:val('eta'),pattern:$('pattern').selectedIndex,angle:val('axis'),inclination:val('angle'),mm:val('width'),seed:serial,distance:val(t==='spray'?'sprayGap':'gap'),shape:$('magShape').value}
+  return {...powder.settings(),square:!id()&&$('squareDot').checked,kind:val('accent'),two:$('dualMag').checked,tool:t,art:id(),color:$('aColor').value,color2:$('aSecond').value,flow:val('flow')/100,eta:val('eta'),pattern:$('pattern').selectedIndex,angle:val('axis'),inclination:val('angle'),mm:val('width'),seed:serial,distance:val(t==='spray'?'sprayGap':'gap'),shape:$('magShape').value}
  }
  function light(){
   const a=val('lamp')
@@ -101,9 +103,11 @@ export function atelier(api){
   if(!free&&materials[t])$('mat').value=t
   $('magTools').hidden=$('magHeight').hidden=!mag
   $('airGap').hidden=t!=='spray'
+  $('dotShape').hidden=!free||t!=='dot'
   $('patternRow').hidden=!['plate','stencil','sticker',...(free?['stamp','reverse']:[])].includes(t)
   $('orient').hidden=!mag&&!['duo','stamp','reverse','sticker','film','stencil','flower','glass','jewel'].includes(t)
   $('freeActions').hidden=!free
+  powder.refresh()
   $('unmask').disabled=!nail().layer?.reserve
   for(const k of ['gap','sprayGap','axis'])$(k+'Val').textContent=val(k)+(k==='axis'?'°':' mm')
   if(s){
@@ -132,7 +136,14 @@ export function atelier(api){
  $('aCopy').onclick=()=>$('openCopy').click()
  $('recipe').onchange=()=>choose(val('recipe'))
  $('artList').onclick=()=>{browse=true;api.front();api.sync();document.querySelector('aside').scrollTop=0}
- $('mat').onchange=()=>{api.front();api.sync()}
+ $('mat').onchange=()=>{
+  const t=tool()
+  if(t==='glitter'||t==='foil'){
+   $('powderDiameter').value=t==='foil'?.56:.16
+   $('powderCount').value=t==='foil'?45:420
+  }
+  api.front();api.sync()
+ }
  for(const k of ['axis','gap','sprayGap','magShape','aColor'])$(k).oninput=refresh
  function store(a,parts,before,whole){
   clearTimeout(timer);if(!before)api.save()
@@ -241,7 +252,7 @@ export function atelier(api){
   if(t==='jewel')return {part:part(id(),p)}
   const next=operate(nail().layer,t,p);return next&&{next}
  }
- return {refresh,paint,finish,preview,single:()=>['stamp','reverse','sticker','flower','glass','jewel','dot','drop','foil','glue','bloom'].includes(tool()),browsing:()=>browse&&!lock(),open(){browse=!lock()&&(nail().chosen==null||state().done)},tool,params,lock,
+ return {refresh,paint,finish,preview,single:()=>powder.scatter()?powder.single():['stamp','reverse','sticker','flower','glass','jewel','dot','drop','foil','glue','bloom'].includes(tool()),browsing:()=>browse&&!lock(),open(){browse=!lock()&&(nail().chosen==null||state().done)},tool,params,lock,
   capture:()=>({flash,angle:val('lamp')}),
   restore:l=>{if(l){flash=l.flash;$('lamp').value=l.angle;light()}},
   completed:()=>!!state().done,drawable:()=>!(browse&&!lock())&&(!id()||!state().done&&!!state().s?.lines)}

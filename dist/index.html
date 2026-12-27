@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Nail Studio ｜ オリジナルネイルを作る</title><link rel="stylesheet" href="style.css?v=16"><meta name="theme-color" content="#fffcfb"></head>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Nail Studio ｜ オリジナルネイルを作る</title><link rel="stylesheet" href="style.css?v=17"><meta name="theme-color" content="#fffcfb"></head>
 <body><header><div class="logo"><svg viewBox="0 0 38 38" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M18 32C7 30 3 20 5 12c9 2 13 8 13 20Zm2 0c11-2 15-12 13-20-9 2-13 8-13 20ZM13 16C13 10 16 5 19 3c3 2 6 7 6 13M19 11v15"/></svg><span>Nail Studio</span></div>
 <button id="back"><i data-icon="back"></i><span>トップ</span></button><h1 id="place"></h1><button id="workTitle" aria-haspopup="dialog" aria-label="作品の名前を変える"><b id="workName"></b><small id="saved"></small></button>
 <div class="tools"><button id="moreToggle" aria-label="その他のメニュー" aria-expanded="false" aria-controls="more"><i data-icon="more"></i></button><div id="more"><button id="helpOpen" aria-haspopup="dialog"><i data-icon="help"></i>使い方</button><button id="reset"><i data-icon="reset"></i>最初に戻す</button></div><button id="openShoot" class="primary" aria-haspopup="dialog" aria-label="仕上がりを撮影"><i data-icon="camera"></i>撮影</button></div></header>
@@ -73,6 +73,22 @@
 <small id="aStatus" role="status"></small>
 <div class="artTop"><button id="artList">一覧</button><select id="recipe" aria-label="アートを選択"></select><button id="sample">見本を試す</button></div>
 <div class="artTop"><select id="mat" aria-label="素材・道具"></select><label>色<input type="color" id="aColor" value="#ffdcb2"></label><label>副色<input id="aSecond" type="color" value="#813466"></label></div>
+<div class="line" id="dotShape" hidden><label><input type="checkbox" id="squareDot"> 四角いドット</label></div>
+<div id="powderPanel" hidden>
+<div class="line"><label for="powderZone">範囲</label><select id="powderZone"><option value="brush">筆でなぞる</option><option value="lasso">囲って塗る</option><option value="all">爪全体から選ぶ</option><option value="legacy">従来の塗り方</option></select></div>
+<div id="powderParams">
+<div class="line"><label for="powderDirection">濃い側</label><select id="powderDirection"><option value="even">均一</option><option value="tip">先端</option><option value="root">根元</option><option value="left">先端の左側</option><option value="right">先端の右側</option></select></div>
+<div class="line"><label for="powderFade">薄れる距離</label><input type="range" min="5" max="100" step="1" value="50" id="powderFade"><output for="powderFade"></output></div>
+<div class="line"><label for="powderDiameter">粒の直径</label><input type="range" min=".06" max="1.2" step=".01" value=".16" id="powderDiameter"><output for="powderDiameter"></output></div>
+<div class="line"><label for="powderCount">粒の数</label><input type="range" min="1" max="3000" step="1" value="420" id="powderCount"><output for="powderCount"></output></div>
+<div class="line"><label for="powderMix">副色の割合</label><input type="range" min="0" max="100" value="20" id="powderMix"><output for="powderMix"></output></div>
+<div class="line"><label for="powderStrength">強さ</label><input type="range" min="1" max="100" value="85" id="powderStrength"><output for="powderStrength"></output></div>
+<p id="powderHint"></p><button id="powderPlace" class="primary" hidden>重ねる</button>
+</div></div>
+<div id="powderLayers" hidden>
+<div class="line"><label for="powderLayer">光の層</label><select id="powderLayer"></select></div>
+<div class="line"><button id="powderRecall">設定を読む</button><button id="powderEdit">設定を反映</button><button id="powderRemove">層を消す</button></div>
+</div>
 <label id="dualRow"><input type="checkbox" id="dualMag"> 色と副色で縦ぼかしを作る</label><div class="artTop" id="magTools"><select id="magShape" aria-label="磁石の形"><option value="bar">棒磁石</option><option value="round">丸磁石</option><option value="horseshoe">馬蹄形</option></select><button id="reflow">粒子を戻す</button></div>
 <div class="line" id="accentRow" hidden><label for="accent">主役の飾り</label><select id="accent"></select></div><div class="line" id="patternRow"><label for="pattern">図柄</label><select id="pattern"><option>花</option><option>蝶</option><option>結晶</option></select></div>
 <div class="line" id="magHeight"><label for="gap">距離</label><input type="range" id="gap" min="0" max="15" step="0.5" value="2"><output id="gapVal"></output></div>
@@ -85,10 +101,36 @@
 <div id="jPalette" class="row"></div>
 <div class="line"><label for="jSize">サイズ</label><input id="jSize" type="range" min=".5" max="7" step=".1" value="2"><output id="jSizeOut"></output></div>
 <div class="line"><label for="jAngle">回転</label><input id="jAngle" type="range" min="-180" max="180" step="5" value="0"><output id="jAngleOut"></output></div>
+<section id="reliefTools" hidden aria-label="立体の部分編集">
+<div class="line"><label for="reliefMember">部分編集</label><select id="reliefMember"></select><input type="color" id="reliefColor" aria-label="この部分の色"></div>
+<div class="line"><label for="relief-bend">反り</label><input type="range" id="relief-bend"><output for="relief-bend"></output></div>
+<div class="line"><label for="relief-base">付け根</label><input type="range" id="relief-base"><output for="relief-base"></output></div>
+<div class="line"><label for="relief-width">太さ</label><input type="range" id="relief-width"><output for="relief-width"></output></div>
+<div class="line"><label for="relief-turn">向き</label><input type="range" id="relief-turn" min="-180" max="180"><output for="relief-turn"></output></div>
+<div class="line"><label for="relief-x">左右</label><input type="range" id="relief-x" min="-40" max="40"><output for="relief-x"></output></div>
+<div class="line"><label for="relief-y">上下</label><input type="range" id="relief-y" min="-40" max="40"><output for="relief-y"></output></div>
+<div class="line"><button id="reliefFlip" hidden>上下を入れ替える</button><button id="reliefReset">この部分を戻す</button><button id="reliefDelete" hidden>この線を外す</button></div>
+<details id="reliefDraw"><summary>立体の線を描き足す</summary>
+<p>円の中をなぞります。線は飾りと一緒に動きます。部分編集で線を選ぶと、1本ずつ直せます。</p>
+<label id="reliefRedraw"><input type="checkbox" id="reliefOverwrite"> 選んだ線を描き直す</label>
+<canvas id="reliefPad" width="320" height="320" aria-label="立体の線を描く"></canvas>
+</details>
+</section>
+<div class="line"><button id="jMix">色を作る</button><output id="jColor"></output></div>
+<div id="jGlass" hidden>
+<div id="jOpacity" class="line" aria-label="石の透明度"></div>
+<div class="line"><label for="jClarity">透け方</label><input id="jClarity" type="range" min="0" max="100" value="0"><output id="jClarityOut"></output></div>
+<div class="line"><label for="jShine">反射</label><input id="jShine" type="range" min="0" max="100" value="70"><output id="jShineOut"></output></div>
+</div>
+<div class="line" id="jStackRow" hidden>
+<button id="jStack">上に置く</button><button id="jMount" hidden>重ねて固定</button><button id="jCancelMount" hidden>やめる</button><button id="jPartner" hidden></button>
+<span id="jStackNote" role="status"></span>
+</div>
 <div class="line"><button id="jPrevious">前のパーツ</button><button id="jNext">次のパーツ</button><button id="jNew">選択を外す</button></div>
 <div class="line" id="jLineRow"><select id="jLine" aria-label="並べ方"></select><select id="jGap" aria-label="すき間"><option value=".985">すき間なし</option><option value="1.15">少しあける</option><option value="1.6">広くあける</option></select><button id="jRow">まとめて並べる</button></div>
 <div class="line" id="jClearRow"><button id="jClear">全部外す</button></div>
 <p>爪の上の薄いパーツは見本です。サイズ・回転・色を決めてから置けます。置いたパーツは、押したまま動かせます。何もない所を押すと、次の見本に戻ります。</p>
+<p>カット石・スクエア・しずく・オーバルは、透け方と反射を変えられます。飾りを選んで「上に置く」を押すと、その中央に別の飾りを重ねられます。</p>
 </div>
 <div id="paintKit">
 <div id="inkRow"><div id="inks" aria-label="筆の色"></div><button id="ink"><span></span>色を作る</button><button id="pick" aria-pressed="false" aria-label="爪の上の色を使う">爪から色</button></div>
@@ -122,6 +164,15 @@
 <p class="small">「位置合わせ」の間は塗らずに道具を動かせます。「ここから描く」を押すと、合わせた位置から始められます。指で触れるときは、指の少し上にある照準が道具の当たる位置です。</p></details>
 <div id="style">
 <p id="mixed" role="status" hidden>指ごとに違います。選ぶと5本とも同じになります。</p>
+<section id="tipFit" hidden>
+<div class="seg" id="fitTabs" aria-label="チップの使い方"><button id="fitHand">手用</button><button id="fitLoose">爪だけで調整</button></div>
+<div id="tipControls" hidden>
+<div class="line"><label for="tipWidth">幅</label><input id="tipWidth" type="range" min="5" max="22" step=".1"><output id="tipWidthOut"></output></div>
+<div class="line"><label for="tipLength">全長</label><input id="tipLength" type="range" min="4" max="56" step=".1"><output id="tipLengthOut"></output></div>
+<div class="line"><label for="tipRound">角の丸み</label><input id="tipRound" type="range" min="0" max="100" step="1"><output id="tipRoundOut"></output></div>
+<button class="wide" id="fitWide">足用の幅広チップにそろえる（5本）</button>
+<p class="small" id="fitHint">指の名前で1枚ずつ選べます。撮影で5枚を確認できます。手用と爪だけの作品は別々に残ります。</p>
+<p class="small" role="status" id="fitWarning"></p></div></section>
 <div id="wear" class="seg" aria-label="土台"><button>自爪</button><button class="on">付け爪</button></div>
 <p id="naturalNote" class="small">自爪のままでも、色・描く・アート・シール・パーツ・仕上げで飾れます。形や長さを変えるときは「付け爪」を選びます。</p>
 <section id="config"><div class="line"><h2>爪の形</h2><output id="desc"></output></div><div id="shapeTabs" class="seg" aria-label="形のグループ"><button>基本の形</button><button>派生形・立体形</button></div><div id="shapes" class="row"></div><p id="formNote" class="small"></p>
@@ -183,4 +234,4 @@
 <h2>光の当たり方</h2><div id="shotAngle"></div>
 <h2>背景</h2><div id="tones"></div>
 </div><div class="shotSave"><a id="saveShot" download>写真を保存</a><button id="shareShot" hidden>写真に入れる・送る</button></div></div></dialog>
-<script src="./studio.js?v=16"></script></body></html>
+<script src="./studio.js?v=17"></script></body></html>

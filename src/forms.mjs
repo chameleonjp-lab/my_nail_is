@@ -29,7 +29,9 @@ export function edge(j,x,L,W,E){
   .40*s*a**1.65,.56*s*a,.53*s*a,.54*s*(1-Math.sqrt(q)),.30*s*a**1.3,
   .46*s*(1-Math.sqrt(q)),.36*s*(1-Math.sqrt(q)),.76*s*a,.09*s*a**8,.035*a**12][j]
 }
+import {looseSurface} from './tip-size.mjs'
 export function surface(p,j,E,x,t,cap=true){
+ if(cap&&p.tipSize)return looseSurface(p.tipSize,x,t)
  const {L,W,R}=p;
  const root=(1-Math.sqrt(Math.max(0,1-x*x)))*W*.24+(cap?.16:0)
  const end=cap?edge(j,x,L,W,E):L+E-W*.235*(1-Math.sqrt(Math.max(0,1-x*x)))
@@ -71,7 +73,7 @@ export function shape(p,j=2,E=.6,cap=true){
     let [X,y,z]=surface(p,j,E,x,t,cap);
     const rim=sm(Math.min((1-Math.abs(x))*13,t*23,(1-t)*24)), top=th*(.54+.46*sm(t*6))+.21*Math.sin(Math.PI*t)*(1-x*x)-.084*(1-rim)
     z+=layer?.032*(1-rim):top;
-    v.push([X,y,z]);uv.push([x*.5+.5,1-t])
+    v.push([X,y,z]);uv.push(p.tipSize&&cap?[x*.5+.5,1-y/p.tipSize.length]:[x*.5+.5,1-t])
     c.push(cap?[.50,.069,.107]:bare(p,x,t,y))
     const a=v.length-1
     if(i&&k){const b=a-1,d=a-N-1,e=d-1;f.push(...(layer?[[e,a,d],[e,b,a]]:[[e,d,a],[e,a,b]]))}

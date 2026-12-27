@@ -32,3 +32,25 @@ await lib.copy('a',{id:'c',name:'写し',updated:3});assert.equal((await lib.rea
 await assert.rejects(lib.copy('zz',{id:'d'}))
 await lib.remove('a');assert.equal(await lib.read('a'),undefined);assert.equal((await lib.list()).length,2)
 assert.equal(nextName([]),'作品 1');assert.equal(nextName([{name:'作品 4'},{name:'夏'}]),'作品 5')
+
+// Binary image payloads survive WebKit stores that reject Blob/File. Old Blob
+// records still decode through the same canvas and thumbnail readers.
+const pixels=Uint8Array.of(9,74,36,15,193,57)
+const png=new Blob([pixels],{type:'image/png'})
+const baked=await pack(canvas('picture'),async()=>png)
+assert(baked.$canvas instanceof Uint8Array)
+for(const data of [baked,{...baked,$canvas:png}]){
+ const opened=await unpack(structuredClone(data),async image=>{
+  assert.equal(image.type,'image/png')
+  assert.deepEqual(new Uint8Array(await image.arrayBuffer()),pixels)
+  return canvas('decoded')
+ })
+ assert.equal(opened.picture,'picture')
+}
+const preview=new Blob([pixels],{type:'image/jpeg'})
+await lib.patch('b',{thumb:preview})
+const row=(await lib.list()).find(w=>w.id==='b')
+assert.equal(row.thumb.type,'image/jpeg')
+assert.deepEqual(new Uint8Array(await row.thumb.arrayBuffer()),pixels)
+await lib.write(row,stored)
+assert.equal((await lib.list()).find(w=>w.id==='b').thumb.type,'image/jpeg')

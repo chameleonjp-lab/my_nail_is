@@ -1,4 +1,5 @@
 // Build this test with the same Three.js and esbuild as the studio.
+import './relocation.mjs'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {shape} from '../src/forms.mjs'
@@ -33,7 +34,10 @@ for(let t=0;t<9;t++){
  }
  release(device)
 }
-assert.equal(types.length,18)
+// Saved pieces use the index as their kind. Keep the original order intact.
+assert.deepEqual(types.slice(0,18),['パール','丸ビーズ','カット石','スクエア','しずく','オーバル','スタッズ','フレーム','ハート','星','月','花','リボン','蝶','葉','チェーン','クロス','結晶'])
+assert.deepEqual(types.slice(18),['八重花','結び','編み目','動物','立体線'])
+assert.equal(defaults.length,types.length)
 for(const p of [...L,...R])for(const E of [7,40]){
  const {v,uv,f}=shape(p,E===7?5:6,E)
  const g=new T.BufferGeometry()
@@ -42,7 +46,7 @@ for(const p of [...L,...R])for(const E of [7,40]){
  const nail=new T.Mesh(g,new T.MeshBasicMaterial())
  const parts=types.map((type,kind)=>({kind,size:defaults[kind],angle:0,color:colorFor(kind),u:.5,v:.5}))
  decorateNail(nail,parts)
- assert.equal(nail.children.length,18)
+ assert.equal(nail.children.length,types.length)
  for(const [k,obj] of nail.children.entries()){
    const part=parts[k]
    assert.equal(obj.userData.index,k);assert.ok(obj.children.length>0)

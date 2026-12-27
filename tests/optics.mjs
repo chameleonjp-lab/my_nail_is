@@ -76,6 +76,62 @@ function brightCentre(tilt){
 const displacement=Math.abs(brightCentre(-.42)-brightCentre(.42))
 assert(displacement>12);assert.deepEqual(saved,fix.field)
 console.log('Tilt band displacement (896 px texture)',displacement)
+// Refine a cured band without changing the underlying orientation field.
+const band={profile:'line',width:1.35,strength:1.1}
+const set=(state,options)=>optical(state,'band',{band:options})
+assert.equal(set(base,band),base)
+assert.equal(set(fix,{profile:'bad'}),fix)
+const wet=optical(base,'magnet',{angle:27,distance:2,band})
+const locked=optical(wet,'cure')
+assert.deepEqual(locked,set(fix,band))
+assert.equal(locked.field,wet.field)
+assert.equal(locked.band,wet.band)
+assert.deepEqual(optical(wet,'reset'),base)
+assert.deepEqual(set(locked,{profile:'original'}),fix)
+assert.deepEqual(set(locked,{...band,width:0,strength:10}).band,{profile:'line',width:.4,strength:2})
+assert.equal(set(locked,band),locked)
+const energy=(profile,width,strength)=>{
+ const next=set(fix,{profile,width,strength})
+ assert.equal(next.field,fix.field)
+ assert.equal(next.ink,fix.ink)
+ syncOptics(m,next)
+ assert.deepEqual(sh.uniforms.nailBand.value.slice(1),[width,strength])
+ let sum=0
+ for(let y=12;y<890;y+=9)for(let x=18;x<500;x+=17){
+  const pixel=m.userData.opticalCPU(x,y,68,104,115,e)
+  assert(pixel.every(Number.isFinite))
+  sum+=pixel[0]
+ }
+ return sum
+}
+const summary={},totals=new Set()
+for(const profile of ['line','center','veil','arc']){
+ const dark=energy(profile,1.5,0)
+ const thin=energy(profile,.6,1)-dark
+ const broad=energy(profile,2.4,1)-dark
+ const full=energy(profile,2.4,2)-dark
+ assert(thin>0&&broad>thin*1.3)
+ assert(full>broad*1.2&&full<=broad*2+.01)
+ totals.add(Math.round(full))
+ const shift=Math.abs(brightCentre(.43)-brightCentre(-.43))
+ assert(shift>10)
+ summary[profile]={widthRatio:+(broad/thin).toFixed(2),shift:Math.round(shift)}
+}
+assert.equal(totals.size,4)
+const overlay=a=>optical(locked,'paint',{kind:'clear',soft:true,mask:new Uint8Array(256*448).fill(a)})
+const through=[0,65,128,154,155,192,255].map(a=>{
+ const masked=overlay(a)
+ return masked.field.reduce((sum,v,i)=>sum+(i%4===3&&masked.ink[i]===1?v:0),0)
+})
+assert(through.every((v,i)=>!i||v<through[i-1]))
+assert(through[3]-through[4]<through[0]*.02)
+assert.deepEqual(overlay(128).ink,locked.ink)
+syncOptics(m,set(fix,{profile:'center',width:2,strength:2}))
+for(let y=8;y<880;y+=6)assert(m.userData.opticalCPU(256,y,251,245,241,e).every(v=>v<255))
+assert.deepEqual(saved,fix.field)
+console.log('Cured light profiles',summary)
+syncOptics(m,fix)
+assert.equal(sh.uniforms.nailBand.value[0],0)
 syncOptics(m,null);assert.deepEqual(sample(),[76,84,75])
 let released=0
 for(const k of ['nailInk','nailField'])sh.uniforms[k].value.addEventListener('dispose',()=>released++)

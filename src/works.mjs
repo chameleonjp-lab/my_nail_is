@@ -28,7 +28,10 @@ export function pack(value,image){
    if(!packed.has(v))packed.set(v,(async()=>{
     const props={}
     for(const key of Object.keys(v))if(key!=='mask')props[key]=await walk(v[key])
-    return {$canvas:await image(v),w:v.width,h:v.height,props}
+    // Some WebKit stores accept binary arrays but reject Blob/File at commit.
+    // Keep the same encoded PNG and rebuild the Blob when opening a work.
+    const picture=await image(v)
+    return {$canvas:await bytes(picture),w:v.width,h:v.height,props}
    })())
    const job=packed.get(v)
    job.catch(()=>packed.delete(v))
@@ -51,7 +54,7 @@ export function unpack(value,canvas){
   const job=(async()=>{
    if(v.$gzip)return expand(v)
    if(v.$canvas){
-    const el=await canvas(v.$canvas,v.w,v.h)
+    const el=await canvas(picture(v.$canvas,'image/png'),v.w,v.h)
     for(const [key,item] of Object.entries(v.props))if(item!==undefined)el[key]=await walk(item)
     return el
    }
@@ -64,6 +67,9 @@ export function unpack(value,canvas){
  return walk(value)
 }
 export const toBlob=canvas=>new Promise((ok,no)=>canvas.toBlob(b=>b?ok(b):no(Error('画像を作れませんでした')),'image/png'))
+const bytes=async v=>v instanceof Blob?new Uint8Array(await v.arrayBuffer()):v
+const picture=(v,type)=>v instanceof Uint8Array?new Blob([v],{type}):v
+const serialMeta=async m=>m.thumb instanceof Blob?{...m,thumb:await bytes(m.thumb)}:m
 export async function toCanvas(blob,w,h){
  const el=document.createElement('canvas');el.width=w;el.height=h
  const url=URL.createObjectURL(blob),img=new Image()
@@ -98,14 +104,21 @@ export function library(idb=globalThis.indexedDB){
  }
  return {
   lasting:async()=>!!await open(),
-  list:async()=>(await use(['works'],'readonly',s=>s('works').all())).sort((a,b)=>b.updated-a.updated),
+  list:async()=>(await use(['works'],'readonly',s=>s('works').all()))
+   .map(m=>m.thumb instanceof Uint8Array?{...m,thumb:picture(m.thumb,'image/jpeg')}:m).sort((a,b)=>b.updated-a.updated),
   read:id=>use(['designs'],'readonly',s=>s('designs').get(id)),
-  write:(meta,sel)=>use(LISTS,'readwrite',async s=>{await s('works').put(meta);await s('designs').put({id:meta.id,v:1,sel})}),
+  write:async(meta,sel)=>{
+   const row=await serialMeta(meta)
+   return use(LISTS,'readwrite',async s=>{await s('works').put(row);await s('designs').put({id:row.id,v:1,sel})})
+  },
   // With a time, the change is dropped when the work has been saved again since.
-  patch:(id,change,time)=>use(['works'],'readwrite',async s=>{
-   const old=await s('works').get(id)
-   if(old&&(!time||old.updated===time))await s('works').put({...old,...change})
-  }),
+  patch:async(id,change,time)=>{
+   const fields=await serialMeta(change)
+   return use(['works'],'readwrite',async s=>{
+    const old=await s('works').get(id)
+    if(old&&(!time||old.updated===time))await s('works').put({...old,...fields})
+   })
+  },
   copy:(id,next)=>use(LISTS,'readwrite',async s=>{
    const meta=await s('works').get(id),design=await s('designs').get(id)
    if(!meta||!design)throw Error('元の作品がありません')

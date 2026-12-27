@@ -19,13 +19,15 @@ export function softwareRenderer(capture=false){
       c={w:a.width,h:a.height,context:a.getContext('2d',{willReadFrequently:true})};textures.set(m,c)
       const clear=()=>{a.width=0;c.px=null;textures.delete(m);m.removeEventListener('dispose',clear)}
       if(!capture)m.addEventListener('dispose',clear)}
-    c.context.drawImage(img,0,0);c.px=c.context.getImageData(0,0,c.w,c.h).data;c.version=m.version;return c;
+    c.context.clearRect(0,0,c.w,c.h);c.context.drawImage(img,0,0);c.px=c.context.getImageData(0,0,c.w,c.h).data;c.version=m.version;return c;
  }
  const pos=new T.Vector3(),norm=new T.Vector3(),nmat=new T.Matrix3(),bm=new T.Matrix4();
  function draw(mesh,scale,camera){
     let geom=mesh.geometry,at=geom.attributes,N=at.position.count,faces=geom.index?.array;
-    let skin=mesh.isSkinnedMesh,mat=mesh.material,tex=texel(mat.map),wire=mesh.children.some(a=>a.userData.w&&a.visible);
+    let skin=mesh.isSkinnedMesh,mat=mesh.material,wire=mesh.children.some(a=>a.userData.w&&a.visible);
     let rgb=mat.color.clone().convertLinearToSRGB(),vertices=mapped.get(geom),gloss=mat.roughness<.48,thin=mat.transparent,film=mesh.userData.film==='clear';
+    const field=mat.userData.studio?.image,contact=mat.userData.contact,shine=mat.userData.facet??1;
+    const mask=contact&&mat.map.image,tex=mask?{w:mask.width,h:mask.height,px:mask.data}:texel(mat.map)
     if(!vertices){vertices=new Float32Array(N*9);mapped.set(geom,vertices)}
     if(skin)mesh.skeleton.update();
     nmat.getNormalMatrix(mesh.matrixWorld);
@@ -38,9 +40,21 @@ export function softwareRenderer(capture=false){
       }
       pos.applyMatrix4(mesh.matrixWorld);norm.applyNormalMatrix(nmat);
       vertices[j]=W*.5+(pos.x-camera.position.x)*scale;vertices[j+1]=H*.5-(pos.y-camera.position.y)*scale;vertices[j+2]=pos.z;
+      if(field){
+        vertices[j+3]=norm.x;vertices[j+4]=norm.y;vertices[j+8]=norm.z
+        continue
+      }
+      if(contact){
+        vertices[j+5]=at.uv.getX(i)*(tex.w-1);vertices[j+6]=at.uv.getY(i)*(tex.h-1)
+        continue
+      }
       let light=.735+.29*Math.max(-.26,-.47*norm.x+.5*norm.y+.72*norm.z)+.07*Math.max(0,norm.x)+.032*norm.z;
       vertices[j+3]=light;
       vertices[j+4]=Math.pow(Math.max(0,-.31*norm.x+.18*norm.y+.933*norm.z),gloss?68:23)*(gloss?82:9)+Math.pow(Math.max(0,.37*norm.x-.26*norm.y+.89*norm.z),110)*(gloss?49:3)
+      if(mat.userData.facet!=null){
+        const edge=1-Math.abs(norm.z)
+        vertices[j+4]=(vertices[j+4]*1.7+edge*edge*104)*mat.userData.facet
+      }
       if(tex && !skin && gloss && mat.clearcoat){
           const strip=Math.exp(-((norm.x+.255)**2/.00165+(norm.y-.12)**2/.072))
           vertices[j+4]+=strip*93*Math.max(0,norm.z)
@@ -74,7 +88,17 @@ export function softwareRenderer(capture=false){
          let z=s*A[a+2]+t*A[b+2]+u*A[d+2];if(z<=depth[ii])continue;
          let l=s*A[a+3]+t*A[b+3]+u*A[d+3],spec=s*A[a+4]+t*A[b+4]+u*A[d+4],
           r=s*A[a+5]+t*A[b+5]+u*A[d+5],g=s*A[a+6]+t*A[b+6]+u*A[d+6],blue,see=mat.opacity;
-         if(tex){let k=((r+.5|0)+(g+.5|0)*tex.w)*4;r=tex.px[k];g=tex.px[k+1];blue=tex.px[k+2];if(thin)see=tex.px[k+3]/255}
+         if(field){
+          const nz=s*A[a+8]+t*A[b+8]+u*A[d+8],q=(field.width-1)/2,scale=q/(Math.sqrt(l*l+spec*spec+nz*nz)||1)
+          const k=(Math.round(q+l*scale)+field.width*Math.round(q+spec*scale))*4
+          r=rgb.r*field.data[k]*255/120;g=rgb.g*field.data[k+1]*255/120;blue=rgb.b*field.data[k+2]*255/120
+          l=1;spec=field.data[k+3]*shine
+         }else if(contact){
+          const ix=Math.min(tex.w-1,Math.max(0,Math.round(r))),iy=Math.min(tex.h-1,Math.max(0,Math.round(g)))
+          see*=tex.px[(ix+iy*tex.w)*4+3]/255
+          if(!see)continue
+          r=255*rgb.r;g=255*rgb.g;blue=255*rgb.b;l=1;spec=0
+         }else if(tex){let k=((r+.5|0)+(g+.5|0)*tex.w)*4;r=tex.px[k];g=tex.px[k+1];blue=tex.px[k+2];if(thin)see=tex.px[k+3]/255}
          else blue=s*A[a+7]+t*A[b+7]+u*A[d+7];
          if(mat.userData.opticalCPU)[r,g,blue]=mat.userData.opticalCPU((s*A[a+5]+t*A[b+5]+u*A[d+5])*511/(tex.w-1),(s*A[a+6]+t*A[b+6]+u*A[d+6])*895/(tex.h-1),r,g,blue,mesh.matrixWorld.elements)
          if(!thin)depth[ii]=z;

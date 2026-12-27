@@ -30,11 +30,25 @@ export function photoRig(root,spec,side){
 }
 function copyPart(original){
  const n=original.isMesh?new T.Mesh(original.geometry,original.material):new T.Group()
+ if(original.userData.film)n.userData.film=original.userData.film
  n.renderOrder=original.renderOrder;n.position.copy(original.position);n.quaternion.copy(original.quaternion);n.scale.copy(original.scale)
  for(const child of original.children)if(!child.userData.w&&!child.userData.guide&&!child.userData.covered&&child.visible)n.add(copyPart(child))
  return n
 }
 export function compose(h,designs,style,id,rotation=0){
+ if(designs.some(m=>m?.userData.loose)){
+  const group=new T.Group(),bounds=new T.Box3(),tips=[]
+  let x=0
+  designs.forEach((mesh,j)=>{
+   if(!mesh||style===4&&j!==id)return
+   const n=copyPart(mesh),b=new T.Box3().setFromObject(n,true),size=b.getSize(point())
+   n.position.copy(b.getCenter(point())).negate()
+   n.position.x+=x+size.x/2;x+=size.x+.003
+   n.rotation.y=rad*(rotation+(style===3?55:style===8?180:0))
+   group.add(n);tips.push(n);bounds.expandByObject(n,true)
+  })
+  return {group,bounds,tips}
+ }
  const {skin,model,nails,side}=h.photo
  const sign=side==='R'?1:-1
  const group=new T.Group()

@@ -2,6 +2,7 @@ import {types} from './jewels.js'
 import {info,operate,track,materials,part,demoArt,copy} from './art.js'
 import {optical,lighting,syncOptics} from './optics.js'
 import {arts} from './service.mjs'
+import {powderDesk} from './powder-ui.js'
 const $=k=>document.getElementById(k),val=k=>+$(k).value
 export function atelier(api){
  let timer,flash=false,token='',serial=0,browse=false
@@ -13,8 +14,38 @@ export function atelier(api){
  const msg=t=>$('aStatus').textContent=t
  // What went wrong is also shown beside the nail, where the eyes are.
  const fail=t=>{msg(t);api.note(t)}
+ const powder=powderDesk({free:()=>!id(),tool,nail,params,commit:store,sync:api.sync,fail})
+ const bandRead=()=>({profile:$('bandProfile').value,width:val('bandWidth')/100,strength:val('bandStrength')/100})
+ let bandKey,shownBand
+ function bandLabels(){
+  for(const key of ['bandWidth','bandStrength'])$(key).nextElementSibling.textContent=val(key)+'%'
+ }
+ function showBand(){
+  const band=nail().layer?.optics?.band
+  if(bandKey!==api.key()||shownBand!==band){
+   bandKey=api.key();shownBand=band
+   $('bandProfile').value=band?.profile||'original'
+   $('bandWidth').value=Math.round(100*(band?.width??1.5))
+   $('bandStrength').value=Math.round(100*(band?.strength??1))
+  }
+  bandLabels()
+ }
+ for(const key of ['bandWidth','bandStrength'])$(key).oninput=()=>{
+  if($('bandProfile').value==='original')$('bandProfile').value='line'
+  bandLabels()
+ }
+ function applyBand(reset){
+  if(id()||tool()!=='magnet')return
+  if(reset){$('bandProfile').value='original';$('bandWidth').value=150;$('bandStrength').value=100;bandLabels()}
+  const next=operate(nail().layer,'band',{band:bandRead()})
+  if(!next){fail(nail().layer?.optics?.band||$('bandProfile').value==='original'?'すでに同じ設定です。':'まず磁石を爪に当ててください。');return}
+  delete next.progress
+  store(next,null,false,true)
+ }
+ $('bandApply').onclick=()=>applyBand(false)
+ $('bandReset').onclick=()=>applyBand(true)
  function params(t){
-  return {kind:val('accent'),two:$('dualMag').checked,tool:t,art:id(),color:$('aColor').value,color2:$('aSecond').value,flow:val('flow')/100,eta:val('eta'),pattern:$('pattern').selectedIndex,angle:val('axis'),inclination:val('angle'),mm:val('width'),seed:serial,distance:val(t==='spray'?'sprayGap':'gap'),shape:$('magShape').value}
+  return {...powder.settings(),band:!id()&&t==='magnet'?bandRead():undefined,square:!id()&&$('squareDot').checked,kind:val('accent'),two:$('dualMag').checked,tool:t,art:id(),color:$('aColor').value,color2:$('aSecond').value,flow:val('flow')/100,eta:val('eta'),pattern:$('pattern').selectedIndex,angle:val('axis'),inclination:val('angle'),mm:val('width'),seed:serial,distance:val(t==='spray'?'sprayGap':'gap'),shape:$('magShape').value}
  }
  function light(){
   const a=val('lamp')
@@ -100,10 +131,14 @@ export function atelier(api){
   $('mat').hidden=!free&&!materials[t];$('mat').disabled=!free
   if(!free&&materials[t])$('mat').value=t
   $('magTools').hidden=$('magHeight').hidden=!mag
+  $('bandPanel').hidden=!mag||!free
+  if(free&&mag)showBand()
   $('airGap').hidden=t!=='spray'
+  $('dotShape').hidden=!free||t!=='dot'
   $('patternRow').hidden=!['plate','stencil','sticker',...(free?['stamp','reverse']:[])].includes(t)
   $('orient').hidden=!mag&&!['duo','stamp','reverse','sticker','film','stencil','flower','glass','jewel'].includes(t)
   $('freeActions').hidden=!free
+  powder.refresh()
   $('unmask').disabled=!nail().layer?.reserve
   for(const k of ['gap','sprayGap','axis'])$(k+'Val').textContent=val(k)+(k==='axis'?'°':' mm')
   if(s){
@@ -115,7 +150,7 @@ export function atelier(api){
   }
   const ended=done&&!lock()&&!free
   $('aCopy').hidden=!ended;$('aStep').classList.toggle('primary',!ended)
-  msg(mag?'磁石を動かします。距離0では接触するため停止します。':free?'素材を選んで爪をなぞります。磁石は固める前の磁性ジェルにだけ反応します。':arts[id()][4])
+  msg(mag?(free?'硬化前は磁石で粒を動かせます。硬化後も「今の帯に反映」で光の形を調整できます。':'磁石を動かします。距離0では接触するため停止します。'):free?'素材を選んで爪をなぞります。磁石は固める前の磁性ジェルにだけ反応します。':arts[id()][4])
   api.render()
  }
  function choose(v){
@@ -132,7 +167,14 @@ export function atelier(api){
  $('aCopy').onclick=()=>$('openCopy').click()
  $('recipe').onchange=()=>choose(val('recipe'))
  $('artList').onclick=()=>{browse=true;api.front();api.sync();document.querySelector('aside').scrollTop=0}
- $('mat').onchange=()=>{api.front();api.sync()}
+ $('mat').onchange=()=>{
+  const t=tool()
+  if(t==='glitter'||t==='foil'){
+   $('powderDiameter').value=t==='foil'?.56:.16
+   $('powderCount').value=t==='foil'?45:420
+  }
+  api.front();api.sync()
+ }
  for(const k of ['axis','gap','sprayGap','magShape','aColor'])$(k).oninput=refresh
  function store(a,parts,before,whole){
   clearTimeout(timer);if(!before)api.save()
@@ -203,7 +245,7 @@ export function atelier(api){
    str.revision=str.version
    if(!next)return
    const mat=api.solo().material,tx=mat.map,c=tx.image.getContext('2d')
-   c.clearRect(0,0,512,896);c.drawImage(str.base,0,0);c.drawImage(next,0,0);api.over(c,a,next);tx.needsUpdate=true
+   c.clearRect(0,0,512,896);c.drawImage(str.base,0,0);api.previewInk(c,next);api.over(c,a,next);tx.needsUpdate=true
    syncOptics(mat,api.veil(next.optics));api.render()
   })
  }
@@ -241,7 +283,7 @@ export function atelier(api){
   if(t==='jewel')return {part:part(id(),p)}
   const next=operate(nail().layer,t,p);return next&&{next}
  }
- return {refresh,paint,finish,preview,single:()=>['stamp','reverse','sticker','flower','glass','jewel','dot','drop','foil','glue','bloom'].includes(tool()),browsing:()=>browse&&!lock(),open(){browse=!lock()&&(nail().chosen==null||state().done)},tool,params,lock,
+ return {refresh,paint,finish,preview,single:()=>powder.scatter()?powder.single():['stamp','reverse','sticker','flower','glass','jewel','dot','drop','foil','glue','bloom'].includes(tool()),browsing:()=>browse&&!lock(),open(){browse=!lock()&&(nail().chosen==null||state().done)},tool,params,lock,
   capture:()=>({flash,angle:val('lamp')}),
   restore:l=>{if(l){flash=l.flash;$('lamp').value=l.angle;light()}},
   completed:()=>!!state().done,drawable:()=>!(browse&&!lock())&&(!id()||!state().done&&!!state().s?.lines)}

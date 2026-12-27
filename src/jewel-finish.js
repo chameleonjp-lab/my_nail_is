@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {FACE_COUNT} from './contact.mjs'
-import {holds} from './outline.mjs'
+import {holds,oval} from './outline.mjs'
 
 // Look up the studio lights by the visible surface normal, in camera space.
 // Both renderers use the same reflection field. RGB scales the pigment, A is
@@ -20,26 +20,43 @@ function studio(finish){
   const kick=bell((u-.61)/.085)*bell((v+.17)/.39)
   const edge=bell((z-.32)/.11)
   let l,r=0,b=0,s
+  // A narrow, bright window inside a broader reflection keeps an enamel
+  // surface luminous without washing out its curvature on pale colours.
+  const window=bell((u+.405)/.061)*bell((v-.17)/.092)
   if(finish==='pearl'){
-   const shell=bell((z-.55)/.23)
-   l=.5+.46*fill+.16*z-.17*shell+.15*edge
-   r=.12*shell+.08*bell((v+.63)/.23)
-   b=.17*(1-fill)+.1*edge
-   s=.78*main+.3*strip+.21*kick+.22*edge+.13*bell((v+.62)/.16)
+   const shell=bell((z-.55)/.21),bounce=bell((v+.64)/.18)
+   l=.48+.35*fill+.16*z-.12*shell+.13*edge+.08*bounce
+   r=.07*shell+.08*bounce
+   b=.09*(1-fill)+.06*edge+.045*bell((u-.42)/.23)
+   s=.22*main+.78*window+.12*strip+.14*kick+.14*edge+.12*bounce
+   s+=.24*bell((u+.28)/.033)*bell((v-.24)/.055)
+  }else if(finish==='satin'){
+   const thread=bell((v-.26)/.085)
+   l=.34+.61*fill+.18*edge+.16*bell((u+.35)/.32)-.24*bell((v+.19)/.14)
+   r=.03*(1-fill)
+   s=.23*main+.32*strip+.38*kick+.19*edge+.24*thread+.23*window
   }else if(finish==='crystal'){
-   const flash=bell((v+.38)/.106)*bell((u-.22)/.43)
-   l=.29+.66*fill+.44*bell((v+.42)/.20)+.39*bell((u-.39)/.14)-.3*bell((u+.15)/.09)
-   b=.16*(1-fill)
-   const window=bell((x+.48)/.115)*bell((y-.02)/.215)
-   s=.85*main+.95*strip+.7*kick+.43*edge+.7*flash+.3*(1-z)+.91*window
+   // Return from the lower cuts. Cool reflected sky and warm dark cards
+   // alternate across the crown. Offset the colour channels at the edge
+   // of a white strip, leaving the transmitted colour under user control.
+   const band=(t,w)=>bell((u-t)/w)
+   const skylight=band(-.36,.13)*bell((v-.16)/.61)
+   const slot=bell((v-.16)/.068)*bell((u-.35)/.47)
+   const bounce=bell((v+.4)/.081)*bell((u-.04)/.62)
+   const dark=bell((v+.18)/.082)+.86*band(.22,.086)
+   l=Math.max(.135,.40+.35*fill+.49*band(.47,.112)+.32*skylight+.36*bounce-.43*dark)
+   r=.075*bounce+.19*band(-.29,.041)
+   b=.09*(1-fill)+.24*band(-.45,.039)+.12*slot
+   s=.2*main+.91*strip+.58*kick+.84*slot+.58*bounce+.12*edge+.35*skylight
   }else{
-   const horizon=bell((v+.19)/.115)
-   l=.38+.53*fill+.42*bell((u+.35)/.25)+.69*bell((v+.52)/.22)-.49*horizon
-   l+=.32*edge-.35*bell((u-.27)/.1)
-   l=Math.max(.19,l)
-   r=.10*(1-fill)
-   b=.05*fill
-   s=.47*main+.88*strip+.82*kick+.54*edge+.56*bell((v-.23)/.058)*bell(u/.67)
+   const horizon=bell((v+.19)/.105),bounce=bell((v+.49)/.176)
+   l=.27+.51*fill+.27*bell((u+.35)/.25)+.61*bounce-.53*horizon
+   l+=.38*edge-.34*bell((u-.27)/.088)
+   l=Math.max(.13,l)
+   r=.08*(1-fill)
+   b=.035*fill
+   s=.31*main+.51*strip+.68*kick+.38*edge+.43*bell((v-.23)/.049)*bell(u/.67)
+   s+=.46*window+.34*bell((v+.59)/.037)*bell((u-.21)/.55)
   }
   const k=(j*size+i)*4
   pixels[k]=120*(l+r);pixels[k+1]=120*l;pixels[k+2]=120*(l+b);pixels[k+3]=255*s
@@ -83,25 +100,42 @@ export function polish(mesh,finish){
 // Diffuse contact shadow. Blur the existing footprint, including the hole
 // in a frame. Keep the small mask shared across sizes and colours.
 const masks=new Map()
-function mask(kind,plans){
- if(masks.has(kind))return masks.get(kind)
+function mask(part,plans){
+ const {kind,relief}=part,key=kind===21&&relief.body?'body':kind
+ if(masks.has(key))return masks.get(key)
+ // The round working area for editing relief strokes would cast an opaque
+ // disc. Use small footprints under the actual folds and petals instead.
+ if(kind===18)plans=Array.from({length:5},(_,i)=>{
+  const a=Math.PI/2+i*2*Math.PI/5
+  return {edge:oval(.265*Math.cos(a),.265*Math.sin(a),.209,.151,a)}
+ })
+ if(kind===19)plans=[-1,1].flatMap(side=>[
+  {edge:oval(side*.214,.11,.224,.119,side*.28)},
+  {edge:oval(side*.131,-.235,.18,.062,-side*.83)}
+ ])
+ if(kind===20)plans=[{edge:oval(0,0,.138,.455)},...[-1,1].map(s=>({edge:oval(s*.237,0,.067,.445)}))]
+ if(kind===21)plans=relief.body?[{edge:oval(-.205,.065,.23,.235)},{edge:oval(.105,0,.357,.24)}]:[{edge:oval(0,0,.384,.389)}]
  const side=64,alpha=new Float32Array(side*side),tmp=alpha.slice()
  for(let y=0;y<side;y++)for(let x=0;x<side;x++){
-  const p=[(x-32)/42-.032,(y-32)/42+.061]
+  const p=[(x-31.5)/42,(y-31.5)/42]
   if(plans.some(o=>holds(o.edge,p)&&!(o.hole&&holds(o.hole,p)))&&(kind!==1||Math.hypot(...p)>.165))alpha[y*side+x]=1
  }
  const blur=(src,dst,d)=>{
   for(let i=0;i<src.length;i++)dst[i]=((src[i-2*d]||0)+2*(src[i-d]||0)+3*src[i]+2*(src[i+d]||0)+(src[i+2*d]||0))/9
  }
+ // Contact stays tight and nearly centred. Only the soft cast shadow
+ // spreads towards the side opposite the key light.
+ blur(alpha,tmp,1);blur(tmp,alpha,side)
+ const contact=alpha.slice()
  for(let i=0;i<5;i++){blur(alpha,tmp,1);blur(tmp,alpha,side)}
  const data=new Uint8Array(side*side*4)
  for(let i=0;i<alpha.length;i++){
   data[i*4]=data[i*4+1]=data[i*4+2]=255
-  data[i*4+3]=Math.round(95*alpha[i])
+  data[i*4+3]=Math.round(67*contact[i]+73*(alpha[i+2*side-1]||0))
  }
  const map=new T.DataTexture(data,side,side)
  map.magFilter=map.minFilter=T.LinearFilter;map.needsUpdate=true
- masks.set(kind,map);return map
+ masks.set(key,map);return map
 }
 
 // A single bounds table per nail keeps the work of placing a row small.
@@ -158,9 +192,9 @@ export function shade(item,geometry,part,plans){
   previous.geometry.dispose();previous.geometry=g
   return
  }
- const material=new T.MeshBasicMaterial({map:mask(part.kind,plans),color:0x260915,transparent:true,depthWrite:false,opacity:1-(part.clarity||0)})
+ const material=new T.MeshBasicMaterial({map:mask(part,plans),color:0x260915,transparent:true,depthWrite:false,opacity:1-(part.clarity||0)})
  material.userData.contact=true
  const shadow=new T.Mesh(g,material)
- shadow.raycast=()=>{};shadow.userData.moving=true;shadow.renderOrder=2.9
+ shadow.raycast=()=>{};shadow.userData.moving=true;shadow.renderOrder=part.kind>=18?.9:2.9
  parent.add(shadow)
 }

@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Nail Studio ｜ オリジナルネイルを作る</title><link rel="stylesheet" href="style.css?v=19"><meta name="theme-color" content="#fffcfb"></head>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Nail Studio ｜ オリジナルネイルを作る</title><link rel="stylesheet" href="style.css?v=20"><link rel="stylesheet" href="film-controls.css?v=20"><meta name="theme-color" content="#fffcfb"></head>
 <body><header><div class="logo"><svg viewBox="0 0 38 38" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M18 32C7 30 3 20 5 12c9 2 13 8 13 20Zm2 0c11-2 15-12 13-20-9 2-13 8-13 20ZM13 16C13 10 16 5 19 3c3 2 6 7 6 13M19 11v15"/></svg><span>Nail Studio</span></div>
 <button id="back"><i data-icon="back"></i><span>トップ</span></button><h1 id="place"></h1><button id="workTitle" aria-haspopup="dialog" aria-label="作品の名前を変える"><b id="workName"></b><small id="saved"></small></button>
 <div class="tools"><button id="moreToggle" aria-label="その他のメニュー" aria-expanded="false" aria-controls="more"><i data-icon="more"></i></button><div id="more"><button id="helpOpen" aria-haspopup="dialog"><i data-icon="help"></i>使い方</button><button id="reset"><i data-icon="reset"></i>最初に戻す</button></div><button id="openShoot" class="primary" aria-haspopup="dialog" aria-label="仕上がりを撮影"><i data-icon="camera"></i>撮影</button></div></header>
@@ -19,7 +19,9 @@
 <h2 id="learnHelp">使い方</h2>
 <button id="startCoach" class="primary wide"><b>さわりながら覚える</b><span>案内に沿って、1つ目の作品を作ります</span></button>
 <div id="helpList" class="help"></div>
-<h2 id="learnSamples">お手本デザイン</h2><p class="pageText">気に入ったものを開くと、作り方を見たり、そのまま手直ししたりできます。</p>
+<h2 id="learnSamples">お手本デザイン</h2><p class="pageText">下地から仕上がりまでを見比べて、好きな段階から作れます。</p>
+<div id="setList"></div>
+<h3>基本のデザイン</h3>
 <div id="sampleList" class="cards"></div>
 <h2 id="learnMore">もっと詳しく</h2>
 <div class="learn"><button id="goDemo"><b>お手本の動きを見る</b><span>チップ装着・ワンカラー・フレンチ・フラワー</span></button><button id="goPractice"><b>施術コースで練習する</b><span>練習用の手で、工程を順番に進めます</span></button><button id="openbook"><b>図鑑で調べる</b><span>形・技術・道具・安全</span></button></div>
@@ -233,6 +235,15 @@
 <form id="workForm" class="copyBody"><input id="workNameInput" type="text" maxlength="30" aria-label="作品の名前" autocomplete="off" enterkeyhint="done"><button class="primary wide">名前を決定</button>
 <div id="workExtra"><button type="button" id="copyWork">複製する</button><button type="button" id="dropWork">削除する</button></div></form></dialog>
 <dialog id="helpDlg" aria-labelledby="helpTitle"><div class="svline svhead"><h2 id="helpTitle">使い方</h2><button id="helpClose">閉じる</button></div><div id="helpBody" class="help"></div></dialog>
+<dialog id="setDialog" aria-labelledby="setTitle">
+<div class="svline svhead"><h2 id="setTitle"></h2><button id="setClose">閉じる</button></div>
+<div class="setBody">
+<div id="setPhoto"></div>
+<div id="setStages" role="group" aria-label="見たい工程や角度を選ぶ"><button>下地</button><button>途中</button><button>完成</button><button>斜め</button></div>
+<p id="setNote" aria-live="polite"></p>
+<button id="setOpen" class="primary wide"></button>
+<p id="setHint" class="small"></p>
+</div></dialog>
 <dialog id="sampleDlg" aria-labelledby="sampleTitle"><div class="svline svhead"><h2 id="sampleTitle"></h2><button id="sampleClose">閉じる</button></div>
 <div class="sampleBody"><div id="samplePicture"></div><div><p id="sampleAbout"></p><h3>作り方</h3><ol id="sampleSteps"></ol><button id="sampleOpen" class="primary wide">開いて手直しする</button><p class="small">手直しすると、新しい作品として保存されます。お手本は変わりません。</p></div></div></dialog>
 <dialog id="copyDlg" aria-labelledby="copyTitle"><div class="svline svhead"><h2 id="copyTitle"></h2><button id="copyClose">閉じる</button></div>
@@ -264,4 +275,4 @@
 <h2>光の当たり方</h2><div id="shotAngle"></div>
 <h2>背景</h2><div id="tones"></div>
 </div><div class="shotSave"><a id="saveShot" download>写真を保存</a><button id="shareShot" hidden>写真に入れる・送る</button></div></div></dialog>
-<script src="./studio.js?v=19"></script></body></html>
+<script src="./studio.js?v=20"></script></body></html>

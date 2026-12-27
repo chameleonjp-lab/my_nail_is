@@ -106,3 +106,58 @@ const html=elements.patternPanel.innerHTML
 const controls=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1])
 assert.equal(new Set(controls).size,controls.length)
 for(const m of html.matchAll(/\bfor="([^"]+)"/g))assert.ok(controls.includes(m[1]))
+
+// A French outline follows the rounded boundary, including after resizing.
+const rim={...band,depth:18,bow:19,lineWidth:1.6,lineColor:'#d6a04c',metal:true}
+for(const rounding of [-100,0,100]){
+ const curved={...rim,rounding}
+ for(const u of [0,.5,1])assert.equal(depthAt(curved,u),depthAt(rim,u))
+ assert.equal(Math.sign(depthAt(curved,.25)-depthAt(rim,.25)),Math.sign(rounding))
+ for(const aspect of [.37,.85,1.3]){
+  const edge=canvas().getContext('2d')
+  ornaments(edge,{band:curved},aspect)
+  for(const u of [.1,.25,.5,.73,.9]){
+   const v=depthAt(curved,u)
+   assert(px(edge,u,v)[3]>200)
+   for(const delta of [-.05,.05])assert.equal(px(edge,u,v+delta)[3],0)
+  }
+ }
+}
+const dotted={...band,dots:true,depth:18,bow:10,rounding:-30,columns:6,rows:2,size:5}
+const almond={j:5,E:7,cap:true,band:dotted},spec={W:11,L:13,R:10}
+const texture=s=>{
+ const ctx=canvas().getContext('2d')
+ ornaments(ctx,s,spec.W/(spec.L+s.E),spec)
+ return ctx.getImageData(0,0,512,896).data
+}
+const originalDots=texture(almond)
+assert.deepEqual(texture(await unpack(await pack(almond))),originalDots)
+const legacyDots=texture({...almond,band:{...dotted,evenDots:false}})
+assert.deepEqual(texture({...almond,band:{...dotted,evenDots:undefined}}),legacyDots)
+assert(originalDots.some((v,i)=>v!==legacyDots[i]))
+// Count the separate dots and check their extent after projecting the actual
+// almond surface. None of these twelve dots should be cut off at the sides.
+const {surface}=await import('../src/forms.mjs')
+const seen=new Set()
+let groups=0
+for(let i=0;i<512*896;i++){
+ if(seen.has(i)||originalDots[4*i+3]<128)continue
+ groups++
+ const queue=[i]
+ let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity
+ while(queue.length){
+  const p=queue.pop()
+  if(seen.has(p)||originalDots[4*p+3]<128)continue
+  seen.add(p)
+  const u=(p%512+.5)/512,v=(Math.floor(p/512)+.5)/896
+  assert(u>.002&&u<.998&&v>.002&&v<depthAt(dotted,u))
+  const [x,y]=surface(spec,almond.j,almond.E,2*u-1,1-v)
+  left=Math.min(left,x);right=Math.max(right,x)
+  top=Math.min(top,y);bottom=Math.max(bottom,y)
+  queue.push(p-1,p+1,p-512,p+512)
+ }
+ const size=dotted.size*spec.W/100
+ for(const extent of [right-left,bottom-top])assert(Math.abs(extent-size)<.08)
+}
+assert.equal(groups,12)
+console.log('Rounded French edges, metallic outline and 12 projected dots on an almond tip passed')

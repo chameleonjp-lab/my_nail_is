@@ -16,9 +16,9 @@ const edges=choices('edge-',[['normal','通常の線'],['wave','7点の波'],['s
  '<div id="edge-edit" hidden><div id="edge-sides">'+choices('edge-',[['first','先端側の線'],['second','根元側の線']])+
  '<label class="pm-check"><input type="checkbox" id="edge-base">帯の内側は下地の色を残す</label></div>'+
  graph('edge-preview','上が爪先。点を上下に動かして境界を調整')+
- '<p class="pm-note">上が爪先です。点を上下に動かすと塗りも変わります。縁取りを消すには線幅を0にします。</p>'+
+ '<p class="pm-note">上が爪先です。点を上下に動かすと塗りも変わります。縁取りを消すには「縁取りの幅」を0にします。</p>'+
  select('動かす点','edge-index',7,'点目')+
- range('点の深さ','edge-depth')+range('線幅','edge-width',0,5,.1)+color('線の色','edge-color')+'</div>'
+ range('点の深さ','edge-depth')+'</div>'
 const gradients='<details id="pm-gradient"><summary>多色ぼかし・マーブル<span></span></summary><div>'+
  choices('grad-',[['new','ぼかし'],['marble','マーブル']])+
  '<div id="grad-edit" hidden><p id="grad-cover" class="pm-note">帯にぼかしを出すには「帯の内側は下地の色を残す」を選んでください。</p>'+graph('grad-preview','上が爪先。マーブルでは円の中心を移動できます')+
@@ -114,8 +114,6 @@ export function boundaryPanel({box,list,read,apply,finish}){
  $('edge-second').onclick=()=>{second=true;finish();refresh()}
  $('edge-index').onchange=e=>{index=+e.target.value;finish();refresh()}
  $('edge-depth').oninput=e=>move(+e.target.value)
- $('edge-color').oninput=e=>edge(b=>({...b,lineColor:e.target.value}),'lineColor')
- $('edge-width').oninput=e=>edge(b=>({...b,lineWidth:+e.target.value}),'lineWidth')
  drag($('edge-preview'),(x,y,first)=>{
   if(first){
    index=clamp(Math.round((x-.08)/.14),0,6)
@@ -154,7 +152,7 @@ export function boundaryPanel({box,list,read,apply,finish}){
   pressed('edge-normal',b&&!b.curve);pressed('edge-wave',b?.curve&&!b.stripe);pressed('edge-stripe',b?.stripe)
   $('edge-edit').hidden=!b?.curve
   $('pm-band').querySelector('[data-field="fill"]').parentElement.hidden=!!b?.stripe
-  for(const name of ['bow','depth','tilt'])$('pattern-'+name).parentElement.hidden=!!b?.curve
+  for(const name of ['bow','depth','tilt','rounding'])$('pattern-'+name).parentElement.hidden=!!b?.curve
   $('pattern-color').parentElement.querySelector('label').textContent=b?.stripe?'帯の色':'先端の色'
   for(const zone of box.querySelectorAll('select[data-field=zone],select[data-field=ink]')){
    zone.options[1].textContent=b?.stripe?'帯の内側':'先端だけ'
@@ -172,7 +170,6 @@ export function boundaryPanel({box,list,read,apply,finish}){
    slider.min=second?b.curve[index]+2:0
    slider.max=!second&&b.stripe?b.stripe[index]-2:100
    show('edge-depth',(second?b.stripe:b.curve)[index])
-   show('edge-color',b.lineColor);show('edge-width',b.lineWidth)
    if($('pm-band').open)previewEdge(b,second,index)
   }
   const mixed=active.some(s=>JSON.stringify(s.gradient??null)!==JSON.stringify(g??null))

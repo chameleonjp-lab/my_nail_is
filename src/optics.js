@@ -119,8 +119,8 @@ export function optical(old,op,p={}){
   // A translucent transfer is a viewing mask. Keep the magnet direction
   // under the feathered edge instead of cutting a hole in the highlight.
   if(p.soft&&k===0&&frac<1&&(prev&127)===1){
-   const transmission=1-frac
-   field[n+3]=byte(field[n+3]*(old.band?transmission**2:transmission))
+   // Both the shaped and original highlights now use linear field coverage.
+   field[n+3]=byte(field[n+3]*(1-frac))
    changed++
    continue
   }
@@ -161,6 +161,12 @@ vec3 opRand(vec2 cell){
  return fract((p.xxy+p.yxx)*p.zyx);
 }
 vec3 opUnit(vec3 x){return x*inversesqrt(max(dot(x,x),1.e-25));}
+// Keep specular peaks distinct instead of clipping several neighbouring
+// facets to the same white. The input and output are linear RGB.
+vec3 opShoulder(vec3 radiance){
+ vec3 over=max(radiance-vec3(.64),vec3(0.));
+ return min(radiance,vec3(.64))+.36*over/(.36+over);
+}
 `
 const beforeLight=`
  vec2 opUV=vMapUv;
@@ -177,6 +183,10 @@ const beforeLight=`
  float opSign=sign(opDx.x*opDy.y-opDy.x*opDx.y);
  vec3 opU=opUnit((opX*opDy.y-opY*opDx.y)*opSign);
  vec3 opV=opUnit((opY*opDx.x-opX*opDy.x)*opSign);
+ // The derivatives are constant per triangle. Project them back onto the
+ // smooth nail surface so a long mirror stripe cannot show the mesh seams.
+ opU=opUnit(opU-normal*dot(normal,opU));
+ opV=opUnit(opV-normal*dot(normal,opV));
  vec2 opGlance=vec2(dot(opU,opHalf),dot(opV,opHalf));
  vec2 opAxis=(opF.rg*255.-128.)/127.;
  vec3 opGrit=opRand(floor(opUV*vec2(264.,462.)));
@@ -227,13 +237,20 @@ const beforeClear=`
     if(nailBand.x==3.){span=.79;falloff=1.4*along*along;}
     if(nailBand.x==4.){span=.25;q+=1.65*along*along-.16;}
     float radius=(q*q/(span*span)+falloff)/(nailBand.y*nailBand.y);
-    float halo=.69*exp(-radius)+.31*exp(-.19*radius);
-    float grains=.76+.31*opGrit.b+.45*dust+.45*wink*facet;
-    float glow=halo*grains*nailBand.z*sqrt(opMix)*smoothstep(0.,.06,opMix)*lightReach;
-    vec3 pearl=.17+.49*sqrt(tint)+.23*sqrt(max(diffuseColor.rgb,vec3(0.)));
-    outgoingLight=outgoingLight*.68+.065*tint+pearl*glow;
-    vec3 excess=max(outgoingLight-vec3(.64),vec3(0.));
-    outgoingLight=min(outgoingLight,vec3(.64))+.36*excess/(.36+excess);
+    if(nailBand.x==2.)radius*=1.-.68*smoothstep(.60,.88,opMix);
+    // Two depths of pigment. A sharp inner reflection is surrounded by
+    // a weaker coloured veil. Only the aligned flecks give a white glint.
+    float core=exp(-2.35*radius);
+    float veil=exp(-.32*radius);
+    float glow=nailBand.z*opMix*lightReach;
+    float grains=.60+.54*opGrit.b+.81*dust;
+    vec3 pigment=.014+.62*opTint+.20*diffuseColor.rgb;
+    vec3 silk=(.70*core+.30*veil)*pigment*grains;
+    vec3 spark=(.045*core+(.10+.82*core)*wink*facet*dust)*(.35+.65*opI.rgb);
+    // Shade under the curved sides while keeping the clear top reflection.
+    float depth=.48+.52*opNdV*opNdV;
+    outgoingLight=opShoulder(outgoingLight*(.36+.37*depth)+.023*opTint+
+     glow*depth*(silk+spark)+.085*strip);
    }
   }else if(opKind==2){
    vec3 chrome=(.10+.72*strip+.15*sh+.24*smoothstep(.32,.36,reflection.y))*(.36+.64*tint);
@@ -290,9 +307,11 @@ const shimmer=`
     float hue=angle+6.*tilt;
     vec3 film=.59+.41*cos(hue+vec3(0.,2.0944,4.1888));
     vec3 metal=mix(shade*shade,.32*shade+film*.68,facets.b);
-    vec3 flake=metal*(.31+.43*opNdL+.48*gleam+1.85*flash+.39*glint);
-    flake+=(.035+.62*flash+.23*glint)*mix(vec3(1.),film,facets.b);
+    float broad=exp(-11.*tilt*tilt);
+    vec3 flake=metal*(.13+.21*opNdL+.24*gleam+.51*broad+1.58*flash);
+    flake+=(.012+.43*flash*flash+.045*glint*flash)*mix(vec3(1.),film,facets.b);
     surface=mix(surface,flake,facets.g)+facets.b*(1.-facets.g)*.48*film;
+    surface=opShoulder(surface);
    }
    outgoingLight=mix(outgoingLight,surface,powder.a*.94);
   }
@@ -340,7 +359,7 @@ export function applyOptics(material,state,size){
  store.set(material,data)
  const prev=material.onBeforeCompile
  const key=material.customProgramCacheKey()
- material.customProgramCacheKey=()=>key+'-optics9'+(cover?'-front':'')
+ material.customProgramCacheKey=()=>key+'-optics10'+(cover?'-front':'')
  material.onBeforeCompile=function(s,r){
   prev.call(this,s,r)
   Object.assign(s.uniforms,{nailInk:{value:ink},nailField:{value:field},nailLamp:lamp,nailFlash:strobe})
@@ -371,13 +390,14 @@ export function applyOptics(material,state,size){
     const du=(x/512-.5)*1.1-.23*Math.cos(lamp.value)+(e?.[2]||0)
     const dv=(y/896-.5)*.3-.23*Math.sin(lamp.value)-(e?.[6]||0)
     const tilt=du*Math.cos(angle)+dv*Math.sin(angle)+1.45*(f[i+3]/opacity-.5)
-    const flash=Math.exp(-87*tilt*tilt),hue=angle+6*tilt
+    const flash=Math.exp(-87*tilt*tilt),broad=Math.exp(-11*tilt*tilt),hue=angle+6*tilt
+    const gleam=Math.exp(-72*du*du-3*dv*dv)
     for(let k=0;k<3;k++){
      const film=.59+.41*Math.cos(hue+2.0944*k)
      const tint=buf[i+k]*(1-.64*spectrum)+opacity*.64*spectrum*film
-     const flake=tint*(.58+.22*glint+.88*flash)+opacity*(.04+.68*flash)*(1-spectrum+spectrum*film)
+     const flake=tint*(.45+.12*glint+.14*gleam+.35*broad+.66*flash)+opacity*(.016+.24*flash*flash)*(1-spectrum+spectrum*film)
      const base=buf[i+k]*glint+opacity*.48*film*spectrum
-     col[k]=col[k]*(1-.94*a)+base*(1-sparkle)+flake*sparkle
+     col[k]=col[k]*(1-.94*a)+.94*a*shoulder((base*(1-sparkle)+flake*sparkle)/a)
     }
    }else for(let k=0;k<3;k++)col[k]=col[k]*(1-.94*a)+buf[i+k]*glint
   }
@@ -423,6 +443,9 @@ export function syncOptics(material,state){
 }
 
 // Software renderer: approximate the tangent frame to bound per-pixel cost.
+function shoulder(v){
+ return v<=209?v:209+46*(v-209)/(46+v-209)
+}
 function cpu(state,x,y,r,g,b,e){
  if(!state||(x<3&&y<3))return [r,g,b]
  const i=4*(limit(x*.25|0,0,W-1)+W*limit(y*.25|0,0,H-1))
@@ -454,13 +477,22 @@ function cpu(state,x,y,r,g,b,e){
    if(profile==='center'){span=.51;falloff=12*along*along}
    if(profile==='veil'){span=.79;falloff=1.4*along*along}
    if(profile==='arc'){span=.25;z+=1.65*along*along-.16}
-   const radius=(z*z/(span*span)+falloff)/(width*width)
-   const halo=.69*Math.exp(-radius)+.31*Math.exp(-.19*radius)
-   const fade=Math.min(1,mix/.06)
-   shine=18+strength*Math.sqrt(mix)*fade*fade*(3-2*fade)*halo*(111+63*h+(h>.91?42:0))
-   // Roll off the brightest grains, retaining colour on light lacquers.
-   const roll=v=>v<=209?v:209+46*(v-209)/(46+v-209)
-   return [roll(r*.68+shine*(.47+.53*a[i]/255)),roll(g*.68+shine*(.47+.53*a[i+1]/255)),roll(b*.68+shine*(.47+.53*a[i+2]/255))]
+   let radius=(z*z/(span*span)+falloff)/(width*width)
+   if(profile==='center'){
+    const t=limit((mix-.60)/.28,0,1)
+    radius*=1-.68*t*t*(3-2*t)
+   }
+   const core=Math.exp(-2.35*radius),veil=Math.exp(-.32*radius)
+   const depth=1-1.32*u*u
+   // Resolve the flecks separately from the coarser orientation field.
+   let seed=Math.imul((x*.5|0)+256*(y*.5|0)+1,0x9e3779b1)
+   seed=Math.imul(seed^(seed>>>13),0x7feb352d)
+   const grain=((seed^(seed>>>15))>>>0)/4294967296
+   shine=strength*mix*depth*(.70*core+.30*veil)*(91+78*grain+(h>.87?46:0))
+   const spot=grain>.94&&h>.72?48*core*mix*strength:0
+   const base=.48+.30*depth
+   const channel=(v,t)=>shoulder(v*base+.045*t+shine*(.23+.77*t/255)+spot)
+   return [channel(r,a[i]),channel(g,a[i+1]),channel(b,a[i+2])]
   }else shine=26+mix*Math.exp(-24*z*z)*(105+80*h)
   mul=.68
  }else if(k===3||k===7||k===6){

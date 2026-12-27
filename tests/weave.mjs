@@ -65,3 +65,19 @@ const samples=['grid','plaid','tweed'].map(kind=>render({...grid,kind}).canvas.t
 assert.equal(new Set(samples).size,3)
 for(const s of [null,{}, {kind:'foo'}, {kind:'grid',x:{width:Infinity}}])assert(!data(render(s)).some(Boolean))
 console.log('Weave: independent axes, physical pitch, angle, offset, width, opacity, deterministic redraw and clipping passed')
+
+// A woven look is an editable material. A saved design without the option
+// still uses its original thread pattern, even when one axis is edited.
+for(const kind of ['plaid','tweed']){
+ const old={...grid,kind,x:{...axis,width:6,spacing:24,angle:9}}
+ const weave={...old,threads:true,accent:'#e6bd76',shine:90}
+ const ink=data(render(weave)),dataOld=data(render(old))
+ assert.deepEqual(data(render(old)),data(render({...weave,threads:false})))
+ assert.deepEqual(ink,data(render(JSON.parse(JSON.stringify(weave)))))
+ assert.deepEqual(ink,data(render({...weave,x:{...weave.x,offset:100}})))
+ assert(!data(render({...weave,x:{width:0},y:{width:0}})).some(Boolean))
+ const unlit=data(render({...weave,shine:0}))
+ assert.deepEqual(unlit,data(render({...weave,shine:0,accent:'#005599'})))
+ assert(ink.some((v,i)=>v!==unlit[i]))
+ assert(ink.some((v,i)=>v!==dataOld[i]))
+}

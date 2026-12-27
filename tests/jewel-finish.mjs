@@ -70,3 +70,71 @@ const copy=copyPair(pair,1,.5,.75)
 assert(copy.every(p=>p.fine))
 assert.deepEqual(removePart(copy,3),copy.slice(0,3))
 console.log('Clamped green-channel contrast across changed pixels',contrast)
+
+// A shared triangle edge can pass through a pixel centre. Two layers of
+// 50% shadow there would show a visible 75% diagonal across an even mask.
+{
+ const screen=new T.Scene()
+ const tex=new T.DataTexture(new Uint8Array([255,255,255,128]),1,1)
+ const m=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false})
+ m.userData.contact=true
+ screen.add(new T.Mesh(new T.PlaneGeometry(.008,.008,4,4),m))
+ renderer.render(screen,camera)
+ const pixels=renderer.domElement.getContext('2d').getImageData(0,0,size,size).data
+ for(let i=3;i<pixels.length;i+=4)assert.equal(pixels[i],128,'single coverage at a shared edge')
+}
+
+// The table is physically flat even though its lower cuts reflect several
+// different directions. Check support and look for an exposed circular rim.
+for(const kind of [2,3,4,5]){
+ const part={...fine,kind,angle:0,shine:.8,clarity:.12,color:'#e4e6ed'}
+ decorateNail(nail,[part])
+ const [stone,setting]=nail.children[0].children
+ const {position,normal}=stone.geometry.attributes
+ const lights=new Set()
+ for(let i=0;i<position.count;i+=3){
+  if([0,1,2].every(k=>Math.abs(position.getZ(i+k)-.34)<1e-6)){
+   lights.add([normal.getX(i),normal.getY(i)].join())
+  }
+ }
+ assert(lights.size>=8,'distinct lower facet reflections')
+ const lip=setting.geometry.attributes.position
+ const edge=stone.userData.plan().edge
+ for(let i=0;i<lip.count;i++){
+  const [x,y]=edge[i%edge.length]
+  assert(Math.abs(lip.getX(i)*y-lip.getY(i)*x)<1e-7)
+  assert(Math.hypot(lip.getX(i),lip.getY(i))<=Math.hypot(x,y)+1e-7)
+ }
+ assert.equal(collision(nail.geometry,[part,{...part,over:0,size:.9,kind:0}]),'')
+ const face=image()
+ nail.rotation.y=.55
+ assert.notDeepEqual(image(),face)
+ nail.rotation.y=0
+ assert.deepEqual(image(),face)
+}
+for(const kind of [18,19,20,21]){
+ const part={...sample,kind,relief:{fine:true,body:true}}
+ decorateNail(nail,[part])
+ const item=nail.children[0],shadow=item.children[0].children[0]
+ assert(shadow.material.userData.contact)
+ const adjusted={...part,angle:-18,u:.43}
+ assert(seat(item,nail.geometry,adjusted))
+ const after=image()
+ decorateNail(nail,[adjusted])
+ assert.deepEqual(image(),after,'edited relief shadow follows the nail after reload')
+}
+console.log('Single-coverage shadows, four faceted tables, fitted settings and four relief shadows passed')
+
+// Saved pearls on the old outer lip must not disappear when bevels or
+// folded fabric replace the original flat ornament.
+for(const [kind,radius,angle] of [[4,47,30],[12,50,90],[18,50,15],[19,35,135]]){
+ const base={...fine,angle:0,kind,size:7,relief:{fine:true}}
+ const top={...fine,angle:0,size:.6,over:0,mountAt:{radius,angle}}
+ const design=[base,top]
+ const snapshot=structuredClone(design)
+ assert.equal(collision(nail.geometry,design),'')
+ decorateNail(nail,design)
+ assert.equal(nail.children.length,2,'saved outer mount '+kind)
+ assert.deepEqual(design,snapshot)
+}
+console.log('Retained off-centre mounts on drop, bow, flower and knot')

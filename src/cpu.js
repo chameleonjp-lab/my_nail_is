@@ -78,13 +78,19 @@ export function softwareRenderer(capture=false){
       const x0=Math.max(0,Math.floor(Math.min(ax,bx,cx))),x1=Math.min(W-1,Math.ceil(Math.max(ax,bx,cx))),
       y0=Math.max(0,Math.floor(Math.min(ay,by,cy))),y1=Math.min(H-1,Math.ceil(Math.max(ay,by,cy)));
       if(x0>x1||y0>y1)continue;
+      // A transparent contact mask does not write depth. Assign a shared
+      // edge to just one triangle so a pixel on it only receives shade once.
+      const skipS=contact&&(by>cy||by===cy&&bx<cx),
+       skipT=contact&&(cy>ay||cy===ay&&cx<ax),skipU=contact&&(ay>by||ay===by&&ax<bx);
       let ds=0,dt=0,du=0;
       if(wire){ds=-det/Math.hypot(bx-cx,by-cy);dt=-det/Math.hypot(cx-ax,cy-ay);du=-det/Math.hypot(ax-bx,ay-by)}
       for(let y=y0;y<=y1;y++){
        let sy=(cx-bx)*(y+.5-cy),ty=(ax-cx)*(y+.5-cy);
        for(let x=x0,ii=y*W+x;x<=x1;x++,ii++){
          let s=((by-cy)*(x+.5-cx)+sy)/det,t=((cy-ay)*(x+.5-cx)+ty)/det,u=1-s-t;
-         if(s<-.000001||t<-.000001||u<-.000001)continue;
+         if(contact){
+          if(s<(skipS?1e-9:-1e-9)||t<(skipT?1e-9:-1e-9)||u<(skipU?1e-9:-1e-9))continue;
+         }else if(s<-.000001||t<-.000001||u<-.000001)continue;
          let z=s*A[a+2]+t*A[b+2]+u*A[d+2];if(z<=depth[ii])continue;
          let l=s*A[a+3]+t*A[b+3]+u*A[d+3],spec=s*A[a+4]+t*A[b+4]+u*A[d+4],
           r=s*A[a+5]+t*A[b+5]+u*A[d+5],g=s*A[a+6]+t*A[b+6]+u*A[d+6],blue,see=mat.opacity;

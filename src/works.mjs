@@ -5,7 +5,9 @@ const isPlain=v=>Object.getPrototypeOf(v)===Object.prototype||Object.getPrototyp
 const packed=new WeakMap()
 // Relief and light maps are mostly flat, so they shrink to a fraction in size.
 const types={Uint8Array,Uint8ClampedArray,Uint16Array,Float32Array}
-const through=async(bytes,stream)=>new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer())
+// Feed the typed array directly. A temporary Blob stream can be cancelled
+// while WebKit is decoding the layers for a thumbnail during navigation.
+const through=async(bytes,stream)=>new Uint8Array(await new Response(new Response(bytes).body.pipeThrough(stream)).arrayBuffer())
 async function squeeze(v){
  const type=v.constructor.name
  if(v.byteLength<4096||!types[type]||typeof CompressionStream!=='function')return v

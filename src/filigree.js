@@ -1,5 +1,5 @@
 // All lengths are measured on an aspect-corrected square of the nail.
-export const trims={cord:'金属の曲線',strand:'小粒の列',ring:'小粒の輪',edge:'縁取り',tip:'フレンチ',bloom:'透ける花',shell:'貝のかけら',mesh:'織り糸',check:'市松',spots:'ヒョウ柄',heart:'ハート',glow:'ぼかし',stars:'光の粒'}
+export const trims={cord:'金属の曲線',strand:'小粒の列',ring:'小粒の輪',edge:'縁取り',tip:'フレンチ',bloom:'透ける花',shell:'貝のかけら',mesh:'織り糸',check:'市松',spots:'ヒョウ柄',heart:'ハート',glow:'ぼかし',stars:'光の粒',ribbon:'透けるリボン',fir:'金糸のツリー'}
 const tau=Math.PI*2,clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const tone=(hex,n)=>'#'+hex.slice(1).match(/../g).map(v=>Math.round(parseInt(v,16)*(1-Math.abs(n))+255*Math.max(n,0)).toString(16).padStart(2,'0')).join('')
 const shade=(g,stops)=>{for(const [k,col] of stops)g.addColorStop(k,col);return g}
@@ -108,6 +108,38 @@ export function trim(c,d){
     c.fillStyle=a;c.fill()
    }
    c.restore()
+  }
+ }else if(style==='ribbon'){
+  // Light through the loops and fine seams that follow each fold.
+  for(const side of [-1,1]){
+   c.save();c.scale(side,1);c.rotate(side*.048)
+   const high=49+22*k,fall=side===1?90:81
+   c.beginPath()
+   c.moveTo(-3,-2);c.bezierCurveTo(38,4,22,62,66,fall-6)
+   c.lineTo(48,fall-8);c.lineTo(46,fall+5);c.bezierCurveTo(12,64,29,18,-3,4)
+   c.fillStyle=shade(c.createLinearGradient(0,0,51,fall),[[0,b+'c2'],[.34,a+'44'],[.74,a+'ae'],[1,b+'39']])
+   c.fill();c.lineWidth=w*.47;c.strokeStyle=a+'e5';c.stroke()
+   c.beginPath();c.moveTo(0,1);c.bezierCurveTo(18,-12,75,-high*1.6,91,-high*.62)
+   c.bezierCurveTo(113,21,49,30,0,5)
+   c.fillStyle=shade(c.createLinearGradient(1,-14,98,4),[[0,b+'b0'],[.32,a+'65'],[.62,b+'19'],[.86,a+'66'],[1,a+'d4']])
+   c.fill();c.strokeStyle=a;c.lineWidth=w*.64;c.stroke()
+   for(let j=0;j<n;j++){
+    const t=j/(n-1)
+    c.beginPath();c.moveTo(0,0);c.bezierCurveTo(27,3-t*9,71,19-high*t,88,-high*.61)
+    c.lineWidth=w*.25;c.strokeStyle=(j%3?a:b)+'ac';c.stroke()
+   }
+   c.restore()
+  }
+  bead(c,0,0,8+w*.55,b)
+ }else if(style==='fir'){
+  const rows=Math.min(n,9)
+  metal(c,()=>{c.beginPath();c.moveTo(0,-88);c.lineTo(0,95)},w*.7,b)
+  for(let j=0;j<rows;j++){
+   const t=j/(rows-1),y=-53+136*t,r=17+t*(54+k*18)
+   metal(c,()=>{
+    c.beginPath();c.moveTo(-r,y);c.quadraticCurveTo(-r*.36,y-9,0,y-32)
+    c.quadraticCurveTo(r*.45,y-10,r,y)
+   },w,a)
   }
  }else if(style==='glow'){
   c.scale(1,1+.72*k)

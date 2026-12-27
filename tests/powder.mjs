@@ -165,3 +165,33 @@ assert.equal(retouched.optics.field,top.optics.field)
 assert.deepEqual(await unpack(structuredClone(await pack(retouched.optics))),retouched.optics)
 assert.deepEqual(operate(retouched,'band',{band:null}).optics,top.optics)
 console.log('Facet colour, movement, erasing, stored placement and legacy rendering passed')
+
+// In a burnished layer neighbouring flakes have nearly parallel normals.
+// Even at full strength they must form a moving stripe, not isolated white
+// pixels. Hold the light and the camera still when measuring roughness.
+{
+ const gold=optical(null,'powder',{tool:'mirror',color:'#deb270',seed:81,
+  powder:{zone:'all',strength:1,sparkle:1}})
+ const m=new MeshPhysicalMaterial({map:new Texture()})
+ applyOptics(m,gold,[10,17.5])
+ const stripe=angle=>{
+  lighting(angle,false)
+  const row=Array.from({length:236},(_,j)=>m.userData.opticalCPU(18+2*j,448,96,52,29))
+  assert(row.every(rgb=>rgb.every(v=>Number.isFinite(v)&&v>=0&&v<255)))
+  let delta=0
+  const green=row.map(rgb=>rgb[1])
+  for(let j=1;j<row.length;j++)delta+=Math.abs(green[j]-green[j-1])
+  assert(delta/235<5)
+  assert(Math.max(...green)-Math.min(...green)>65)
+  return green.indexOf(Math.max(...green))
+ }
+ assert(Math.abs(stripe(0)-stripe(180))>60)
+ m.dispose()
+ // Changing the strength of the reflection cannot cut holes in a foil.
+ const foil=place(null,'foil',{zone:'all',count:98,diameter:.91,sparkle:1})
+ const dull=optical(foil,'changePowder',{powder:{sparkle:0}})
+ const shinyPixels=bakePowder(foil.powders),dullPixels=bakePowder(dull.powders)
+ assert.notDeepEqual(shinyPixels,dullPixels)
+ for(let i=3;i<shinyPixels.length;i+=4)assert.equal(shinyPixels[i],dullPixels[i])
+ console.log('Moving mirror stripe and invariant foil silhouettes passed')
+}

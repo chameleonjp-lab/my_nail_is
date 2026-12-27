@@ -60,6 +60,8 @@ dialog{padding:0;border:0;color:inherit;background:#fffcfb;border-radius:22px;wi
 #gel summary{cursor:pointer;font-size:13px;font-weight:600;padding:5px 0}
 #film,#diff{font:11px system-ui;color:#86516a}
 #gel select,#area{border:1px solid var(--line);background:#fff8f8;color:inherit;border-radius:9px;padding:7px;font:12px system-ui}
+/* Keep the two colour readouts on the same font as the rest of the dialog. */
+#area,#diff{font-family:inherit}
 #shot[hidden]{display:none}
 #photoMsg{min-width:0;overflow-wrap:anywhere}
 /* Guided practice */

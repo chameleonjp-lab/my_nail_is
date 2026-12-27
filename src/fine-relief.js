@@ -53,7 +53,9 @@ function flower({get,mesh,sweep,dome},color){
   })
   shade(petal,(x,y,z,j)=>{
    const t=Math.floor(j/24)/24,w=cos(tau*(j%24)/24)
-   return (.49+.54*t+.22*w*w+.07*cos(5*pi*w+t*.85))*(inner?1.09:1)
+   const lip=.22*w*w+.12*t**5
+   const vein=.064*cos(5*pi*w+t*.85)
+   return (.31+.63*t+lip+vein)*(inner?1.08:.94)
   })
   const opacity=1-Math.max(0,Math.min(75,sheer))/100
   mesh(i,petal,{...tint,opacity,transparent:opacity<1,depthWrite:opacity===1,roughness:.49,clearcoat:.46}).renderOrder=inner?2:1
@@ -70,17 +72,21 @@ function flower({get,mesh,sweep,dome},color){
  dome(10,0,0,z+.027,.049,.049,.042,{color:'#ffedcb',roughness:.21})
 }
 
-function ribbon({mesh,get,sweep,dome,thread,series}){
+function ribbon({mesh,get,sweep,dome,thread,series},backed){
  for(const i of [0,1]){
   const side=i?1:-1,{base,bend}=get(i)
   function loop(t,w,d){
-   const a=pi*t,span=sin(a),width=.055+.085*span
-   const fold=cos(pi*2*w+.32*span)*(.009+.005*(1-span))
+   const a=pi*t,span=sin(a),width=.049+.099*span
+   const fold=cos(pi*2*w+.32*span)*(.013+.006*(1-span))
    const z=.045+(.05+.00054*bend)*(1+cos(a))+.00041*base*span
-   return [side*(.048+.382*span+d*span-.024*w*w*span),side*width*w+.041+.107*span,z+cos(a)*(fold*span+d)+.019*w*w*span]
+   if(backed)return [side*(.048+.382*span+d*span-.024*w*w*span),side*(.055+.085*span)*w+.041+.107*span,z+cos(a)*(fold*span+d)+.019*w*w*span]
+   return [side*(.048+.391*span+d*span-.039*w*w*span),side*width*w+.039+.118*span+.035*cos(a)*span,z+cos(a)*(fold*span+d)+.019*w*w*span]
   }
   const g=sweep(38,24,(t,a)=>loop(t,cos(a),.011*sin(a)))
-  shade(g,(x,y,z,j)=>.68+.28*Math.abs(x)*2+.14*cos(2*pi*cos(tau*(j%24)/24)))
+  shade(g,(x,y,z,j)=>{
+   const rim=cos(tau*(j%24)/24),t=Math.floor(j/24)/38
+   return .55+.27*Math.abs(x)*2+.15*cos(2*pi*rim)+.12*cos(t*pi)
+  })
   mesh(i,g,{...tint,roughness:.41,clearcoat:.18})
   for(const edge of [-1,1]){
    const hem=series(30,t=>loop(t,edge,0))
@@ -92,9 +98,10 @@ function ribbon({mesh,get,sweep,dome,thread,series}){
  for(const side of [-1,1]){
   const above=(side===1)!==flip
   const tail=sweep(32,16,(t,a)=>{
-   const w=cos(a),width=.05+.028*t*t,flare=.033*t**8*(1-Math.abs(w))
+   const w=cos(a),width=.05+(backed?.028:.036)*t*t,flare=(backed?.033:.066)*t**8*(1-Math.abs(w))
    const z=.028+(above?(.074+.001*bend)*sin(pi*t)**2:0)
-   return [side*(.54*t-.27-flare)+width*w*.7,.162-.548*t+side*width*w*.7+flare,z+.012*sin(a)+.012*w*w+.01*sin(t*tau)]
+   const curl=backed?0:.038*sin(t*tau)
+   return [side*(.54*t-.27-flare+curl)+width*w*.7,.162-.548*t+side*width*w*.7+flare+curl,z+.012*sin(a)+.012*w*w+.01*sin(t*tau)]
   })
   mesh(2,shade(tail,(x,y,z,j)=>.7+.3*cos(j*pi/8)**2),tint)
  }
@@ -224,9 +231,30 @@ function animal(part,{dome,get,mesh,thread,series,sweep}){
  mesh(5,nose,{roughness:.32})
 }
 
+// Stage lights and a clear coat can clip pale petals and fleece to white.
+// Preserve the hand-tinted vertex colours and let the environment contribute
+// only part of the light on these small, mostly diffuse decorations.
+function softFinish(material){
+ material.customProgramCacheKey=()=>'relief-soft-finish'
+ material.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <premultiplied_alpha_fragment>',`
+   vec3 dye=linearToOutputTexel(vec4(diffuseColor.rgb,1.)).rgb;
+   float diffuseLight=clamp(dot(normal,vec3(-.47,.50,.72)),0.,1.);
+   float sheen=pow(max(0.,dot(normal,vec3(-.31,.18,.933))),64.);
+   float rim=pow(1.-clamp(normal.z,0.,1.),2.);
+   vec3 surface=dye*(.65+.34*diffuseLight+.05*rim);
+   surface+=vec3(.20*sheen*(1.-roughness));
+   gl_FragColor.rgb=mix(surface,min(vec3(1.),gl_FragColor.rgb),.18);
+   #include <premultiplied_alpha_fragment>
+  `)
+ }
+}
 export function fineRelief(part,tools){
+ const add=tools.mesh,round=tools.dome
+ const finish=m=>{softFinish(m.material);return m}
+ tools={...tools,mesh:(...args)=>finish(add(...args)),dome:(...args)=>finish(round(...args))}
  if(part.kind===18)flower(tools,part.color)
- if(part.kind===19)ribbon(tools)
+ if(part.kind===19)ribbon(tools,part.backed)
  if(part.kind===20)knit(tools)
  if(part.kind===21)animal(part,tools)
 }

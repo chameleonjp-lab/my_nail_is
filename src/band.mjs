@@ -1,13 +1,15 @@
 export {newGradient,paintGradient} from './colour-flow.mjs'
 import {drawWeave} from './weave.mjs'
+import {surface} from './forms.mjs'
 
 // A boundary and its ornaments stay editable, independent of view and pixel density.
 export const defaultBand=()=>({
  fill:'keep',color:'#fff6ed',depth:10,bow:9,tilt:0,opacity:0,ink:'all',
+ rounding:0,lineColor:'#d6a04c',lineWidth:0,metal:false,evenDots:true,
  dots:false,dotColor:'#ffffff',size:4,columns:8,rows:2
 })
 export const defaultWeave=()=>({
- kind:'plaid',zone:'all',opacity:88,
+ kind:'plaid',zone:'all',opacity:88,threads:true,accent:'#e6bd76',shine:55,
  x:{width:3.2,spacing:27,angle:0,offset:18,color:'#421f35'},
  y:{width:1.5,spacing:23,angle:0,offset:60,color:'#f3d4a1'}
 })
@@ -21,8 +23,8 @@ export const stripeBand=(b={})=>({
  stripe:[76,72,68,64,60,56,52],lineColor:b.lineColor||'#d8a24c',lineWidth:0
 })
 export function mirrorBand(b){
- const back={...b,tilt:-b.tilt,dots:false,ink:'all'}
- if(b.curve){back.curve=b.curve.slice().reverse();back.lineWidth=0}
+ const back={...b,tilt:-b.tilt,dots:false,ink:'all',lineWidth:0}
+ if(b.curve)back.curve=b.curve.slice().reverse()
  if(b.stripe)back.stripe=b.stripe.slice().reverse()
  return back
 }
@@ -39,7 +41,10 @@ function curveAt(p,u){
 export function depthAt(b,u){
  if(b.curve)return clamp(curveAt(b.curve,u)/100,0,b.stripe ? .98 : 1)
  const x=2*u-1
- return clamp((b.depth+b.bow*x*x+b.tilt*x)/100,0,1)
+ // Blend the parabola with a shoulder that eases towards each side.
+ // Changing the shoulder keeps the centre and both endpoints fixed.
+ const shoulder=clamp(b.rounding||0,-100,100)*.009
+ return clamp((b.depth+b.bow*x*x*(1+shoulder*(1-x*x))+b.tilt*x)/100,0,1)
 }
 export function lowerAt(b,u){
  return clamp(curveAt(b.stripe,u)/100,depthAt(b,u)+.02,1)
@@ -95,12 +100,92 @@ export function placeInk(c,s,layer){
  if(!layer)return
  c.save();crop(c,s.band,s.band?.ink);c.drawImage(layer,0,0);c.restore()
 }
-export function ornaments(c,s,aspect){
+// The line is specified in nail-width units, including on steep sections of
+// a wave. Work in the same physical frame as the weave, not texture pixels.
+function rim(c,b,aspect){
+ const {width,height}=c.canvas,h=100/aspect
+ const line=b.lineColor||'#d6a04c'
+ c.save()
+ c.scale(width/100,height/h)
+ c.lineJoin='round'
+ c.beginPath()
+ for(const at of b.stripe?[depthAt,lowerAt]:[depthAt]){
+  c.moveTo(0,at(b,0)*h)
+  for(let k=1;k<=200;k++)c.lineTo(k*.5,at(b,k/200)*h)
+ }
+ const stroke=(color,f,alpha=1)=>{
+  c.strokeStyle=color;c.lineWidth=b.lineWidth*f;c.globalAlpha=alpha;c.stroke()
+ }
+ stroke(line,1)
+ if(b.metal){
+  const gradient=c.createLinearGradient(0,0,100,0)
+  // Coloured stops retain the selected tint, including silver and cool colours.
+  for(const [x,colour] of [[0,line],[.16,'#fffcf3'],[.25,line],[.39,'#151117aa'],[.46,line],[.59,'#fffdf5'],[.73,line],[.81,'#16131899'],[.94,line],[1,'#fff9ef']]){
+   gradient.addColorStop(x,colour)
+  }
+  stroke('#171219',1,.44)
+  stroke(gradient,.8)
+  stroke('#fffef6',.22,.54)
+ }
+ c.restore()
+}
+
+// Steeper portions of a smile are longer than their horizontal projection.
+// For new dotted tips, space each row by distance along its own centreline.
+function spacedRow(b,point,row){
+ const y=u=>{
+  const start=b.stripe?depthAt(b,u):0,end=b.stripe?lowerAt(b,u):depthAt(b,u)
+  return start+(end-start)*(row+.5)/b.rows
+ }
+ if(!b.evenDots)return u=>[u,y(u)]
+ const n=200,dist=new Float64Array(n+1)
+ let prev=point(0,y(0))
+ for(let k=1;k<=n;k++){
+  const next=point(k/n,y(k/n))
+  dist[k]=dist[k-1]+Math.hypot(next[0]-prev[0],next[1]-prev[1])
+  prev=next
+ }
+ // Leave a margin at the sides before measuring arc length. The last
+ // part of the curve can be almost vertical on a pointed or oval tip.
+ const margin=Math.ceil(n*Math.min(.12,b.size/100))
+ let k=1
+ return f=>{
+  const goal=dist[margin]+f*(dist[n-margin]-dist[margin])
+  while(k<n&&dist[k]<goal)k++
+  const u=(k-1+(goal-dist[k-1])/(dist[k]-dist[k-1]))/n
+  return [u,y(u)]
+ }
+}
+
+// The texture narrows towards the point of an almond tip. Invert the
+// local 2D projection of the nail to keep dots round in a frontal view.
+function dot(c,point,u,v,r,aspect){
+ const {width:w,height:h}=c.canvas
+ c.beginPath()
+ if(point){
+  const d=.0001,[x,y]=point(u,v),[a,b]=point(u+d,v),[e,f]=point(u,v+d)
+  const det=(a-x)*(f-y)-(b-y)*(e-x)
+  if(det>1e-10){
+   const k=d/det
+   c.save()
+   c.transform(w*(f-y)*k,h*(y-b)*k,w*(x-e)*k,h*(a-x)*k,w*u,h*v)
+   c.arc(0,0,r,0,2*Math.PI)
+   c.fill();c.restore()
+   return
+  }
+ }
+ c.ellipse(w*u,h*v,w*r,h*aspect*r,0,0,2*Math.PI);c.fill()
+}
+
+export function ornaments(c,s,aspect,spec){
+ if(!(aspect>0))aspect=c.canvas.width/c.canvas.height
  const {band:b,weave}=s
  if(weave){
   c.save();crop(c,b,weave.zone);drawWeave(c,weave,aspect);c.restore()
  }
- if(b?.curve&&b.lineWidth>0){
+ if(b?.lineWidth>0&&(!b.curve||b.metal))rim(c,b,aspect)
+ else if(b?.curve&&b.lineWidth>0){
+  // Keep the original pixel-width stroke on previously saved waves.
   c.save()
   c.strokeStyle=b.lineColor
   c.lineWidth=c.canvas.width*b.lineWidth/100
@@ -110,13 +195,17 @@ export function ornaments(c,s,aspect){
   c.stroke();c.restore()
  }
  if(!b?.dots)return
- const w=c.canvas.width,h=c.canvas.height
+ const point=b.evenDots&&spec&&!spec.tipSize&&s.cap&&Number.isInteger(s.j)&&Number.isFinite(s.E)?(u,v)=>{
+  const [x,y]=surface(spec,s.j,s.E,u*2-1,1-v,!s.naturalBase)
+  return [x/spec.W,-y/spec.W]
+ }:null
  c.save();crop(c,b,'tip');c.fillStyle=b.dotColor
- for(let row=0;row<b.rows;row++)for(let i=0;i<b.columns;i++){
-  const u=(i+.5+(b.rows>1?(row%2?-.17:.17):0))/b.columns
-  const start=b.stripe?depthAt(b,u):0,end=b.stripe?lowerAt(b,u):depthAt(b,u)
-  const v=start+(end-start)*(row+.5)/b.rows
-  c.beginPath();c.ellipse(w*u,h*v,w*b.size/200,h*aspect*b.size/200,0,0,2*Math.PI);c.fill()
+ for(let row=0;row<b.rows;row++){
+  const at=spacedRow(b,point||((u,v)=>[u,v/aspect]),row)
+  for(let i=0;i<b.columns;i++){
+   const [u,v]=at((i+.5+(b.rows>1?(row%2?-.17:.17):0))/b.columns)
+   dot(c,point,u,v,b.size/200,aspect)
+  }
  }
  c.restore()
 }

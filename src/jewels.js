@@ -49,8 +49,46 @@ export function glass(mesh,{clarity=0,shine=.7,over}){
  for(const child of mesh.children)if(child.material?.userData.contact)child.material.opacity=1-a
  if(changed)m.needsUpdate=true
 }
-function object(type,color,part={}){
- if(type>=18&&type<18+reliefTypes.length)return reliefObject({...part,kind:type,color})
+// Closed, rolled bow loops. Their outside stays within the original
+// placement footprint, and the central knot is still a mounting surface.
+function foldedLoop(side){
+ const steps=26,sides=18,points=[],faces=[]
+ for(let j=0;j<=steps;j++)for(let i=0;i<sides;i++){
+  const a=tau*i/sides,t=j/steps,c=Math.cos(t*Math.PI),s=Math.sin(t*Math.PI)
+  const w=Math.cos(a),d=.013*Math.sin(a),r=.058+.371*s
+  const fold=.012*Math.cos(2*Math.PI*w+.33*s)
+  const x=r+d*s-.027*w*w*s,y=(.028+.115*s)*w+.035*s
+  const z=.078+.046*c+.012*w*w*s+c*(d+fold*s)
+  points.push(side*x,side*y,z)
+  const u=j*sides+i,v=j*sides+(i+1)%sides
+  if(j)faces.push(u-sides,v-sides,u,v-sides,v,u)
+ }
+ const last=steps*sides
+ for(let k=1;k<sides-1;k++)faces.push(0,k+1,k,last,last+k,last+k+1)
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(points,3))
+ g.setIndex(faces);g.computeVertexNormals()
+ return g
+}
+function flutedPetal(mesh){
+ const g=mesh.geometry,p=g.attributes.position
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+  // Keep the mounting footprint and dip the petal between two lips.
+  const dip=.31*Math.exp(-y*y*16)*(1-x*x)
+  p.setZ(i,z-dip*Math.max(0,z))
+ }
+ g.computeVertexNormals()
+}
+
+// Earlier designs can use the very edge of a plate or hoop as a seat.
+// Preserve those supports when there are off-centre mounts. Never add
+// those assembly details to the saved object or its undo history.
+function rimSupports(parts){
+ return new Set(parts.filter(p=>p?.over!=null&&p.mountAt?.radius>0).map(p=>p.over))
+}
+function object(type,color,part={},backed=false){
+ if(type>=18&&type<18+reliefTypes.length)return reliefObject({...part,kind:type,color,backed})
  const root=new T.Group()
  function add(geo,x,y,z,col=color,metal=.36,rough=.22){
   const m=new T.MeshPhysicalMaterial({color:col,metalness:metal,roughness:rough,clearcoat:.83,clearcoatRoughness:.13,envMapIntensity:1.25})
@@ -89,35 +127,84 @@ function object(type,color,part={}){
     if(part.fine&&(j%2===0||n===4&&i%2))faces.push(k-n,next-n,next,k-n,next,k)
     else faces.push(k-n,next-n,k,next-n,next,k)
    }
-   if(j===rings.length-1&&i>0&&i<n-1)faces.push(n*j,k,next)
+   if(!part.fine&&j===rings.length-1&&i>0&&i<n-1)faces.push(n*j,k,next)
+  }
+  // Split broad rectangular crown panels into three smaller reflections.
+  // A centre made from barycentric weights lies exactly on the original
+  // triangle, so this never changes the profile used for stacked settings.
+  const square=part.fine&&n===4
+  const shoulders=6*n
+  if(square){
+   const crown=faces.splice(shoulders)
+   for(let i=0;i<crown.length;i+=3){
+    const a=crown[i],b=crown[i+1],c=crown[i+2],mid=vertices.length/3
+    for(let d=0;d<3;d++)vertices.push(.27*vertices[3*a+d]+.36*vertices[3*b+d]+.37*vertices[3*c+d])
+    faces.push(a,b,mid,b,c,mid,c,a,mid)
+   }
+  }
+  // Split the flat table into kite-shaped reflections of the lower
+  // pavilion. The centres and corners remain on the same contact plane.
+  const tableStart=faces.length
+  if(part.fine){
+   const start=n*(rings.length-1),centre=vertices.length/3
+   vertices.push(0,0,.34)
+   for(let i=0;i<n;i++){
+    const k=start+i,next=start+(i+1)%n,mid=vertices.length/3
+    vertices.push((vertices[k*3]+vertices[next*3])/2,(vertices[k*3+1]+vertices[next*3+1])/2,.34)
+    faces.push(centre,k,mid,centre,mid,next)
+   }
   }
   // The central tip of the pavilion reaches the real nail surface.
   // Older designs keep their original geometry and material.
   const adjusted=part.fine||part.clarity!=null||part.shine!=null||part.over!=null
   if(adjusted){
+   const tip=vertices.length/3
    vertices.push(0,0,-.02-.012/part.size)
-   for(let i=0;i<n;i++)faces.push(rings.length*n,(i+1)%n,i)
+   for(let i=0;i<n;i++)faces.push(tip,(i+1)%n,i)
   }
   const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geom.setIndex(faces)
   const faceted=geom.toNonIndexed();faceted.computeVertexNormals();geom.dispose()
-  const item=add(faceted,0,0,.02,color,.33,.12);item.material.flatShading=true
+  if(part.fine){
+   // Each pair catches a different window in camera space. These virtual
+   // normals affect reflected light only, never the mount or the outline.
+   const normals=faceted.attributes.normal
+   if(square)for(let i=shoulders;i<tableStart;i+=3){
+    const v=V().fromBufferAttribute(normals,i)
+    const axis=V(v.y,-v.x,0).normalize()
+    const turn=[-.145,.215,0][(i/3)%3]
+    v.addScaledVector(axis,turn).normalize()
+    for(let j=0;j<3;j++)normals.setXYZ(i+j,v.x,v.y,v.z)
+   }
+   for(let i=0;i<2*n;i++){
+    const a=(Math.floor(i/2)+(n===4?.5:0)+(i%2?.77:.23))*tau/n
+    const v=V(Math.cos(a)/ratio,Math.sin(a),i%2?1.42:3.1).normalize()
+    for(let j=0;j<3;j++)normals.setXYZ(tableStart+3*i+j,v.x,v.y,v.z)
+   }
+  }
+  const item=add(faceted,0,0,.02,color,.33,.12);item.material.flatShading=!part.fine
   if(adjusted)glass(item,part)
   item.userData.plan=()=>({edge:Array.from({length:n},(_,i)=>vertices.slice(3*(n+i),3*(n+i)+2))})
   if(part.fine){
-   // A thin setting follows the actual girdle, inside its widest perimeter.
+   // Roll the lip of the setting around the exact perimeter. Sharing a
+   // profile with the stone avoids a second, circular band across a drop.
+   const profile=[[.926,.014],[1,.13],[.986,.168],[.951,.183],[.916,.177],[.91,.151]]
    const rim=[],idx=[]
-   for(let i=0;i<n;i++){
-    const j=3*(n+i),k=2*i,next=2*((i+1)%n)
-    const x=vertices[j],y=vertices[j+1]
-    rim.push(x,y,.131,x*.954,y*.954,.163)
-    idx.push(k,next,k+1,k+1,next,next+1)
+   for(const [j,[r,z]] of profile.entries())for(let i=0;i<n;i++){
+    const h=3*(n+i),k=j*n+i,next=j*n+(i+1)%n
+    rim.push(vertices[h]*r,vertices[h+1]*r,z)
+    if(j)idx.push(k-n,next-n,k,k,next-n,next)
    }
    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(rim,3))
    g.setIndex(idx);g.computeVertexNormals()
-   add(g,0,0,.02,'#efc77f',.84,.19)
+   // Let colourless and pale blue crystals read as silver, while more
+   // saturated and amber stones retain a warm champagne seat.
+   const pigment=new T.Color(color)
+   const white=T.MathUtils.smoothstep(Math.min(pigment.r,pigment.g,pigment.b),.26,.64)
+   const cool=1-T.MathUtils.smoothstep(pigment.r-pigment.b,.04,.31)
+   const setting=new T.Color('#e5bf84').lerp(new T.Color('#cdd4df'),white*cool)
+   add(g,0,0,.02,setting,.84,.19)
   }
-  // A central facet catches light from a different angle.
-  if(n!==4)ring(0,0,.05,.46,.038,'#f1c47f').scale.x=ratio*(drop?.78:1)
+  if(n!==4&&(!part.fine||backed))ring(0,0,.05,.46,.038,'#f1c47f').scale.x=ratio*(drop?.78:1)
  }
  switch(type){
  case 0:bead(0,0,.055,.5,.5,.4,color,.12);break
@@ -144,11 +231,14 @@ function object(type,color,part={}){
  }
  case 11:for(let k=0;k<6;k++){
    const a=tau*k/6
-   bead(.28*Math.cos(a),.28*Math.sin(a),.093,.22,.133,.108).rotation.z=a
+   const petal=bead(.28*Math.cos(a),.28*Math.sin(a),.093,.22,.133,.108)
+   petal.rotation.z=a
+   if(part.fine)flutedPetal(petal)
   }
   bead(0,0,.148,.13,.13,.13,'#eab34c',.62);break
  case 12:for(let side of [-1,1]){
-   shape([[.055*side,0],[.25*side,.19],[.435*side,.2],[.48*side,-.025],[.395*side,-.13],[.18*side,-.10]])
+   if(part.fine)add(foldedLoop(side),0,0,0,color,.43,.28)
+   if(!part.fine||backed)shape([[.055*side,0],[.25*side,.19],[.435*side,.2],[.48*side,-.025],[.395*side,-.13],[.18*side,-.10]],color,part.fine?.012:.105)
    shape([[0,0],[.12*side,-.036],[.314*side,-.30],[.171*side,-.27],[.145*side,-.378]],color,.06)
   }
   bead(0,0,.167,.116,.134,.10,'#f7e6c3');break
@@ -170,7 +260,7 @@ function object(type,color,part={}){
  }
  if(part.fine)for(const child of root.children){
   const m=child.material
-  polish(child,m.userData.glint?'crystal':m.metalness<.3?'pearl':'metal')
+  polish(child,m.userData.glint?'crystal':m.metalness<.3?'pearl':type===12?'satin':'metal')
  }
  root.userData.jewel=true
  return root
@@ -258,7 +348,7 @@ export function onPart(part,[W,L],u,v,under=false){
  return outlines(part.kind).some(o=>holds(o.edge,p)&&!(o.hole&&holds(o.hole,p)))
 }
 export function collision(g,parts,mesh=null,hand=null,id=-1){
- const own=[],others=[],bases=new Map(),supports=new Set(parts.map(t=>t?.over))
+ const backed=rimSupports(parts),own=[],others=[],bases=new Map(),supports=new Set(parts.map(t=>t?.over))
  // Reject intersecting layouts before building contact surfaces or testing
  // the other fingers. A copy search can try dozens of positions in one tap.
  for(const [i,p] of parts.entries()){
@@ -286,7 +376,7 @@ export function collision(g,parts,mesh=null,hand=null,id=-1){
   for(const [i,p] of parts.entries()){
    const base=bases.get(p.over)
    if(!others.length&&!base&&!supports.has(i))continue
-   const item=object(p.kind,p.color,p),valid=seat(item,g,p,base)
+   const item=object(p.kind,p.color,p,backed.has(i)),valid=seat(item,g,p,base)
    const hull=valid&&others.length?boxes(item,transform):[]
    if(p.over==null&&supports.has(i))bases.set(i,item)
    else release(item)
@@ -303,12 +393,13 @@ export const conflict=(g,parts)=>!!collision(g,parts)
 const support=(mesh,p)=>p.over==null?null:mesh.children.find(o=>o.userData.jewel&&o.userData.index===p.over)
 export function decorateNail(mesh,items=[],coat=mesh.userData.coat){
  for(const child of [...mesh.children])if(child.userData.jewel)release(child)
+ const backed=rimSupports(items)
  items.forEach((part,index)=>{
-  const item=object(part.kind,part.color,part)
+  const item=object(part.kind,part.color,part,backed.has(index))
   coatPart(item,coat)
   item.userData.index=index
   if(!seat(item,mesh.geometry,part,support(mesh,part))){release(item);return}
-  if(part.fine&&part.kind<18&&part.over==null){
+  if(part.over==null&&(part.kind<18?part.fine:part.kind<22&&part.relief?.fine)){
    shade(item,mesh.geometry,part,outlines(part.kind))
    item.userData.shaded=true
   }

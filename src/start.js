@@ -48,6 +48,7 @@ const list=(id,items,f)=>{$(id).replaceChildren(...items.map(t=>{let b=document.
 import {photoRig,showcase,thumbnail} from './showcase.js'
 import {library,pack,unpack,toBlob,toCanvas,nextName} from './works.mjs'
 import {sampleDesign} from './samples.js'
+import {collectionDesign} from './collections.js'
 import {coach} from './coach.js'
 import {pages,LOOK} from './pages.js'
 import {patternPanel} from './pattern-panel.js'
@@ -153,14 +154,14 @@ function pattern(c,s,ratio){
 // Live tool previews and saved works share the same non-destructive masks.
 function overlay(c,s,layer,sizing){
  placeInk(c,s,layer)
- ornaments(c,s,sizing/1.75)
+ ornaments(c,s,sizing/1.75,tipSpec(getHand().spec[id],s))
 }
 function previewInk(c,layer){
  const s=look()
  overlay(c,s,layer,ratio())
  if(clearTip(s.band))c.clearRect(0,0,5,5)
 }
-function polish(s,an=false,ratio=1,baseOnly=false){
+function polish(s,an=false,ratio=1,baseOnly=false,spec){
  let a=document.createElement('canvas');a.width=512;a.height=896;let c=a.getContext('2d')
  c.globalAlpha=an?1:cover[s.sheer||0];c.fillStyle=colors[s.col];c.fillRect(0,0,512,896);c.globalAlpha=1
  if(!an||!demo){
@@ -173,7 +174,7 @@ function polish(s,an=false,ratio=1,baseOnly=false){
   if(!baseOnly)placeInk(c,s,s.layer)
   if(s.finish===3){let seed=231;const rnd=()=>((seed=seed*16807%2147483647)/2147483647)
   for(let k=0;k<3800;k++){c.fillStyle=['#fff2c394','#fffcfdbb','#41053047','#ffaff569'][k%4];c.beginPath();c.arc(rnd()*512,rnd()*896,rnd()**3*2.5+.45,0,7);c.fill()}}
-  if(!baseOnly)ornaments(c,s,ratio/1.75)
+  if(!baseOnly)ornaments(c,s,ratio/1.75,spec)
   if(s.seals?.length)c.drawImage(sealLayer(s.seals,ratio),0,0)
  }
  const tx=new T.CanvasTexture(a);tx.colorSpace=T.SRGBColorSpace;tx.flipY=false;tx.userData.lacquer=true;
@@ -206,7 +207,7 @@ function cap(p,s,an=false,material=null,open=false){
  if(inner)f=f.filter(t=>Math.min(...t)<half)
  g.setAttribute('position',new T.Float32BufferAttribute(v.flat(),3));g.scale(.001,.001,.001);g.setAttribute('uv',new T.Float32BufferAttribute(uv.flat(),2));g.setIndex(f.flat());g.computeVertexNormals();
  if(!s.cap)g.setAttribute('color',new T.Float32BufferAttribute(c.flat(),3))
- let mat=material||new T.MeshPhysicalMaterial({...shine(s.finish,s.coat),clearcoatRoughness:.12,envMapIntensity:1.08,vertexColors:!s.cap,map:s.cap?polish(s,an,sizing):null,...(sheer?{transparent:true,side:tip&&(!clearTip(s.band)||adorned(s.back))?T.DoubleSide:T.FrontSide}:{})});
+ let mat=material||new T.MeshPhysicalMaterial({...shine(s.finish,s.coat),clearcoatRoughness:.12,envMapIntensity:1.08,vertexColors:!s.cap,map:s.cap?polish(s,an,sizing,false,p):null,...(sheer?{transparent:true,side:tip&&(!clearTip(s.band)||adorned(s.back))?T.DoubleSide:T.FrontSide}:{})});
  if(s.cap){
   // Keep nail art on the face. The inner shell uses a single base-colour texel.
   const image=mat.map.image
@@ -960,7 +961,7 @@ const paintOver=(hole,force)=>{if(work().seals?.length&&hole)keepSeals(work(),cu
 const veil=o=>sealedOptics(maskLight(o,work().band,optical),work().seals,ratio())
 const seals=transfers({
  solo:()=>solo,work,save:saveState,render:()=>render=true,ratio,undoNote,put:putSeals,
- plain:()=>polish({...look(),seals:null},false,ratio()).image,
+ plain:()=>polish({...look(),seals:null},false,ratio(),false,tipSpec(getHand().spec[id],look())).image,
  bar:text=>{if(partsMode)return;$('partBar').hidden=!text;if(text){$('jTitle').textContent=text;$('jRemove').disabled=$('jCopy').disabled=false}render=true},
  front:()=>{turn=false;aim(0,false);refreshTools()},
  turn:()=>{turn=true;refreshTools()},
@@ -1515,7 +1516,7 @@ function fillAt(str,x,y){
  pixelsOf(str)
  const m=document.createElement('canvas');m.width=256;m.height=448
  const c=m.getContext('2d',{willReadFrequently:true})
- const surface=polish({...look(),seals:null},false,ratio())
+ const surface=polish({...look(),seals:null},false,ratio(),false,tipSpec(getHand().spec[id],look()))
  c.drawImage(surface.image,0,0,256,448);surface.image.width=0;surface.dispose()
  const area=flood(c.getImageData(0,0,256,448).data,256,448,Math.min(255,Math.floor(x/2)),Math.min(447,Math.floor(y/2)),str.map.valid);m.width=0
  let n=0
@@ -2119,7 +2120,7 @@ const photograph=showcase({renderer,scene,names,load,title:()=>room==='make'?met
 })
 // Works are kept without a save button. Every change is written a moment later.
 const lib=library(),prepared=new Map()
-let workId=null,meta=null,saveTimer=0,waiting=0,unsaved=false,saving=Promise.resolve(true),visit=0,opening=-1
+let previewSource=null,workId=null,meta=null,saveTimer=0,waiting=0,unsaved=false,saving=Promise.resolve(true),visit=0,opening=-1
 const lesson={sel:{R:fresh(),L:fresh()},side:'R',id:1}
 const guide=coach({$,host:$('stage'),at:()=>room==='make',drawn:()=>!!outer().layer,fit:size})
 function saveNote(text){$('saved').textContent=text;$('workName').textContent=meta?.name||'新しい作品'}
@@ -2140,6 +2141,9 @@ function saveWork(){
    const packed=await pack(data,toBlob)
    Object.assign(m,{updated:Date.now(),side:hand})
    await lib.write({...m},packed)
+   // Keep only the latest committed layers through the return to the list.
+   // Re-decoding all ten PNGs while leaving the page can race WebKit teardown.
+   previewSource={id:m.id,updated:m.updated,data}
    if(m===meta&&!unsaved)saveNote('保存済み')
    if(!m.asked){m.asked=true;navigator.storage?.persist?.().catch(()=>{})}
    return true
@@ -2180,10 +2184,12 @@ async function openWork(key){
  $('load').hidden=false
  await leaveSpace();await saving
  if(my!==visit)return
+ previewSource=null
  const o=prepared.get(key)||{}
  let next=o.sel,m=null
  try{
-  if(o.sample!=null)next=adopt(sampleDesign(o.sample))
+  if(o.collection!=null)next=adopt(collectionDesign(o.collection,o.step))
+  else if(o.sample!=null)next=adopt(sampleDesign(o.sample))
   if(!next){
    const saved=await lib.read(key)
    if(saved){next=adopt(await unpack(saved.sel,toCanvas));m=(await lib.list()).find(w=>w.id===key)}
@@ -2202,7 +2208,7 @@ async function openWork(key){
  saveNote(m?'保存済み':'')
  opening=-1
  await putDesign(next,{side:o.side||m?.side,id:o.id,all:o.id==null})
- if(o.sel)touched()
+ if(o.sel||o.collection!=null)touched()
  if(o.coach){foldPanel(false);guide.start()}
 }
 async function openLesson(part){
@@ -2232,7 +2238,10 @@ async function savedDesign(key){
  return adopt(await unpack(saved.sel,toCanvas))
 }
 async function drawPicture(m){
- const hand=m.side||'R',design=await savedDesign(m.id),h=await load(hand),meshes=savedNails(h,design[hand])
+ const recent=previewSource?.id===m.id&&previewSource.updated===m.updated
+ const design=recent?adopt(previewSource.data):await savedDesign(m.id)
+ if(recent)previewSource=null
+ const hand=m.side||'R',h=await load(hand),meshes=savedNails(h,design[hand])
  let canvas
  try{canvas=thumbnail({renderer,scene},h,meshes)}finally{meshes.forEach(dispose);render=true}
  const thumb=await new Promise(ok=>canvas.toBlob(ok,'image/jpeg',.86))

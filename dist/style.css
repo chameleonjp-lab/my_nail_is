@@ -705,3 +705,22 @@ main.full #panel #widthLine{width:300px}
  main:not(.full) #stage:not(.zoomRoom) #handling button{width:36px}
  main:not(.full) #stage:not(.zoomRoom) #handling #sight{width:47px}
 }
+
+/* Each plate contains four frames at the same scale, rendered by the studio. */
+#setList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,294px),1fr));gap:16px}
+.setCard{display:block;overflow:hidden;border-radius:16px;min-width:0;padding:0;text-align:left;background:white;border:1px solid var(--line)}
+.setCard:hover,.setCard:focus-visible{background:#fff5f5;border-color:var(--rose)}
+.setCard b{display:block;padding:10px 14px;font-weight:600;font-size:1rem}
+.nailPlate{display:block;position:relative;overflow:hidden;width:100%;aspect-ratio:5/2;background:#f7f1ec}
+.nailPlate img{width:100%;height:auto;display:block;position:absolute;inset:0 auto auto 0}
+#setDialog{width:min(660px,95vw);max-height:94dvh}
+#setDialog h2{font-size:clamp(.9rem,4vw,1.14rem)}
+#setDialog .svhead button{flex:none}
+.setBody{padding:12px 16px 16px}
+#setPhoto{overflow:hidden;border-radius:14px}
+#setStages{display:flex;gap:4px;background:#f7edee;padding:4px;border-radius:14px;margin-top:14px}
+#setStages button{transition:none;flex:1;padding:4px;min-height:42px;color:#68314b;font-size:.92rem}
+#setStages button[aria-pressed=true]{background:#80294d;color:white;border-radius:10px}
+#setNote{line-height:1.75;min-height:5.25em;margin:14px 0;color:#4a2435}
+#setHint{margin:10px 0 0;color:#735563;line-height:1.65}
+@media(max-height:600px){.setBody{padding:8px 12px}#setNote{font-size:.9rem;min-height:0;margin:8px 0}}

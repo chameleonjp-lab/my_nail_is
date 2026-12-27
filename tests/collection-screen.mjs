@@ -1,0 +1,92 @@
+// Optional browser test for the built site. Requires Playwright with WebKit or Chromium.
+import assert from 'node:assert/strict'
+import {createRequire} from 'node:module'
+import {fileURLToPath} from 'node:url'
+import {collections} from '../src/collections.js'
+const pw=createRequire(import.meta.url)('playwright')
+const root=fileURLToPath(new URL('../dist/',import.meta.url))
+const webkit=process.argv.includes('--webkit')
+const browser=await (webkit?pw.webkit:pw.chromium).launch(webkit?{}:{
+ executablePath:process.env.CHROMIUM_PATH,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']
+})
+try{
+ const page=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:402,height:874}})
+ const errors=[]
+ page.on('pageerror',e=>errors.push(e.message))
+ page.on('dialog',d=>{errors.push(d.message());d.dismiss()})
+ page.setDefaultTimeout(90000)
+ await page.route('http://localhost/**',async route=>{
+  const name=new URL(route.request().url()).pathname.slice(1)||'index.html'
+  if(!/^[\w./-]+$/.test(name)||name.includes('..'))return route.abort()
+  await route.fulfill({path:root+name})
+ })
+ const tap=s=>page.locator(s).tap()
+ await page.goto('http://localhost/',{waitUntil:'domcontentloaded'})
+ await tap('#goLearn')
+ await page.waitForSelector('#learn:visible')
+ assert.equal(await page.locator('.setCard').count(),collections.length)
+ assert.equal(await page.locator('.filmControls label + select option').count(),35)
+ const links=await page.evaluate(()=>{
+  const found=[]
+  for(const chapter of document.querySelectorAll('.filmControls label + select')){
+   const button=chapter.parentElement.querySelector('.filmExample')
+   for(const option of chapter.options){
+    chapter.selectedIndex=option.index
+    chapter.dispatchEvent(new Event('change'))
+    if(button.hidden)continue
+    button.click()
+    const dialog=document.getElementById('setDialog')
+    if(!dialog.open||document.querySelector('#setStages [aria-pressed=true]').textContent!=='途中')throw Error(option.textContent)
+    found.push([option.textContent,document.getElementById('setTitle').textContent])
+    dialog.close()
+   }
+  }
+  return found
+ })
+ assert.equal(links.length,12)
+ assert(links.some(([label,title])=>label==='磁石で光を集める'&&title==='琥珀のチェック'))
+ console.log('35 chapters / 12 links')
+ for(const [width,height] of [[320,568],[390,844],[430,932],[402,874]]){
+  await page.setViewportSize({width,height})
+  for(const [i,set] of collections.entries()){
+   const ready=await page.evaluate(async i=>{
+    const button=document.querySelectorAll('.setCard')[i]
+    button.click()
+    const img=document.querySelector('#setPhoto img')
+    await img.decode()
+    const frames=[]
+    for(const control of document.querySelectorAll('#setStages button')){
+     control.click()
+     if(control.getAttribute('aria-pressed')!=='true')throw Error(control.textContent)
+     frames.push(img.style.transform)
+    }
+    const box=document.getElementById('setDialog')
+    const valid=img.naturalWidth===1000&&img.naturalHeight===1600&&new Set(frames).size===4&&box.scrollWidth<=box.clientWidth+1
+    const result=valid&&document.getElementById('setTitle').textContent
+    document.getElementById('setClose').click()
+    return result
+   },i)
+   assert.equal(ready,set.name)
+  }
+  console.log(width,height,'9 sets / 4 views')
+ }
+ if(!process.argv.includes('--gallery')){
+  await tap('#learnNav [data-to=learnSamples]')
+  await page.locator('.setCard').first().tap()
+  await tap('#setOpen')
+  const opened=()=>page.waitForFunction(()=>document.body.dataset.page==='make'&&document.getElementById('load').hidden)
+  await opened()
+  const name=await page.locator('#workName').textContent()
+  assert(name.includes(collections[0].name))
+  await tap('#back')
+  await page.waitForSelector('#learn:visible')
+  await tap('#back')
+  await page.waitForFunction(()=>document.querySelector('#worksList .work img')?.naturalWidth>0)
+  await page.reload({waitUntil:'domcontentloaded'})
+  await tap('#resume')
+  await opened()
+  assert.equal(await page.locator('#workName').textContent(),name)
+  console.log('Create, leave without editing, thumbnail, reload, reopen')
+ }
+ assert.deepEqual(errors,[])
+}finally{await browser.close()}

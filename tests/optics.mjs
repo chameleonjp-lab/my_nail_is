@@ -125,6 +125,8 @@ const through=[0,65,128,154,155,192,255].map(a=>{
 })
 assert(through.every((v,i)=>!i||v<through[i-1]))
 assert(through[3]-through[4]<through[0]*.02)
+// A half-transparent motif should let half the underlying field through.
+assert(Math.abs(through[2]/through[0]-127/255)<.005)
 assert.deepEqual(overlay(128).ink,locked.ink)
 syncOptics(m,set(fix,{profile:'center',width:2,strength:2}))
 for(let y=8;y<880;y+=6)assert(m.userData.opticalCPU(256,y,251,245,241,e).every(v=>v<255))

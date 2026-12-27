@@ -1,0 +1,36 @@
+.films figure.filmStudy{
+ display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);
+ gap:clamp(10px,1.5vw,16px);align-items:start;min-width:0
+}
+.filmStudy figcaption{min-width:0}
+.filmStudy .film{align-self:start}
+.filmStudy .filmControls{padding-right:1px;display:grid;gap:6px;margin-top:12px}
+.filmControls label,.filmControls>div{display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0}
+.filmControls label{color:#65364a;font-size:.82rem}
+.filmControls label span{font-variant-numeric:tabular-nums;font-weight:400}
+.filmControls :is(button,select){
+ background:#fff;border:1px solid #dcbdc9;color:#782544;border-radius:11px;
+ min-height:44px;padding:5px;min-width:0;font-family:inherit;cursor:pointer
+}
+.filmControls select{font-size:16px;max-width:100%;width:100%;text-overflow:ellipsis}
+.filmControls button{font-size:.875rem;font-weight:600;white-space:nowrap}
+.filmControls button:disabled{opacity:.42;cursor:default}
+.filmControls>div:first-of-type button{flex:1 0 44px}
+.filmControls>div:first-of-type button:nth-child(2){flex:2 0 54px}
+.filmControls>div select{flex:1 1 76px}
+.filmControls button[aria-pressed]{flex:1 0 76px}
+.filmControls button[aria-pressed=true]{background:#862e52;border-color:#862e52;color:white}
+.filmControls button[aria-pressed=true]::before{content:"✓";margin-right:-4px}
+.filmControls :focus-visible{outline:2px solid #862e52;outline-offset:2px}
+.filmControls p{margin:0;font-size:.82rem;line-height:1.55}
+.filmControls p.filmChange{color:#6c253f;background:#fcf0f3;border-radius:10px;padding:8px 10px}
+@media(max-width:900px){
+ .films{grid-template-columns:minmax(0,1fr);gap:20px}
+ .films figure.filmStudy{grid-template-columns:minmax(0,min(43%,190px)) minmax(0,1fr)}
+ .films .filmStudy+.filmStudy{padding-top:20px;border-top:1px solid var(--line)}
+}
+@media(max-width:355px){
+ .films figure.filmStudy{grid-template-columns:minmax(0,1fr)}
+ .filmStudy .film{width:min(100%,180px);justify-self:center}
+}
+.filmControls .filmExample{background:#862e52;color:#fff;white-space:normal;line-height:1.5}

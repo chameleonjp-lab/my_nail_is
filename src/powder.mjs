@@ -148,30 +148,40 @@ export function bakePowder(stack,width=10,length=17.5,facets,image=new Uint8Arra
   const {mask,tool,strength,diameter}=coat,a=rgb(coat.color),b=rgb(coat.color2)
   if(tool==='mirror'){
    for(let i=0;i<N;i++)if(!mask||mask[i]){
-    const phase=facets?rnd(i+coat.seed):0
-    lay(i,a,strength*weight(coat,((i%W)+.5)/W,((i>>8)+.5)/H),1,phase,.44+.12*phase)
+    // Burnished mirror powder follows the plate. Its fine residual roughness
+    // should not scatter light in all directions as loose glitter does.
+    const deviation=facets?rnd(i+coat.seed)-.5:0
+    lay(i,a,strength*weight(coat,((i%W)+.5)/W,((i>>8)+.5)/H),1,.5+.002*deviation,.5+.012*deviation)
    }
    continue
   }
   const foil=tool==='foil',rx=diameter*.5*W/width,ry=diameter*.5*H/length
   sprinkle(coat,(x,y,second,phase)=>{
    x*=W;y*=H
-   const r=.94+phase*.12,s=foil?Math.sin(phase*6.283):0,c=foil?Math.cos(phase*6.283):1
-   const tilt=rnd(phase*4294967296)
+   const r=.94+phase*.12,s=Math.sin(phase*6.283),c=Math.cos(phase*6.283)
+   const key=phase*4294967296,tilt=rnd(key)
+   // Reusing the same phase for size, tilt and silhouette makes every
+   // flake that catches the light look alike. Derive independent values
+   // without touching sprinkle's saved sequence of centres.
+   const shear=(rnd(key+1)-.5)*.72,aspect=1.1+.87*rnd(key+2)
+   const fold=(rnd(key+3)-.5)*.8,slant=(rnd(key+4)-.5)*1.8
    const minX=Math.max(0,Math.floor(x-1.2*rx-.5)),maxX=Math.min(W,Math.ceil(x+1.2*rx+.5))
    const minY=Math.max(0,Math.floor(y-1.2*ry-.5)),maxY=Math.min(H,Math.ceil(y+1.2*ry+.5))
    for(let j=minY;j<maxY;j++)for(let i=minX;i<maxX;i++){
     const k=j*W+i
     if((mask&&!mask[k])||!weight(coat,(i+.5)/W,(j+.5)/H))continue
     const dx=(i+.5-x)/rx,dy=(j+.5-y)/ry,u=dx*c+dy*s,v=dy*c-dx*s
-    const d=foil?Math.max(Math.abs(u+.25*v),1.45*Math.abs(v-.12*u),Math.abs(.74*u+.9*v)):Math.sqrt(u*u+v*v)
+    const d=foil?Math.max(Math.abs(u+shear*v),aspect*Math.abs(v-.12*u),
+     .87*u+v*(1+fold),-.82*u-v*(1-fold),.8*v-.93*u,.74*u-v):Math.sqrt(dx*dx+dy*dy)
     const opacity=Math.max(0,Math.min(1,.5+(r-d)*Math.min(rx,ry)))*strength
     if(!opacity)continue
     // Give the folds of a foil flake and the bevel of a round grain
     // independent normals, without consuming any placement samples.
-    const bevel=foil?(u>v?.17:-.12)+(v+.55*u>.23?.1:0):d>.63?.28*u-.18*v:0
-    const tone=.76+.48*phase+(foil&&u>v?.16:0)
-    lay(k,second?b:a,opacity,tone*(1+sparkle*(bevel-.08)),phase,Math.min(1,Math.max(0,tilt+bevel)))
+    const crease=u+v*slant-fold
+    const bevel=foil?(crease>0?.15:-.14)+(v+.55*u>.23?.13:0):d>.63?.28*u-.18*v:0
+    const tone=.76+.48*phase+(foil&&crease>0?.16:0)
+    const edge=foil?Math.min(1,Math.abs(crease)*Math.min(rx,ry)):1
+    lay(k,second?b:a,opacity,tone*(1+sparkle*(bevel-.08+.19*(1-edge))),phase,Math.min(1,Math.max(0,tilt+bevel)))
    }
   })
  }

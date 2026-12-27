@@ -1,9 +1,11 @@
+import {filmControls} from './film-controls.js'
+import {collectionPanel} from './collection-panel.js'
 // The top page, the learning page and the way between them and the studio.
 // Addresses: (none) top, #learn, #learn/practice, #learn/demo, #make/<work>.
 import {samples} from './samples.js'
 import {drawHelp} from './help.js'
 // Pictures in the list are drawn again when the look of the hand or backdrop changes.
-export const LOOK=13
+export const LOOK=15
 export const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6)
 export function pages({$,lib,studio}){
  let here='',turn=0,urls=[],shown=[],picked=null,origin='',spot=0,returning=false
@@ -112,6 +114,7 @@ export function pages({$,lib,studio}){
  $('helpOpen').onclick=()=>{drawHelp($('helpBody'));$('helpDlg').showModal()}
  $('helpClose').onclick=()=>$('helpDlg').close()
  drawHelp($('helpList'))
+ const openExample=collectionPanel({$,make,start})
  $('makeDoor').append(picture(2));$('learnDoor').append(picture(0))
  $('sampleList').replaceChildren(...samples.map((s,k)=>{
   const b=make('button','','work workOpen');b.append(picture(k),make('b',s.name));b.onclick=()=>sample(k);return b
@@ -129,14 +132,13 @@ export function pages({$,lib,studio}){
  // Only one film plays at a time. Until then its picture stays free of controls.
  const films=[...document.querySelectorAll('video')]
  films.forEach(v=>{
+  filmControls(v,openExample)
   v.nextElementSibling.onclick=()=>v.play().catch(()=>{v.controls=true})
   const length=()=>{const t=Math.round(v.duration),m=Math.floor(t/60);$(v.id.replace('Film','Length')).textContent=(m?m+'分':'')+t%60+'秒'}
   if(v.readyState)length();else v.onloadedmetadata=length
   v.onplay=()=>{
    v.controls=true;v.nextElementSibling.hidden=true
    films.forEach(o=>{if(o!==v)o.pause()})
-   // The film is tall and shows small text, so a phone gives it the whole screen.
-   if(innerWidth<800&&!document.fullscreenElement)v.requestFullscreen?.().catch(()=>{})
   }
  })
  addEventListener('hashchange',show)

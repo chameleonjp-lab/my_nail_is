@@ -198,7 +198,7 @@ export function transfers(api){
   if(!t){by('sealCards').firstElementChild.click();return}
   chosen=-1;preview=null;ghost={x:.5,y:.5}
   const detail={style:t,primary:ctrl('primary').value,secondary:ctrl('secondary').value,
-   count:({bloom:5,ring:20,strand:14,check:6,mesh:9})[t]||15,
+   count:({ribbon:6,fir:4,bloom:5,ring:20,strand:14,check:6,mesh:9})[t]||15,
    weight:({spots:14,shell:18,stars:10,ring:9,strand:7,heart:2,glow:10})[t]||4,
    curve:['strand','cord','tip'].includes(t)?22:0}
   Object.assign(quick,{detail,kind:'water',pattern:0,color:null,opacity:100,angle:0,
@@ -222,12 +222,12 @@ export function transfers(api){
    const e=ctrl(k),value=k==='opacity'?quick.opacity??100:d[k]
    if(k==='count'){
     e.parentElement.hidden=['cord','edge','tip','heart','glow'].includes(t)
-    e.max=t==='bloom'?18:36
+    e.max=t==='bloom'?18:t==='fir'?9:36
    }
    if(k==='weight')e.parentElement.hidden=t==='check'
    if(k==='curve'){
     e.parentElement.hidden=['stars','shell','spots','check','heart'].includes(t)
-    e.labels[0].textContent=['ring','edge','glow'].includes(t)?'縦の長さ':t==='bloom'?'花びらの幅':t==='mesh'?'うねり':'曲がり'
+    e.labels[0].textContent=['ring','edge','glow'].includes(t)?'縦の長さ':t==='bloom'?'花びらの幅':t==='mesh'?'うねり':t==='ribbon'?'輪の高さ':t==='fir'?'枝の広がり':'曲がり'
    }
    if(k==='secondary')e.parentElement.hidden=t==='cord'||t==='edge'
    e.value=value

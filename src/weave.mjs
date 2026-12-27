@@ -72,7 +72,7 @@ function yarn(c,x,half,width,spacing,axis){
 
 function family(c,kind,f,axis,height,opacity){
  if(!f)return
- const w=limit(f.width,0,8,0)
+ const w=limit(f.width,0,14,0)
  if(!w)return
  const {a,pitch,phase}=axisOf(f,axis)
  const dx=Math.abs(Math.cos(a)),dy=Math.abs(Math.sin(a))
@@ -104,6 +104,101 @@ function family(c,kind,f,axis,height,opacity){
  c.restore()
 }
 
+// Keep the original yarn and plaid for works saved before "threads".
+// New designs use short brush strokes tied to their line and their position
+// along it. Extending the nail reveals more stitches without changing old ones.
+const colour=(v,fallback)=>/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(v)?v:fallback
+function randomAt(row,stitch,pass){
+ let n=Math.imul(row+271,0x51be945b)^Math.imul(stitch-137,0x9e3779b1)^Math.imul(pass+1,0x85ebca6b)
+ n=Math.imul(n^(n>>>16),0x7feb352d)
+ return (n^(n>>>15))>>>0
+}
+
+// In line-local axes, restrict the stitches to the visible section of a
+// tilted stripe. This also bounds the work on very long, narrow extensions.
+function visible(x,a,h,margin){
+ let lo=-Infinity,hi=Infinity
+ const dx=Math.cos(a),dy=Math.sin(a)
+ for(const [base,rate,r] of [[x*dx,-dy,50],[x*dy,dx,h*.5]]){
+  if(Math.abs(rate)<1e-6){if(Math.abs(base)>r+margin)return null;continue}
+  const u=(-r-margin-base)/rate,v=(r+margin-base)/rate
+  lo=Math.max(lo,Math.min(u,v));hi=Math.min(hi,Math.max(u,v))
+ }
+ return hi>lo?[lo,hi]:null
+}
+
+function fabric(c,weave,axis,height,opacity,over){
+ const f=axis?weave.y:weave.x
+ if(!f)return
+ const width=limit(f.width,0,14,0)
+ if(!width)return
+ const {a,pitch,phase}=axisOf(f,axis)
+ const span=(100*Math.abs(Math.cos(a))+height*Math.abs(Math.sin(a)))/2
+ const tweed=weave.kind==='tweed',w=tweed?Math.min(width,pitch*.6):width
+ const color=colour(f.color,'#422735'),accent=colour(weave.accent,'#e6bd76')
+ const shine=limit(weave.shine,0,100,55)/100
+ // Group shorter fibres on dense stripes, independently of nail length.
+ const stride=Math.max(Math.min(11,75/pitch),Math.min(13,pitch*.53))
+ c.save()
+ c.rotate(a)
+ // Pass one lays down the core and broken strands. The second pass crosses
+ // them with shorter, lighter threads and occasional flecks of metallic gel.
+ for(let i=Math.floor(-span/pitch-phase)-1;i<=Math.ceil(span/pitch-phase)+1;i++){
+  const x=(i+phase)*pitch,row=i+Math.floor(phase)
+  const clip=visible(x,a,height,pitch)
+  if(!clip)continue
+  const [lo,hi]=clip
+  if(!over){
+   c.fillStyle=color
+   c.globalAlpha=opacity*(tweed?.40:.83)
+   c.fillRect(x-w/2,lo,w,hi-lo)
+   if(!tweed){
+    // Keep a fine, opaque pinstripe visible across the translucent check.
+    const narrow=Math.min(pitch*.09,Math.max(.2,w*.20))
+    c.globalAlpha=opacity
+    c.fillRect(x-pitch*.40-narrow/2,lo,narrow,hi-lo)
+    continue
+   }
+  }
+  if(!tweed&&!shine)continue
+  for(let j=Math.floor(lo/stride)-2;j<=Math.ceil(hi/stride);j++){
+   const n=randomAt(row,j,axis+2*over),t=(n&255)/255,r=((n>>>8)&255)/255,q=((n>>>16)&255)/255
+   const y=(j+.42*r)*stride
+   if(tweed){
+    const dx=x+(t-.5)*w*.52,len=stride*(.33+.98*q)
+    if(!over){
+     c.globalAlpha=opacity*(.59+.38*t)
+     c.fillRect(dx-w*.36,y,w*(.26+.55*r),len)
+     c.fillRect(dx+w*.51,y+stride*.33,w*(.21+.17*t),len*.84)
+     c.fillRect(dx-w*.76,y-stride*.2,w*(.14+.28*q),len*.79)
+    }else{
+     c.fillStyle=color;c.globalAlpha=opacity*.75
+     if(q>.4)c.fillRect(dx-w*.19,y,w*(.24+.44*t),len)
+     if(r>.25)c.fillRect(dx+pitch*.43,y,w*(.17+.23*r),len*.73)
+     c.fillStyle='#fffaf3';c.globalAlpha=opacity*(.33+.54*q)
+     if(t>.26)c.fillRect(dx-w*.23,y,w*.14,len*.83)
+     if((n>>>28)<7)c.fillRect(dx+pitch*.41-w*.13,y,w*.12,len*.67)
+    }
+   }
+   if(!over||!shine||tweed&&t<.52)continue
+   const size=tweed?w*(.18+.39*r):Math.min(w*.16,1.6)
+   const d=tweed?x+pitch*(.31+.12*q):x
+   const len=tweed?stride*(.21+.65*r):stride
+   const start=tweed?y:j*stride
+   c.globalAlpha=opacity*shine
+   c.fillStyle=accent;c.fillRect(d-size/2,start,size,len)
+   c.fillStyle=q<.37?'#462114':'#fffdf7'
+   c.globalAlpha=opacity*shine*(.36+.59*r)
+   c.fillRect(d-size*.58,start+.12*len,size*.81,len*(.07+.51*t))
+   if((n>>>24)<154){
+    c.fillStyle='#fffdfa';c.globalAlpha=opacity*shine
+    c.fillRect(d+size*(q-.65),start+len*.77,size*.68,size*(.48+.71*r))
+   }
+  }
+ }
+ c.restore()
+}
+
 // aspect is width / length, not a texture correction factor. Draw over the
 // existing color, preserving the caller's clipping path and the optical data.
 export function drawWeave(c,weave,aspect){
@@ -117,7 +212,11 @@ export function drawWeave(c,weave,aspect){
  c.translate(width/2,height/2)
  c.scale(width/100,height/physicalHeight)
  drawCells(c,weave,aspect,opacity)
- family(c,weave.kind,weave.x,0,physicalHeight,opacity)
- family(c,weave.kind,weave.y,1,physicalHeight,opacity)
+ if(weave.threads&&weave.kind!=='grid'){
+  for(const over of [false,true])for(const axis of [0,1])fabric(c,weave,axis,physicalHeight,opacity,over)
+ }else{
+  family(c,weave.kind,weave.x,0,physicalHeight,opacity)
+  family(c,weave.kind,weave.y,1,physicalHeight,opacity)
+ }
  c.restore()
 }

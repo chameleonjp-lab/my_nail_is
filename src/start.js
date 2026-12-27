@@ -32,7 +32,9 @@ import {triangleAt} from './contact.mjs'
 import {record} from './record.js'
 import {guard} from './touch.js'
 import {copy as copyLayer} from './art.js'
-import {syncOptics} from './optics.js'
+import {fitGel,renderStudio,releaseGelBuffer} from './gel.js'
+import {applyMicrorelief} from './microrelief.js'
+import {syncOptics,powderPixels} from './optics.js'
 import {follow,bend as arc,slim,tidy,around,flood,lengthOf} from './stroke.mjs'
 const $=id=>document.getElementById(id), buttons=id=>[...$(id).children], V=(...x)=>new T.Vector3(...x);
 // Rows that move sideways on a phone keep the chosen item in sight.
@@ -93,6 +95,7 @@ function shown(s,key){
 const plain=(s,key)=>{const v=shown(s,key);return key==='reflection'?(v??1):key==='coat'?v?[v.kind,v.deep,v.color].join():0:key==='pinch'?v?.left||0:v||0}
 const look=()=>under?{...work(),band:backBand(current()),col:shown(current(),'col'),finish:shown(current(),'finish'),sheer:shown(current(),'sheer')}:work()
 const ratio=()=>ratioOf(getHand().spec[id],under?outer():work())
+let striped=false
 let side='R',mode=0,tab=0,id=1,all=true,sel={R:fresh(),L:fresh()},wire=false,bend=0,want=0,view=0,zoom=1,playing=false,clock=0,demo=0,stamp=0,render=true,object,solo,shell,brush,pen,canvas,ctx,texture,working,lastStep=-1,book,category=0;
 // The studio holds one work, or the practice hand of the learning page.
 let room='';const inLesson=()=>room==='lesson',busyNail=k=>inLesson()&&guideUI.has(k)
@@ -242,6 +245,8 @@ function cap(p,s,an=false,material=null,open=false){
   coverPattern(mat,()=>frontPattern({band,weave},sizing/1.75))
  }
  if(!material&&s.cap)applyOptics(mat,sealedOptics(maskLight(s.layer?.optics,s.band,optical),s.seals,sizing),[p.W,p.L+(s.naturalBase?.6:s.E)])
+ if(!material&&!an&&s.cap)applyMicrorelief(mat,s,p.W,p.L+(s.naturalBase?.6:s.E),p,powderPixels(mat))
+ if(s.cap&&sheer)fitGel(g,mat,s,v)
  const n=new T.Mesh(g,mat);n.userData.tip=tip;n.userData.loose=!!s.tipSize;addWire(n)
  if(sheer)n.renderOrder=1
  if(inner)n.add(n.userData.lining=lining(p,s,inner,!!material))
@@ -399,6 +404,7 @@ function sync(){
  on('tabs',learning?-1:tab);$('tabs').hidden=learning
  $('film').hidden=mode!==3;$('studio').hidden=mode!==3;$('style').hidden=mode===3||learning;$('practiceHand').hidden=mode!==0||!inLesson()
  const mixed=key=>all&&mode===0&&sel[side].some(s=>plain(s,key)!==plain(sel[side][0],key)),pickOf=(key,k)=>mixed(key)?-1:k
+ $('fabric').classList.toggle('on',striped);$('fabric').setAttribute('aria-pressed',striped)
  $('mixed').hidden=!(tab===FINISH?['coat']:tab?['col','art','finish','sheer','reflection']:['j','E','rise','pinch']).some(mixed)
  on('reflection',pickOf('reflection',shown(a,'reflection')??1))
  on('surface',pickOf('finish',shown(a,'finish')||0));if(mode===3){refreshTools();if(guideUI.session())$('studio').hidden=!['art','file','paint','french'].includes(guideUI.job().type)||!!guideUI.session().u.blocked}
@@ -726,12 +732,13 @@ $('rise').onchange=$('curve').onchange=$('second').onchange=()=>merging=''
 const defaultSecond=art=>['#ffffff','#fff8ed','#f9d1c7','#fff5db','#fff8ed','#fff8ed','#fff1e6','#e2627e'][art||0]
 $('second').oninput=e=>update({second:e.target.value},'second')
 click('sheer',i=>update({sheer:i}))
+$('fabric').onclick=()=>{striped=!striped;sync()}
 $('wire').onclick=()=>{wire=!wire;scene.traverse(n=>{if(n.userData.w)n.visible=wire});sync()};
 $('pose').onclick=()=>{if(view===4)aim();want=want?0:1;sync()};
 $('reset').onclick=e=>{
  if(!getHand())return
  if(!$('reset').dataset.sure){e.stopPropagation();sureReset(true);return}
- saveState();tab=0;closeMenus();wire=false;flipped=under=false;grip=1;mode=view=bend=want=demo=0;id=1;all=true;sel={R:fresh(),L:fresh()};Object.values(hands).forEach(h=>{h.mixer.setTime(0);h.nails.forEach((n,i)=>updateCap(h,i));h.root.traverse(n=>{if(n.userData.w)n.visible=false})});changeSide('R').then(()=>{if(history.length)note('最初の状態に戻しました。「戻す」で取り消せます')})};
+ saveState();tab=0;closeMenus();wire=false;striped=false;flipped=under=false;grip=1;mode=view=bend=want=demo=0;id=1;all=true;sel={R:fresh(),L:fresh()};Object.values(hands).forEach(h=>{h.mixer.setTime(0);h.nails.forEach((n,i)=>updateCap(h,i));h.root.traverse(n=>{if(n.userData.w)n.visible=false})});changeSide('R').then(()=>{if(history.length)note('最初の状態に戻しました。「戻す」で取り消せます')})};
 function sureReset(yes){$('reset').dataset.sure=yes?'1':'';$('reset').lastChild.textContent=yes?'もう一度押すと、10本とも最初に戻します':'最初に戻す'}
 $('center').onclick=()=>{if(mode===3){turn=false;refreshTools();guideUI.inspect(0)}aim()};function mag(f){zoom=T.MathUtils.clamp(zoom*f,.51,6);size()}
 $('zplus').onclick=()=>mag(1.24);$('zminus').onclick=()=>mag(1/1.24);
@@ -2014,7 +2021,7 @@ function run(now){
  if(mode===2&&playing&&working&&!$('book').open){clock=Math.min(1,clock+dt/lessons[demo][1]);step();if(clock===1){playing=false;controls()}}
  if(mode===0&&getHand()&&bend!==want){bend+=Math.sign(want-bend)*Math.min(Math.abs(want-bend),dt*1.25);getHand().mixer.setTime(bend*1.11);render=true}
  if(machine.tick(dt,handle))render=true
- if(render&&stage.clientWidth){positionTool();renderer.render(scene,camera);spaLayer?.draw();render=false}
+ if(render&&stage.clientWidth){positionTool();renderStudio(renderer,scene,camera,striped);spaLayer?.draw();render=false}
  requestAnimationFrame(run)
 }
 guideUI=controller({
@@ -2172,6 +2179,7 @@ async function putDesign(next,{side:hand='R',id:nail=1,all:group=false,mode:m=0}
 async function leaveSpace(){
  const from=room
  if(!from)return
+ releaseGelBuffer(renderer)
  guide.stop();closeMenus();if(stroke)cancelTouch()
  playing=false
  if(getHand()){mode=0;show()}

@@ -54,7 +54,7 @@ window.plate=async k=>{
   }
   for(const frame of j===2?[2,3]:[j]){
    if(frame===3)for(const n of meshes)n.rotation.y=Math.PI/6
-   renderer.render(shot,cam)
+   renderStudio(renderer,shot,cam)
    c.save();c.translate(0,frame*H)
    const g=c.createLinearGradient(0,0,W,H)
    g.addColorStop(0,'#f1e9e3');g.addColorStop(.5,'#fcfaf6');g.addColorStop(1,'#e9e0dd')

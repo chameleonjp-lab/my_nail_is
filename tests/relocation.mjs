@@ -13,7 +13,11 @@ const geometry=new T.BufferGeometry()
 geometry.setAttribute('position',new T.Float32BufferAttribute(v.flat(),3));geometry.scale(.001,.001,.001)
 geometry.setIndex(f.flat());geometry.setAttribute('uv',new T.Float32BufferAttribute(uv.flat(),2));geometry.computeVertexNormals()
 const nail=new T.Mesh(geometry,new T.MeshBasicMaterial())
-const nodes={},$=id=>nodes[id]??={style:{},parentNode:{},after(){},add(){},showModal(){this.open=true},close(){this.open=false}}
+const nodes={},$=id=>nodes[id]??={
+ style:{},parentNode:{},parentElement:{},nextElementSibling:{},
+ before(el){this.previousElementSibling=el},after(){},add(){},
+ showModal(){this.open=true},close(){this.open=false}
+}
 const parts=()=>nail.children.filter(m=>m.userData.jewel)
 const clash=items=>collision(geometry,items)
 let records=[],writes=0
@@ -57,3 +61,23 @@ const restored=await unpack(structuredClone(await pack(records)))
 assert.equal(restored[1].over,0);assert.equal(restored[1].u,restored[0].u);assert.equal(restored[1].v,restored[0].v)
 decorateNail(nail,restored)
 assert.deepEqual(parts().map(p=>p.position),preview)
+
+// The row is only a preview until explicitly fixed. Cancelling an individual
+// release must preserve all the joints and the undo boundary.
+assert.equal($('jStackRow').previousElementSibling.id,'jMountTools')
+records=[{...first[0],kind:7,size:4.5}]
+decorateNail(nail,records);tools.reset();tools.refresh()
+$('jNext').onclick();$('jStack').onclick();$('jRim').onclick()
+assert.equal(writes,4)
+assert.equal(nail.children.filter(m=>m.userData.phantom).length,12)
+$('jMount').onclick()
+assert.equal(writes,5);assert.equal(parts().length,13)
+assert.equal(records.filter(p=>p.over===0).length,12)
+const assembled=records
+$('jDetach').onclick()
+assert.ok($('jShift').open)
+$('jShiftCancel').onclick()
+assert.equal(records,assembled);assert.equal(writes,5)
+$('jDetach').onclick();$('jShiftAccept').onclick()
+assert.equal(writes,6);assert.equal(parts().length,13)
+assert.equal(records.filter(p=>p.over===0).length,11)

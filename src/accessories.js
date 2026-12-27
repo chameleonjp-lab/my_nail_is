@@ -1,4 +1,4 @@
-import {changePart,copyPair,removePart,rootOf} from './mounting.js'
+import {changePart,copyPair,removePart,rootOf,series,mountOffset} from './mounting.js'
 import {reliefEditor} from './relief-controls.js'
 import {triangleAt} from './contact.mjs'
 import {decorateNail,seat,nestle,onPart,phantom,defaults,types,swatch,palette,colorFor,glass,isStone} from './jewels.js'
@@ -20,20 +20,59 @@ export function rack({$,list,buttons,on,items,save,mesh,redraw,note,undoNote,cla
  let ghost=null,shown=null,home=null,stack=-1,host=null
  const upper=i=>items().findIndex(p=>p.over===i)
  const unstack=()=>{stack=-1;host=null}
- const mounted=()=>({...style,over:stack,u:host.u,v:host.v})
+ // A single placement and a complete row both use the same editable joints.
+ let count=1,radius=0,start=0
+ const mounted=()=>series(host,stack,style,count,radius,start)
+ const controls=document.createElement('div')
+ controls.id='jMountTools'
+ controls.hidden=true
+ const slider=(id,label,min,max,step)=>'<div class="line"><label for="'+id+'">'+label+'</label><input type="range" id="'+id+'" min="'+min+'" max="'+max+'" step="'+step+'"><output for="'+id+'"></output></div>'
+ controls.innerHTML='<div class="line"><button type="button" id="jRim">縁に12個</button><button type="button" id="jSingle">1個ずつ</button><button type="button" id="jDetach">単独で置く</button></div>'+
+  slider('jCount','個数',1,24,1)+slider('jRadius','中心から',0,50,.1)+slider('jStart','位置の角度',-180,180,1)
+ $('jStackRow').before(controls)
+ const fit=(base,n,r,kind=0)=>{
+  const gap=2*r/100*base.size*Math.sin(Math.PI/n)
+  // A square can present its full diagonal to the adjacent stone.
+  return Math.floor(gap*10/(kind===3?Math.SQRT2:1))/10
+ }
+ function settings(){
+  if(stack<0)return
+  count=+$('jCount').value;radius=+$('jRadius').value;start=+$('jStart').value
+  if(count>1&&!radius)radius=host.kind===7?44.8:35
+  refresh()
+ }
+ $('jCount').oninput=settings
+ for(const [id,key] of [['jRadius','radius'],['jStart','angle']]){
+  const slider=$(id)
+  slider.oninput=()=>{
+   if(stack>=0){settings();return}
+   const p=items()[selected]
+   if(p?.over!=null)replace({mountAt:{radius:0,angle:0,...p.mountAt,[key]:+slider.value}},true)
+  }
+  slider.onchange=()=>commitPreview()
+ }
+ $('jRim').onclick=()=>{
+  if(stack<0)return
+  const r=host.kind===7?44.8:35,diameter=fit(host,12,r,style.kind)
+  if(diameter<.5){note('12個並べるには土台を大きくしてください');return}
+  count=12;radius=r;start=0
+  style.size=Math.min(style.size,diameter)
+  refresh()
+ }
+ $('jSingle').onclick=()=>{count=1;refresh()}
  const node=i=>mesh().children.find(o=>o.userData.jewel&&o.userData.index===i)
  const free=(p,limit=4,from=0)=>nestle(mesh().geometry,[...items(),p],items().length,span(),limit,from)
  // A proposed move belongs to the visible mesh only, not the design or its undo list.
  const shift=$('jShift')
  let pending=null
- function review(next,i,from,confirm,prior=selected){
+ function review(next,i,from,confirm,prior=selected,label=''){
   const nail=mesh(),warning=clash(next)
   if(warning){decorateNail(nail,items());pick(prior);note(warning);return}
   pending={nail,confirm,prior}
   selected=-1
   phantom(nail,null);decorateNail(nail,next);shown=node(i);redraw()
   const amount=far(from,next[i]).toFixed(2)
-  $('jShiftText').textContent='重なるため、約'+amount+' mmずらした位置を表示しています。'
+  $('jShiftText').textContent=label||'重なるため、約'+amount+' mmずらした位置を表示しています。'
   shift.showModal()
  }
  function settle(accept){
@@ -53,7 +92,17 @@ export function rack({$,list,buttons,on,items,save,mesh,redraw,note,undoNote,cla
   if(pending)return
   if(!mesh())return
   if(!ready()||selected>=0){phantom(mesh(),null);shown=null;return}
-  if(stack>=0){shown=phantom(mesh(),mounted());redraw();return}
+  if(stack>=0){
+   shown=null
+   let missing=false
+   mounted().forEach((p,k)=>{
+    const child=phantom(mesh(),p,k>0)
+    if(!child)missing=true
+    else shown??=child
+   })
+   if(missing)$('jStackNote').textContent='土台に届かない飾りがあります。中心からの距離か角度を直してください。'
+   redraw();return
+  }
   if(!ghost){const p=free({...style,u:.5,v:.5},9);ghost=p?{u:p.u,v:p.v}:{u:.5,v:.5}}
   shown=phantom(mesh(),{...style,...ghost});redraw()
  }
@@ -63,16 +112,26 @@ export function rack({$,list,buttons,on,items,save,mesh,redraw,note,undoNote,cla
   if(stack>=0&&parts[stack]!==host)unstack()
   if(!parts[selected])selected=-1
   if(selected!==-1&&!preview)style={...parts[selected]}
-  if(selected<0)delete style.over
+  // Never carry a pin or a joint into a fresh item made with the same style.
+  delete style.over;delete style.mountAt;delete style.lattice
   relief.show(style)
   const child=parts[selected]?.over!=null,paired=selected>=0&&(child||upper(selected)>=0)
   $('jStackRow').hidden=selected<0&&stack<0
-  $('jStack').hidden=stack>=0||paired
+  $('jStack').hidden=stack>=0
+  $('jStack').textContent=paired?'同じ土台に追加':'上に置く'
   $('jMount').hidden=$('jCancelMount').hidden=stack<0
   $('jPartner').hidden=!paired
   $('jPartner').textContent=child?'土台を選ぶ':'上を選ぶ'
-  $('jStackNote').textContent=stack>=0?types[host.kind]+'の中央に重ねます。上の種類・サイズを選んでください。':
-   paired?child?'上だけ外せます。動かすと土台も動きます。':'移動・回転・複製・取り外しは上下まとめて行います。':''
+  controls.hidden=stack<0&&!child
+  $('jCount').parentElement.hidden=$('jRim').hidden=$('jSingle').hidden=stack<0
+  $('jDetach').hidden=!child
+  const spot=(preview||parts)[selected]?.mountAt
+  for(const [id,v,unit] of [['jCount',count,'個'],['jRadius',child?spot?.radius??0:radius,'%'],['jStart',child?spot?.angle??0:start,'°']]){
+   $(id).value=v;$(id).nextElementSibling.textContent=+v.toFixed(1)+unit
+  }
+  $('jMount').textContent=count===1?'重ねて固定':count+'個を固定'
+  $('jStackNote').textContent=stack>=0?types[host.kind]+'に固定します。中心からの距離は土台のサイズに対する割合です。':
+   paired?child?'「外す」でこの1個だけ外せます。ドラッグすると土台ごと動きます。':'移動・回転・複製・取り外しは上下まとめて行います。':''
   $('jRow').disabled=stack>=0
   $('jFine').hidden=style.kind>=18
   on('jFine',style.fine?1:0)
@@ -97,24 +156,47 @@ export function rack({$,list,buttons,on,items,save,mesh,redraw,note,undoNote,cla
  function movePair(parts,i){
   const root=rootOf(parts,i),base=node(root)
   if(!base||!seat(base,mesh().geometry,parts[root]))return false
-  const k=parts.findIndex(p=>p.over===root)
-  return k<0||!!node(k)&&seat(node(k),mesh().geometry,parts[k],base)
+  return parts.every((p,k)=>p.over!==root||!!node(k)&&seat(node(k),mesh().geometry,p,base))
  }
  $('jStack').onclick=()=>{
-  if(selected<0||items()[selected].over!=null||upper(selected)>=0)return
-  stack=selected;host=items()[stack];selected=-1;preview=null
-  style={fine:!!style.fine,kind:0,size:Math.min(defaults[0],Math.max(.5,Math.round(host.size*4)/10)),color:colorFor(0),angle:host.angle??0}
+  if(selected<0)return
+  stack=rootOf(items(),selected);host=items()[stack];selected=-1;preview=null
+  const ring=host.kind===7,existing=items().filter(p=>p.over===stack)
+  radius=ring?44.8:existing.length?35:0
+  count=1
+  const size=ring?Math.max(.5,Math.min(1,fit(host,12,radius))):Math.min(defaults[0],Math.max(.5,Math.round(host.size*(existing.length?1.8:4))/10))
+  // Refilling a gap should start there, even if it was the first bead removed.
+  start=0
+  for(let k=0;k<12;k++){
+   const angle=k>6?k*30-360:k*30
+   const [x,y]=mountOffset({mountAt:{radius,angle}},host.size)
+   if(existing.every(p=>{
+    const [a,b]=mountOffset(p,host.size)
+    return Math.hypot(x-a,y-b)>=(size+p.size)/2
+   })){start=angle;break}
+  }
+  style={fine:!!host.fine,kind:0,size,color:colorFor(0),angle:host.angle??0}
   refresh()
  }
  $('jPartner').onclick=()=>pick(items()[selected]?.over??upper(selected))
  $('jCancelMount').onclick=()=>pick(stack)
  function fixOnTop(){
   if(stack<0||items()[stack]!==host)return
-  const next=[...items(),mounted()],warning=clash(next)
+  const next=[...items(),...mounted()],warning=clash(next)
   if(warning){note(warning);return}
   unstack();selected=next.length-1;save(next);refresh()
  }
  $('jMount').onclick=fixOnTop
+ $('jDetach').onclick=()=>{
+  const i=selected,old=items()[i]
+  if(old?.over==null)return
+  const next=items().slice(),loose=next[i]={...old}
+  delete loose.over;delete loose.mountAt
+  const p=nestle(mesh().geometry,next,i,span(),9)
+  if(!p){note('単独で置ける場所がありません。');return}
+  next[i]=p
+  review(next,i,old,()=>{selected=i;save(next);refresh()},i,'この1個を土台から外して、表示した場所に置きます。')
+ }
  list('jFine',['標準','高精細'],k=>replace({fine:k===1}))
  list('jOpacity',['不透明','半透明','透明'],k=>replace({clarity:[0,.46,.82][k]}))
  function replace(change,live=false){
@@ -180,22 +262,35 @@ export function rack({$,list,buttons,on,items,save,mesh,redraw,note,undoNote,cla
   selected=-1;save(next);refresh();undoNote(types[style.kind]+'を'+n+'個並べました')
  }
  function double(){
-  const p=items()[rootOf(items(),selected)];if(!p)return
+  const root=rootOf(items(),selected),p=items()[root];if(!p)return
   // Look around the part for the nearest place where nothing touches.
   const [W,L]=span()
+  const children=items().filter(q=>q.over===root)
+  const reach=Math.max(p.size/2,...children.map(q=>p.size*(q.mountAt?.radius||0)/100+q.size/2))
+  let edge
+  const placeCopy=next=>{selected=items().length;save(next);refresh()}
   for(let far=p.size*.5;far<p.size+7;far+=p.size*.04)for(const turn of [0,180,90,270,45,135,225,315]){
    const t=turn*Math.PI/180,q={...p,u:p.u+far*Math.cos(t)/W,v:p.v+far*Math.sin(t)/L}
    if(q.u<.06||q.u>.94||q.v<.05||q.v>.95)continue
+   // A complete setting may be wider than its base. Prefer a position
+   // inside the nail; retain the closest overhanging option as a fallback.
+   const overhang=children.length&&Math.min(q.u*W,(1-q.u)*W,q.v*L,(1-q.v)*L)<reach
+   if(overhang&&edge)continue
    const next=copyPair(items(),selected,q.u,q.v)
    if(clash(next))continue
-   selected=items().length;save(next);refresh();return
+   if(overhang){edge=next;continue}
+   placeCopy(next);return
   }
+  if(edge)return review(edge,items().length,p,()=>placeCopy(edge),selected,'爪の端からはみ出す可能性があります。表示した位置に複製しますか？')
   pick(-1);note('近くに空きがありません。見本を空いた所へ動かすと、同じ飾りを置けます')
+ }
+ function commitPreview(){
+  if(preview){const next=preview;preview=null;save(next);refresh()}
  }
  for(const [name,key,scale=1] of [['jSize','size'],['jAngle','angle'],['jClarity','clarity',100],['jShine','shine',100]]){
   const slider=$(name)
   slider.oninput=()=>replace({[key]:+slider.value/scale},true)
-  slider.onchange=()=>{if(preview){const next=preview;preview=null;save(next);refresh()}}
+  slider.onchange=commitPreview
  }
  function trace(str,ray,hit,e){
   if(stack>=0)return
@@ -211,6 +306,9 @@ export function rack({$,list,buttons,on,items,save,mesh,redraw,note,undoNote,cla
    if(!item&&hit){
     let best=Infinity
     for(const n of candidates){
+     // A rim stone shares its base's nail coordinates. Its own ray hit, not
+     // the centre handle of the base, is what selects that individual stone.
+     if(items()[n.userData.index].mountAt?.radius)continue
      const center=n.getWorldPosition(hit.point.clone())
      const dx=(center.x-hit.point.x)*1000,dy=(center.y-hit.point.y)*1000
      const distance=Math.hypot(dx,dy)

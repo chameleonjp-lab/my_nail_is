@@ -40,6 +40,7 @@ export function pages({$,lib,studio}){
   document.body.dataset.page=here=next
   if(next!=='learn')films.forEach(pauseFilm)
   $('back').lastElementChild.textContent=next==='lesson'||next==='make'&&origin?'学ぶ':'トップ'
+  $('back').setAttribute('aria-label',$('back').lastElementChild.textContent+'へ戻る')
   $('place').textContent=next==='learn'?'学ぶ':next==='lesson'?(part==='demo'?'お手本の動き':'施術の練習'):''
   document.title=({home:'オリジナルネイルを作る',learn:'学ぶ',lesson:'練習',make:'作る'})[next]+' ｜ Nail Studio'
   scrollTo(0,returning?spot:0)

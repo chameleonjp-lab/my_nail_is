@@ -2590,7 +2590,7 @@ function foldPanel(shut){
  restoreDrawer()
  const chosen=[...panel.querySelectorAll('.on')].filter(b=>b.clientWidth);(shut?chosen.slice(0,1):chosen).forEach(bring)
  $('panelToggle').setAttribute('aria-expanded',!shut)
- $('panelToggle').innerHTML=icon(shut?'up':'down')+(shut?'道具':'爪を広く表示')
+ $('panelToggle').innerHTML=icon(shut?'up':'down')+'<span>'+(shut?'道具':'爪を広く表示')+'</span>'
  $('panelToggle').setAttribute('aria-label',shut?'道具のメニューを開く':'爪を広く表示')
 }
 $('panelToggle').onclick=()=>foldPanel($('panelToggle').getAttribute('aria-expanded')==='true')

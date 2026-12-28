@@ -5,37 +5,42 @@ on:
 permissions:
   contents: read
 jobs:
-  media:
+  frames:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         film: [guide, technique]
-        part: [0,1,2]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Frames
+      - env:
+          FILM: ${{matrix.film}}
         run: |
-          pip -q install pillow imageio-ffmpeg
+          pip -q install pillow imageio-ffmpeg numpy
           python - <<'PY'
-          import imageio_ffmpeg as ff,base64,io,re,subprocess
-          from PIL import Image
-          film='${{matrix.film}}'
-          path='dist/'+film+'.mp4'
-          it=ff.read_frames(path,output_params=['-s','300x530'])
+          import imageio_ffmpeg as ff,base64,io,os
+          from PIL import Image,ImageDraw
+          import numpy as np
+          film=os.environ['FILM']
+          it=ff.read_frames('dist/'+film+'.mp4',output_params=['-s','360x756'])
           print(next(it))
-          times=[float(x) for x in re.findall(r"\[([\d.]+),'",open('src/film-controls.js').read().split(film+'Film:[')[1].split('\n ]')[0])]
-          at=[int(20*t)+14 for t in times]
-          print(at)
-          part=${{matrix.part}}
-          canvas=Image.new('RGB',(4*195,2*343))
+          refs={}
+          def put(im,name):
+           b=io.BytesIO();im.save(b,format='JPEG',quality=85);print('SHOT',name,base64.b64encode(b.getvalue()).decode())
+          frames=[]
           for i,frame in enumerate(it):
-           if i in at and at.index(i)//7==part:
-            pos=at.index(i)%7
-            canvas.paste(Image.frombytes('RGB',(300,530),frame).resize((195,343)),(pos%4*195,pos//4*343))
-          print('ALL',i+1)
-          img=Image.open('dist/'+(film if not part else ['','arts','samples'][part])+'.webp');img.thumbnail((195,343));canvas.paste(img,(585,343))
-          b=io.BytesIO();canvas.save(b,format='JPEG',quality=74);print('IMG',base64.b64encode(b.getvalue()).decode())
+           img=Image.frombytes('RGB',(360,756),frame)
+           if i in ([104,135] if film=='guide' else [219,1710,2130,2390,4260]): put(img,str(i))
+           roi=img.crop((0,536,360,663))
+           a=np.asarray(roi.convert('L'),np.int16)
+           if i%3==0 and all(np.mean(np.abs(a-b)>27)>0.072 for b in refs.values()):
+            refs[i]=a;frames.append((i,roi))
+          print('STATES',list(refs))
+          for k in range(0,len(frames),18):
+           im=Image.new('RGB',(720,9*145))
+           for n,(idx,roi) in enumerate(frames[k:k+18]):
+            x=n%2*360;y=n//2*145;ImageDraw.Draw(im).text((x,y),str(idx));im.paste(roi,(x,y+16))
+           put(im,'tiles'+str(k))
           PY

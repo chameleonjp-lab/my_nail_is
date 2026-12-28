@@ -71,6 +71,38 @@ async function session(size,job){
 const phone=[390,664],small=[320,500],side=[750,330]
 const looks=o=>o.ask("JSON.stringify([...sel.R,...sel.L].map(s=>[s.j,s.col,s.E,!!s.layer,(s.parts||[]).map(p=>p.kind)]))")
 const parts={
+ precision:[[[402,874],async o=>{
+  await o.make();await o.tab(3);await o.kid('tools',3)
+  await o.tap('#workbench summary');await o.tap('#showLoupe')
+  const cdp=await o.p.context().newCDPSession(o.p)
+  const point=()=>o.ask(`(()=>{
+   const r=stage.getBoundingClientRect(),f=$('footprint').getBoundingClientRect(),p=handle.position.clone().project(camera)
+   return {x:r.left+(1+p.x)*r.width/2,y:r.top+(1-p.y)*r.height/2,ringX:f.x+f.width/2,ringY:f.y+f.height/2,visible:handle.visible&&!$('nailLoupe').hidden}
+  })()`)
+  for(const side of [1,2]){
+   await o.kid('grip',side)
+   for(const flip of [false,true]){
+    if(await o.ask('flipped')!==flip)await o.tap('#facing')
+    for(const [u,v] of [[.5,.10],[.10,.50],[.90,.50],[.5,.90]]){
+     const [x,y]=await o.nail(u,v),dy=await o.ask("liftFor(stage.getBoundingClientRect().height,+$('aimDistance').value)")
+     const n=await o.ask('history.length')
+     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y:y+dy}]})
+     await o.wait(320)
+     const a=await point()
+     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+     await o.wait(300)
+     const onTarget=await o.ask(`!!work().layer&&work().layer.getContext('2d').getImageData(${u}*512,${v}*896,1,1).data[3]>0`)
+     const err=Math.max(Math.hypot(a.x-x,a.y-y),Math.hypot(a.ringX-x,a.ringY-y))
+     const changed=await o.ask('history.length')===n+1
+     o.check('22 持ち手'+side+' 反転'+Number(flip)+' '+u+','+v,a.visible&&err<1.5&&changed&&onTarget,{err,changed,onTarget,visible:a.visible})
+     if(changed)await o.tap('#undo')
+    }
+   }
+  }
+  const w=await o.p.inputValue('#width')
+  await o.tab(6);await o.tab(3)
+  o.check('22 筆の太さを保持',await o.p.inputValue('#width')===w)
+ }]],
  guide:[phone,small].map(size=>[size,async o=>{
   await o.go('learn');await o.tap('#startCoach',200);await o.p.waitForFunction(()=>document.getElementById('load').hidden&&!document.getElementById('coach')?.hidden);await o.wait(600)
   const step=async(n,ring)=>{await o.p.waitForFunction(n=>document.getElementById('coach').textContent.includes('使い方 '+n+' /'),n);await o.wait(350);o.check('1-1 案内'+n,await o.seen(ring),ring)}
@@ -402,6 +434,6 @@ const parts={
  }]]
 }
 const only=process.argv[2],jobs=Object.entries(parts).filter(([k])=>!only||only.split(',').includes(k)).flatMap(([,v])=>v)
-await Promise.all(Array.from({length:4},async()=>{while(jobs.length)await session(...jobs.shift())}))
+await Promise.all(Array.from({length:Number(process.env.PHONE_WORKERS)||4},async()=>{while(jobs.length)await session(...jobs.shift())}))
 await browser.close();server.close()
 console.log('合格 '+passed+'　不合格 '+failed);process.exitCode=failed?1:0

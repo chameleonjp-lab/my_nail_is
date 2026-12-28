@@ -28,8 +28,8 @@ try{
  })
  const at=s=>page.locator(s),tap=s=>at(s).tap()
  const key=()=>new URL(page.url()).hash.split('/')[1]
- const ready=async()=>{
-  await page.waitForFunction(()=>document.body.dataset.page==='make'&&document.querySelector('#load')?.hidden&&!!document.querySelector('#fingers .on'))
+ const ready=async(target=page)=>{
+  await target.waitForFunction(()=>document.body.dataset.page==='make'&&document.querySelector('#load')?.hidden&&!!document.querySelector('#fingers .on'))
   assert.deepEqual(errors,[])
  }
  const home=async count=>{
@@ -49,7 +49,7 @@ try{
  const active=()=>page.evaluate(()=>['lr','fingers','sides'].map(id=>document.querySelector('#'+id+' button.on')?.textContent))
  // Read an independent durable snapshot. Events are never faked and no UI
  // control is changed through evaluate. Compare all 20 nail surfaces.
- const snapshot=id=>page.evaluate(id=>new Promise((resolve,reject)=>{
+ const snapshot=(id,target=page)=>target.evaluate(id=>new Promise((resolve,reject)=>{
   const req=indexedDB.open('nail-studio')
   req.onerror=()=>reject(req.error)
   req.onsuccess=()=>{
@@ -213,51 +213,69 @@ try{
  console.log('PASS concurrent tabs retain distinct records')
  await context.close()
 
- // Read the transferred file on a separate, empty browser.
- const dest=await browser.newContext({isMobile:true,hasTouch:true,viewport:{width:390,height:844}})
- dest.setDefaultTimeout(22000)
- await dest.route('http://localhost/**',route=>{
-  const path=new URL(route.request().url()).pathname.slice(1)||'index.html'
-  if(!/^[\w./-]+$/.test(path)||path.includes('..'))return route.abort()
-  return route.fulfill({path:dist+path})
- })
- const fresh=await dest.newPage()
- fresh.on('pageerror',err=>errors.push(err.message))
- fresh.on('dialog',async d=>{if(!d.message().includes('新しい作品として読み込みます'))errors.push(d.message());await d.accept()})
- await fresh.goto('http://localhost/',{waitUntil:'domcontentloaded'})
- const get=selector=>fresh.locator(selector)
- const [pick]=await Promise.all([fresh.waitForEvent('filechooser'),get('#archiveRead').tap()])
- await pick.setFiles({name:'copy.nailstudio',mimeType:'application/octet-stream',buffer:file})
- await fresh.waitForFunction(()=>document.querySelectorAll('#worksList .work').length===1)
- await get('#resume').tap()
- await get('#colors button[aria-label="ポピー"]').tap()
- await fresh.waitForFunction(()=>document.querySelector('#saved')?.dataset.status==='saved')
- await fresh.reload({waitUntil:'domcontentloaded'})
- await get('#colors .on').waitFor()
- assert.equal(await get('#colors .on').getAttribute('aria-label'),'ポピー')
- assert.equal(await get('#fingers .on').innerText(),'親指')
- await get('#tabs button:nth-child(3)').tap()
- for(const [k,value] of [['mirror','side'],['steady','0'],['where','under']])assert.equal(await get('#'+k).inputValue(),value)
- assert.equal(await get('#taper').isChecked(),true)
- assert.equal(await get('#tidy').isChecked(),false)
- // Switch hands without editing. The comparison/photo hand and editing
- // hand must agree, including after a delayed thumbnail write.
- await get('#lr button:last-child').tap()
- await fresh.waitForFunction(()=>document.querySelector('#load').hidden&&document.querySelector('#lr .on').textContent==='左手')
- await get('#back').tap()
- await get('#home:visible').waitFor()
- const faces=await fresh.evaluate(()=>new Promise((resolve,reject)=>{
-  const req=indexedDB.open('nail-studio')
-  req.onerror=()=>reject(req.error)
-  req.onsuccess=()=>{
-   const db=req.result,read=db.transaction('works').objectStore('works').getAll()
-   read.onerror=()=>{db.close();reject(read.error)}
-   read.onsuccess=()=>{db.close();const row=read.result[0];resolve([row.side,row.cursor.side])}
+ // Use a separate empty browser for each first edit. No warmed-up hand or
+ // thumbnail from the first import should hide a loading race in the second.
+ for(const immediate of [false,true]){
+  const dest=await browser.newContext({isMobile:true,hasTouch:true,viewport:{width:390,height:844}})
+  dest.setDefaultTimeout(22000)
+  await dest.route('http://localhost/**',route=>{
+   const path=new URL(route.request().url()).pathname.slice(1)||'index.html'
+   if(!/^[\w./-]+$/.test(path)||path.includes('..'))return route.abort()
+   return route.fulfill({path:dist+path})
+  })
+  const fresh=await dest.newPage()
+  fresh.on('pageerror',err=>errors.push(err.message))
+  fresh.on('dialog',async d=>{if(!d.message().includes('新しい作品として読み込みます'))errors.push(d.message());await d.accept()})
+  await fresh.goto('http://localhost/',{waitUntil:'domcontentloaded'})
+  const get=selector=>fresh.locator(selector)
+  const [pick]=await Promise.all([fresh.waitForEvent('filechooser'),get('#archiveRead').tap()])
+  await pick.setFiles({name:'copy.nailstudio',mimeType:'application/octet-stream',buffer:file})
+  await fresh.waitForFunction(()=>document.querySelectorAll('#worksList .work').length===1)
+  const poppy=get('#colors button[aria-label="ポピー"]')
+  await get('#resume').tap()
+  if(!immediate){
+   await ready(fresh)
+   assert.equal(await get('#colors .on').getAttribute('aria-label'),'ダスティローズ')
+   assert.equal(await get('#fingers .on').innerText(),'親指')
+   assert.deepEqual(await snapshot(new URL(fresh.url()).hash.split('/')[1],fresh),alternate)
   }
- }))
- assert.deepEqual(faces,['L','L'])
- console.log('PASS brush settings on another browser and view-only hand changes')
- assert.deepEqual(errors,[])
- console.log('PASS transfer to empty browser, new edit, reload')
- await dest.close()
+  // In the immediate case only tap's own actionability checks may delay the first edit.
+  await poppy.tap()
+  assert.equal(await get('#colors .on').getAttribute('aria-label'),'ポピー','the first tap must change the nail')
+  await fresh.waitForFunction(()=>document.querySelector('#saved')?.dataset.status==='saved')
+  const transferred=new URL(fresh.url()).hash.split('/')[1]
+  const expected=alternate.map(pair=>[...pair])
+  expected[0][0]='#c23731'
+  assert.deepEqual(await snapshot(transferred,fresh),expected,'only the right thumb front should change')
+  await fresh.reload({waitUntil:'domcontentloaded'})
+  await ready(fresh)
+  assert.equal(new URL(fresh.url()).hash.split('/')[1],transferred)
+  assert.deepEqual(await snapshot(transferred,fresh),expected)
+  assert.equal(await get('#colors .on').getAttribute('aria-label'),'ポピー')
+  assert.equal(await get('#fingers .on').innerText(),'親指')
+  await get('#tabs button:nth-child(3)').tap()
+  for(const [k,value] of [['mirror','side'],['steady','0'],['where','under']])assert.equal(await get('#'+k).inputValue(),value)
+  assert.equal(await get('#taper').isChecked(),true)
+  assert.equal(await get('#tidy').isChecked(),false)
+  // Switch hands without editing. The comparison/photo hand and editing
+  // hand must agree, including after a delayed thumbnail write.
+  await get('#lr button:last-child').tap()
+  await fresh.waitForFunction(()=>document.querySelector('#load').hidden&&document.querySelector('#lr .on').textContent==='左手')
+  await get('#back').tap()
+  await get('#home:visible').waitFor()
+  const faces=await fresh.evaluate(()=>new Promise((resolve,reject)=>{
+   const req=indexedDB.open('nail-studio')
+   req.onerror=()=>reject(req.error)
+   req.onsuccess=()=>{
+    const db=req.result,read=db.transaction('works').objectStore('works').getAll()
+    read.onerror=()=>{db.close();reject(read.error)}
+    read.onsuccess=()=>{db.close();const row=read.result[0];resolve([row.side,row.cursor.side])}
+   }
+  }))
+  assert.deepEqual(faces,['L','L'])
+  console.log('PASS brush settings on another browser and view-only hand changes')
+  assert.deepEqual(errors,[])
+  console.log('PASS transfer to empty browser, new edit, reload',immediate?'immediate tap':'after ready')
+  await dest.close()
+ }
 }finally{clearTimeout(stop);await browser.close()}

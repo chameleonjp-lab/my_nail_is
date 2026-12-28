@@ -18,10 +18,10 @@ const rows=[line(.1,.28,.9,.28),line(.09,.56,.91,.56)],cols=[line(.29,.055,.29,.
 const W='#fff8e8',D='#432139',P='#ef94bd',A='#7851a3',G='#dfa445',R='#ac3459',B='#318586'
 const p=(tool,title,mm=2,color=W,lines=[wave],rule='line')=>({tool,title,mm,color,lines,rule})
 const action=(tool,title)=>({tool,title,rule:'action'})
-const cure=action('cure','ライトでこの層を固定'),coat=action('coat','磁性ジェルを全面に塗る'),lift=action('lift','型をはがす'),base=action('base','専用の下地を塗る')
+const cure=action('cure','ライトでこの層を固定'),coat=action('coat','マグネットジェルを全面に塗る'),lift=action('lift','型をはがす'),base=action('base','専用の下地を塗る')
 const mag=p('magnet','磁石で光を集める',3,W,[line(.23,.62,.72,.39)],'point')
-const seal=p('clear','透明ジェルで覆う',5.8,W,[...cols,line(.51,.05,.51,.91)])
-const glue=p('glue','固定用ジェルを置く',3,W,[point(.5,.48)],'point'),jewel=p('jewel','固定ジェルの上に飾りを置く',3,G,[point(.5,.48)],'point')
+const seal=p('clear','クリアジェルで覆う',5.8,W,[...cols,line(.51,.05,.51,.91)])
+const glue=p('glue','固定用ジェルを置く',3,W,[point(.5,.48)],'point'),jewel=p('jewel','固定用ジェルの上に飾りを置く',3,G,[point(.5,.48)],'point')
 const stamp=[action('plate','選んだ版に色を流す'),action('scrape','余分な色をかき取る'),action('pick','柄をスタンパーで拾う')]
 const veil=p('sheer','透ける色を重ねる',5,'#eda54a',seal.lines)
 const blend=p('blend','境界を縦になじませる',3,W,[line(.5,.85,.5,.12)],'vertical')
@@ -35,7 +35,7 @@ const list=[null,[tip],
 [p('brush','最初の弧を描く',.85,W,[arc(.07)],'tip'),cure,p('brush','間隔を空けて2本目を引く',.45,G,[arc(.19)],'tip')],
 [p('stencil','根元に型を置く',5,W,[point(.5,.91)],'root'),p('brush','根元の型の周りを塗る',3.1,D,[arc(.73,.07)],'base'),lift],
 [p('tape','余白にテープを貼る',1.15,W,[line(.07,.6,.9,.36)]),p('spray','型の上から色を吹く',5.8,'#ffdfbf',[[[.08,.38],[.83,.2],[.94,.43],[.16,.68]]]),lift],
-[sparkle,p('glass','先端にガラス片をのせる',2.2,W,[[[.3,.15]],[[.5,.09]],[[.71,.14]]],'front'),seal],
+[sparkle,p('glass','先端に乱切りホログラムをのせる',2.2,W,[[[.3,.15]],[[.5,.09]],[[.71,.14]]],'front'),seal],
 [p('sheer','薄く広げる',5.8,'#ffdbcb',seal.lines.slice(0,2)),p('sponge','先端にたたき重ねる',5.8,W,[arc(.07),arc(.17)],'tip')],
 [p('sheer','左に色を置く',6,'#81caea',[[[.13,.08],[.18,.9],[.37,.88],[.36,.08]]],'left'),p('sheer','右に別色を置く',6,'#ffdcad',[[[.87,.08],[.85,.88],[.64,.85],[.64,.08]]],'right'),blend],
 [p('dot','中央に色を置く',1.7,'#ffad85',[point(.5,.46)],'center'),p('sponge','周囲をたたく',5.7,'#ffbe8f',[[[.47,.45],[.58,.49],[.46,.52],[.41,.47],[.51,.42]]]),p('dot','中央にもう一度色を重ねる',1.15,'#ec866c',[point(.5,.46)],'center')],
@@ -46,10 +46,10 @@ const list=[null,[tip],
 [p('sheer','縦に帯を引く',2.3,P,cols,'vertical'),p('sheer','横に重ねる',2.1,D,rows,'horizontal'),p('brush','細線を足す',.38,G,[line(.45,.06,.45,.9),line(.1,.66,.89,.66)])],
 [p('dry','縦のかすれを重ねる',1.4,W,Array.from({length:6},(_,i)=>line(.14+i*.14,.23,.14+i*.14,.77)),'vertical'),p('dry','別色を横に重ねる',.95,G,Array.from({length:7},(_,i)=>line(.09,.25+i*.085,.9,.25+i*.085)),'horizontal')],
 [p('brush','平行線を引く',1.3,W,[.25,.44,.63].map(y=>line(.09,y,.91,y)),'horizontal'),p('brush','間に別色を引く',1.4,P,[.34,.53].map(y=>line(.11,y,.89,y)),'horizontal'),p('pull','横切って引き抜く',1.5,W,[.25,.5,.75].map(x=>line(x,.18,x,.76)),'vertical')],
-[p('thread','離れた2点に糸を張る',.72,G,[line(.06,.19,.93,.76),line(.04,.58,.9,.29),line(.25,.08,.84,.9)],'long')],
+[p('thread','糸状ジェルを2点の間に伸ばす',.72,G,[line(.06,.19,.93,.76),line(.04,.58,.9,.29),line(.25,.08,.84,.9)],'long')],
 [p('duo','二色の平筆を押し、弧を描いて抜く',3.2,W,rays)],
 [base,p('bloom','色を置いて広がりを見る',2.6,'#ffd2bf',rays.map(l=>[l[1],[(l[1][0]+.5)/2,(l[1][1]+.48)/2]]),'point')],
-[p('magpaint','花弁に磁性ジェルを塗る',2.7,'#b64e8c',rays),{...mag,shape:'round'},cure,p('mirror','縁を金属色でなぞる',.48,G,rays.map(l=>l.slice(0,2)))],
+[p('magpaint','花弁にマグネットジェルを塗る',2.7,'#b64e8c',rays),{...mag,shape:'round'},cure,p('mirror','縁を金属色でなぞる',.48,G,rays.map(l=>l.slice(0,2)))],
 [veil,p('ink','茶の斑を置く',2.6,'#59261f',dots,'point'),p('blend','一部をにじませる'),cure,veil],
 [p('ink','石の筋を引く',2.6,'#c6bdcb',[vein]),p('blend','筋をぼかす',2.3,W,[vein.slice(1,10)]),p('brush','枝線を足す',.25,'#ffdb93',[[...vein.slice(0,7),...grain]])],
 [p('brush','動く色を置く',5.6,B,[drift]),p('dot','別色を落とす',1.6,W,[[.22,.32],[.72,.34],[.73,.49],[.34,.53],[.44,.66]].map(p=>[p]),'point'),p('pull','固める前に引き混ぜる',1.65,W,[drift.slice().reverse()])],
@@ -58,10 +58,10 @@ const list=[null,[tip],
 [coat,mag],
 [coat,mag,cure,p('magpaint','先端に別色を塗る',3,P,[arc(.08)],'tip'),{...mag,title:'先端の光だけを整える',lines:[arc(.1)],rule:'front'}],
 [p('flash','反射粒子を塗り広げる',5.8,P,seal.lines)],
-[base,cure,buff,dust],[base,cure,{...buff,tool:'aurora',title:'オーロラ粉を磨く',color:W},dust],
+[base,cure,buff,dust],[base,cure,{...buff,tool:'aurora',title:'オーロラパウダーをこすり付ける',color:W},dust],
 [base,p('foil','ホイルを押し当てる',3.6,G,[stone]),action('peel','フィルムをはがす')],
 [...stamp,p('stamp','柄を曲面に写す',6,W,[point(.5,.48)],'point')],
-[...stamp,action('back','裏面に副色を入れる'),p('reverse','裏彩色した柄を移す',6,W,[point(.5,.48)],'point')],
+[...stamp,action('back','裏面に副色を入れる'),p('reverse','裏から色を付けた柄を移す',6,W,[point(.5,.48)],'point')],
 [p('petal','小玉を押し広げる',3.2,P,rays)],[glue,jewel],
 [p('brush','斜め格子を引く',.35,G,[line(.08,.16,.92,.74),line(.09,.74,.91,.16)]),p('quilt','離れた区画を膨らませる',3.3,P,[point(.28,.45),point(.72,.45)],'point'),cure,p('quilt','隙間を盛る',3.3,P,[point(.5,.29),point(.5,.61)],'point')],
 [p('knit','短い斜線を交互に盛る',1.4,P,Array.from({length:10},(_,i)=>line(i%2?.68:.32,.14+.13*(i>>1),.5,.24+.13*(i>>1))))],

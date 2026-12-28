@@ -94,7 +94,7 @@ function judge(id,i,s,A,ref,layer){
    const fraction=covered(grid,ref.wrap)
    return result(fraction>=.965&&cols>.16,'飾りの端まで覆います。現在 '+Math.floor(fraction*100)+'%')
   }
-  return result(area>.48&&cols>.25&&both,'左右を分けて透明ジェルで覆います。')
+  return result(area>.48&&cols>.25&&both,'左右を分けてクリアジェルで覆います。')
  }
  if(tool==='glue')return result(ls.some(l=>l.b.x>.1&&l.b.x<.9&&l.b.y>.1&&l.b.y<.9),'飾りがはみ出さない内側に置きます。')
  if(tool==='jewel')return result(!!layer.adhesive,'固定用ジェルの位置に飾りを重ねます。')
@@ -127,7 +127,7 @@ function judge(id,i,s,A,ref,layer){
   return result(span(ls)&&ls.some(l=>l.y>.56&&l.l<.23&&l.r>.77&&Math.abs(l.a.y-l.b.y)<.14)&&cols>.02,'半月の左右を同じ高さでつなぎます。')
  }
  if(id===6)return result(tool==='tape'?span(ls):area>.15&&cols>.06,'テープを横切るように、両側まで操作します。')
- if(tool==='glass')return result(spread(tip,'x')>.19,'先端の左右にガラス片を置きます。')
+ if(tool==='glass')return result(spread(tip,'x')>.19,'先端の左右に乱切りホログラムを置きます。')
  if(tool==='glitter'&&s.rule==='tip'||tool==='sponge'&&id!==10){
   return result(ls.some(l=>l.y<.33&&l.w>.56)&&spread(ls.filter(l=>l.y<.41),'y')>.032,'高さをずらして両側をなじませます。')
  }

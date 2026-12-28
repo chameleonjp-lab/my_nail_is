@@ -44,7 +44,7 @@ try{
   return found
  })
  assert.equal(links.length,12)
- assert(links.some(([label,title])=>label==='磁石で光を集める'&&title==='琥珀のチェック'))
+ assert(links.some(([label,title])=>label==='磁石で光を集める'&&title===collections.find(c=>c.key==='plaid').name))
  console.log('35 chapters / 12 links')
  for(const [width,height] of [[320,568],[390,844],[430,932],[402,874]]){
   await page.setViewportSize({width,height})

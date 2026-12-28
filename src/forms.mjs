@@ -1,8 +1,8 @@
 export const forms=['スクエア','スクエアオフ','ラウンド','オーバル','ポイント','アーモンド','スティレット','コフィン','リップスティック','フレア',
- 'アーモンデット','マウンテンピーク','アローヘッド','スリムアーモンド','ゴシックアーモンド',
- 'ロシアンアーモンド','パイプ','エッジ','マリリン','アーチドスクエア'];
+ 'ポイント寄りのアーモンド','短いスティレット','先端が三角のポイント','スリムアーモンド','細く尖ったアーモンド',
+ '側面が平行なアーモンド','オーバル（深いCカーブ）','中央に稜線のあるV字','スクエア（深いCカーブ）','スクエア（高いアーチ）'];
 export const en=['Square','Squoval','Round','Oval','Point','Almond','Stiletto','Coffin','Lipstick','Flare',
- 'Almondetto','Mountain peak','Arrowhead','Slim almond','Gothic almond','Russian almond','Pipe','Edge','Marilyn','Arched square']
+ 'Pointed almond','Short stiletto','Point with angled sides','Slim almond','Long pointed almond','Almond with parallel side profile','Oval with deep C-curve','V-tip with a central ridge','Square with deep C-curve','Square with high arch']
 export const formNotes=[
  '上から見て両脇が平行で、先端がまっすぐです。','スクエアの角に丸みをつけます。',
  '指先に沿う浅い弧です。','先に向けて細く、丸く整えます。',

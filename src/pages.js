@@ -1,3 +1,5 @@
+import {libraryUI} from './library-ui.js'
+import {variantName} from './works.mjs'
 import {filmControls} from './film-controls.js'
 import {collectionPanel} from './collection-panel.js'
 // The top page, the learning page and the way between them and the studio.
@@ -11,6 +13,7 @@ export function pages({$,lib,studio}){
  let here='',turn=0,refresh=0,shown=[],picked=null,origin='',spot=0,returning=false
  const thumbs=new Map()
  const make=(name,text='',cls='')=>{const el=document.createElement(name);el.textContent=text;el.className=cls;return el}
+ const extra=libraryUI({$,make,studio,lib,newId,list,here:()=>here,records:()=>shown,picked:()=>picked})
  const day=t=>new Date(t).toLocaleDateString('ja-JP',{month:'long',day:'numeric',...(new Date(t).getFullYear()===new Date().getFullYear()?{}:{year:'numeric'})})
  const picture=k=>{const i=make('i','','samplePic');i.style.backgroundPosition=k%3*50+'% '+Math.floor(k/3)*100+'%';return i}
  const go=path=>{
@@ -21,6 +24,14 @@ export function pages({$,lib,studio}){
  async function show(){
   const [page,part='']=location.hash.slice(1).split('/'),my=++turn
   const next=page==='make'&&part?'make':page==='learn'?(['practice','demo'].includes(part)?'lesson':'learn'):'home'
+  if(here==='make'&&studio.key()&&(next!=='make'||part!==studio.key())){
+   const goAhead=await studio.beforeLeave()
+   if(my!==turn)return
+   if(!goAhead){
+    window.history.replaceState(window.history.state,'','#make/'+studio.key())
+    return
+   }
+  }
   // Going back lands where the reading stopped, not at the start of the page.
   if(here==='learn'&&next!=='learn')spot=scrollY
   if(next==='make'&&here!=='make')origin=here==='learn'?'learn':''
@@ -38,7 +49,7 @@ export function pages({$,lib,studio}){
   if(next==='home'){
    await left
    if(my!==turn)return
-   await list()
+   if(!await list())return
    // A picture is drawn after leaving a work. Catch up here if that was cut short.
    for(const w of shown.filter(w=>w.pictured!==w.updated||w.look!==LOOK)){
     if(my!==turn)return
@@ -49,8 +60,9 @@ export function pages({$,lib,studio}){
  }
  async function list(){
   const ticket=++refresh
-  const works=await lib.list().catch(()=>[])
+  const works=await lib.list().catch(()=>null)
   if(here!=='home'||ticket!==refresh)return
+  if(!works){extra.listFailed();return false}
   shown=works
   const keep=new Set()
   $('workCount').textContent=works.length?works.length+'点':''
@@ -71,7 +83,7 @@ export function pages({$,lib,studio}){
     }
     open.append(thumbs.get(w.id).img)
    }else open.append(make('i','準備中','noPic'))
-   open.append(make('b',w.name),make('small',day(w.updated)))
+   open.append(make('b',(w.favorite?'★ ':'')+w.name),make('small',day(w.updated)))
    open.onclick=()=>go('make/'+w.id)
    more.setAttribute('aria-label',w.name+'の名前の変更・複製・削除');more.onclick=()=>edit(w)
    photo.innerHTML=$('openShoot').querySelector('svg').outerHTML+'写真に保存'
@@ -84,17 +96,18 @@ export function pages({$,lib,studio}){
   }
   const lasting=await lib.lasting()
   $('worksNote').classList.toggle('urgent',!lasting)
-  $('worksWarn').textContent=lasting?'残したい作品は、写真でも保存を':'このブラウザでは作品を保存できません'
-  $('worksWhy').textContent=lasting?'作品は、このブラウザの中だけにあります。データを消したときや、長い間開かないときに、消えることがあります。':'この画面を閉じると、作品は消えます。ブラウザの設定によるものです。'
-  $('worksHow').textContent=works.length?'各作品の「写真に保存」で残せます。写真から続きは作れません。':'作品ができたら、「写真に保存」で残せます。'
+  extra.note(lasting,works)
+  return true
  }
  function edit(w){
+  if(!w)return
+  extra.edit(w)
   picked=w;$('workNameInput').value=w.name;$('workExtra').hidden=here!=='home'
   $('dropWork').textContent='削除する';$('dropWork').dataset.sure=''
   $('workDlg').showModal()
  }
  const run=job=>async()=>{
-  try{await job()}catch(e){console.error(e);$('worksNote').classList.add('urgent');$('worksWarn').textContent='うまく保存できませんでした';$('worksWhy').textContent='端末の空き容量を確認してください。';$('worksHow').textContent=''}
+  try{await job()}catch(e){console.warn(e);await list();alert(e.message||'保存できません。端末の空き容量を確認してください。')}
  }
  $('workForm').onsubmit=e=>{
   e.preventDefault()
@@ -102,18 +115,18 @@ export function pages({$,lib,studio}){
   $('workDlg').close()
   if(!name||!picked)return
   if(here==='make')studio.rename(name)
-  else run(async()=>{await lib.patch(picked.id,{name});await list()})()
+  else run(async()=>{await lib.patch(picked.id,{name},null,picked);await list()})()
  }
  $('closeWork').onclick=()=>$('workDlg').close()
  $('copyWork').onclick=run(async()=>{
   $('workDlg').close()
-  const now=Date.now(),fresh=picked.pictured===picked.updated
-  await lib.copy(picked.id,{id:newId(),name:(picked.name+'のコピー').slice(0,30),created:now,updated:now,pictured:fresh?now:0});await list()
+  const now=Date.now(),fresh=picked.pictured===picked.updated,key=newId()
+  await lib.copy(picked.id,{id:key,name:variantName(picked.name,key,'複製'),created:now,updated:now,pictured:fresh?now:0},picked);await list()
  })
  $('dropWork').onclick=run(async()=>{
   const b=$('dropWork')
-  if(!b.dataset.sure){b.dataset.sure='1';b.textContent='本当に削除する（元に戻せません）';return}
-  $('workDlg').close();await lib.remove(picked.id);await list()
+  if(!b.dataset.sure){b.dataset.sure='1';b.textContent='本当に削除する';return}
+  $('workDlg').close();extra.removed(await lib.remove(picked.id,picked));await list()
  })
  $('back').onclick=()=>go(here==='lesson'?'learn':here==='make'?origin:'')
  $('startNew').onclick=()=>start()
@@ -169,5 +182,5 @@ export function pages({$,lib,studio}){
   }
  })
  addEventListener('hashchange',show)
- return {go,start,show,page:()=>here}
+ return {go,start,show,page:()=>here,recover:extra.recover}
 }

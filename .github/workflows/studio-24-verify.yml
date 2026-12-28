@@ -24,7 +24,17 @@ jobs:
           npx --no-install esbuild src/start.js --bundle --minify --outfile=dist/studio.js
           node --check dist/studio.js
           git diff --stat -- dist/studio.js
-      - run: node tests/edit-intent.mjs
-      - run: bash scripts/verify.sh
-      - run: npx --no-install playwright install --with-deps webkit
-      - run: REPEAT=1 node tests/repeat-screen.mjs winter
+      - name: Unit and storage tests
+        run: |
+          node tests/edit-intent.mjs
+          node tests/library.mjs
+          node tests/creative-layers.mjs
+          node tests/palette-sheet.mjs
+      - if: always()
+        run: bash scripts/verify.sh
+      - if: always()
+        run: npx --no-install playwright install --with-deps webkit
+      - if: always()
+        run: REPEAT=1 node tests/repeat-screen.mjs winter navy
+      - if: always()
+        run: node tests/palette-screen.mjs

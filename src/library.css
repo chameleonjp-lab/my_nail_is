@@ -1,0 +1,26 @@
+/* These controls are scoped to the library and work-title dialog. */
+#workTitle small{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#saved[data-status=saved]::before{content:"このブラウザに"}
+#saved[data-status=warning]{color:#9c2c39}
+#workTitle b::after{content:" ▾";color:#966174}
+#directRescue{background:#fff0ec;color:#912b31;font-size:.82rem;flex:none;min-height:40px;padding:4px 7px}
+body:not([data-page=make]) #directRescue{display:none!important}
+.archiveTools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}
+.archiveTools input,.archiveBox select{min-width:0;max-width:100%;font-size:1rem;padding:9px 10px;flex:1 1 160px;border-radius:12px;border:1px solid #d4b5bd;background:#fff}
+.archiveTools button,.archiveBox button,.archiveBox a{font-size:.9rem;line-height:1.4;padding:9px 12px;border-radius:13px;color:#732448;background:#f8edf0;min-height:44px}
+.archiveTools button[aria-pressed=true],#archiveFork,#retrySave,.archiveBox a{background:#8a3557;color:white}
+.archiveTools button:disabled,.archiveBox button:disabled{opacity:.55}
+#workForm .archiveTools{margin:0 0 16px}
+#workForm .archiveTools button{flex:1 1 calc(50% - 8px)}
+.archiveBox{display:grid;gap:12px;padding:16px;overflow-wrap:anywhere}
+.archiveBox a{display:flex;align-items:center;justify-content:center;text-decoration:none}
+.archiveBox p,.archiveInfo{font-size:.94rem;line-height:1.55}
+.archiveBox select{width:100%}
+.archiveBox small{color:var(--muted)}
+.archiveDialog{width:min(432px,95vw);max-height:90dvh;overflow:auto}
+.archiveCanvas{display:flex;justify-content:center}
+.archiveCanvas canvas{display:block;width:auto;max-width:100%;max-height:44dvh;border-radius:15px}
+.archiveCanvas canvas[hidden],.archiveTools [hidden],#directRescue[hidden],#worksList .work[hidden]{display:none!important}
+#discardWork{color:#9c2536;background:none}
+#archiveRestore,#archiveRetry{background:#8a3557;color:white}
+@media(max-width:365px){#saved[data-status=saved]::before{content:""}#workTitle small{font-size:.68rem}.archiveTools input{flex-basis:124px}}

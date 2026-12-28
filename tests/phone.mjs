@@ -128,11 +128,11 @@ const parts={
   const h=await o.p.$eval('#artPanel',e=>e.scrollHeight),box=await o.p.$eval('#panel',e=>e.clientHeight);o.check('3-2 めくる量',h<box*1.3,[h,box])
   const seen=new Set(),kinds=await o.p.$$eval('#artKinds button',b=>b.length)
   for(let k=2;k<=kinds;k++){await o.p.$eval(`#artKinds button:nth-child(${k})`,e=>e.click());for(const n of await o.p.$$eval('#artShelf button',b=>b.filter(e=>e.getClientRects().length).map(e=>+e.dataset.art)))seen.add(n)}
-  o.check('3-2 44種に届く',seen.size===44&&!seen.has(0),seen.size)
+  o.check('3-2 44種に届く',seen.size===45&&seen.has(0),seen.size)
   await o.kid('artKinds',1);await o.p.$eval('[data-art="13"]',e=>e.click());await o.wait(300);o.check('3-3 説明と次へ',await o.seen('#directions')&&await o.seen('#aStep')&&await o.p.$eval('#directions',e=>e.scrollWidth<=e.clientWidth+1))
   await o.touch([await o.nail(.1,.1)]);o.check('3-3 進まない理由',(await o.note()).length>8,await o.note())
-  const was=await looks(o);await o.tap('#sample',500);o.check('2-1 知らせと戻す',await o.seen('#loadernote button'),await o.note());await o.tap('#loadernote button');o.check('2-1 1回で戻る',await looks(o)===was)
-  await o.tap('#sample',500);await o.tap('#undo');o.check('2-1 使い終えた「戻す」は消える',!await o.p.locator('#loadernote button').count()&&await looks(o)===was);await o.tap('#sample',500);o.check('3-4 次の行動',await o.seen('#aCopy')&&await o.seen('#aStep'));await o.tap('#aCopy');o.check('3-4 写す画面',await o.p.isVisible('#copyDlg'));await o.tap('#copyClose')
+  const was=await looks(o);await o.tap('#sample',500);await o.tap('#artBefore');await o.tap('#artCancel');o.check('2-1 キャンセルで作品が変わらない',await looks(o)===was);await o.tap('#sample',500);await o.tap('#artReplace');o.check('2-1 知らせと戻す',await o.seen('#loadernote button'),await o.note());await o.tap('#loadernote button');o.check('2-1 1回で戻る',await looks(o)===was)
+  await o.tap('#sample',500);await o.tap('#artReplace');await o.tap('#undo');o.check('2-1 使い終えた「戻す」は消える',!await o.p.locator('#loadernote button').count()&&await looks(o)===was);await o.tap('#sample',500);await o.tap('#artReplace');o.check('3-4 次の行動',await o.seen('#aCopy')&&await o.seen('#aStep'));await o.tap('#aCopy');o.check('3-4 写す画面',await o.p.isVisible('#copyDlg'));await o.tap('#copyClose')
   await o.p.locator('#artList').scrollIntoViewIfNeeded();await o.tap('#artList');await o.p.$eval('[data-art="16"]',e=>e.click());await o.wait(250);o.check('2-7 重なることを知らせる',await o.seen('#loadernote button'),await o.note());await o.kid('fingers',4);o.check('2-7 指を替えると消える',!await o.p.locator('#loadernote button').count());await o.kid('fingers',2)
   await o.p.locator('#artList').scrollIntoViewIfNeeded();await o.tap('#artList');await o.p.$eval('[data-art="17"]',e=>e.click());await o.wait(250);await o.tap('#loadernote button');o.check('2-7 前の絵を消せる',await o.ask('!work().layer'))
  }],[phone,async o=>{
@@ -219,7 +219,7 @@ const parts={
   // Every technique, the magnet, the camera, and the places without an underside.
   const at=async(u,v)=>{const [x,y]=await o.nail(u,v);return [x,y+await o.ask('liftFor(stage.getBoundingClientRect().height)')]};o.draw=async(...line)=>o.touch(await Promise.all(line.map(q=>at(...q))))
   await o.make('under2');await o.tab(4);await o.tap('#artShelf .free');await o.kid('sides',2);const bad=[]
-  for(let k=1;k<=44;k++){const r=await o.ask(`(()=>{work().chosen=${k};work().seq=(work().seq||0)+1;$('sample').click();const b=sel.R[1].back;return !!(b?.layer||b?.parts?.length)&&!sel.R[1].layer&&!sel.R[1].parts?.length&&solo===shell.userData.lining})()`);if(!r)bad.push(k)}
+  for(let k=1;k<=44;k++){const r=await o.ask(`(()=>{work().chosen=${k};work().seq=(work().seq||0)+1;$('sample').click();$('artReplace').click();const b=sel.R[1].back;return !!(b?.layer||b?.parts?.length)&&!sel.R[1].layer&&!sel.R[1].parts?.length&&solo===shell.userData.lining})()`);if(!r)bad.push(k)}
   o.check('6-9 アート44種の見本',!bad.length,bad.length?bad:'44種');await o.ask("($('clearArt').click(),1)")
   await o.ask("(()=>{work().chosen=0;aim(0);desk.refresh();syncWorkbench();$('artShelf').querySelector('.free').click();$('magAll').click();$('mat').value='magnet';$('mat').onchange();return 1})()");await o.wait(300)
   const field=()=>o.ask("Array.from(work().layer?.optics?.field||[]).reduce((a,v,i)=>(a*31+v)%1e9,7)"),f0=await field();await o.draw([.3,.4],[.7,.4]);await o.wait(200);o.check('6-9 磁石が裏で動く',await field()!==f0,[f0,await field()])

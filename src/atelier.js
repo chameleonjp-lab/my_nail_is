@@ -3,6 +3,7 @@ import {info,operate,track,materials,part,demoArt,copy} from './art.js'
 import {optical,lighting,syncOptics} from './optics.js'
 import {arts} from './service.mjs'
 import {powderDesk} from './powder-ui.js'
+import {previewDesk} from './art-tools.js'
 const $=k=>document.getElementById(k),val=k=>+$(k).value
 export function atelier(api){
  let timer,flash=false,token='',serial=0,browse=false
@@ -87,7 +88,7 @@ export function atelier(api){
   b.onclick=()=>{
    for(const c of $('artKinds').children){const on=c===b;c.classList.toggle('on',on);c.setAttribute('aria-pressed',on)}
    for(const el of $('artShelf').querySelectorAll('[data-kind]'))el.hidden=name!=='すべて'&&el.dataset.kind!==name
-   free.hidden=name!=='すべて';$('artShelf').scrollLeft=0
+   free.hidden=false;$('artShelf').scrollLeft=0
   }
   $('artKinds').append(b)
  }
@@ -178,16 +179,25 @@ export function atelier(api){
  for(const k of ['axis','gap','sprayGap','magShape','aColor'])$(k).oninput=refresh
  function store(a,parts,before,whole){
   clearTimeout(timer);if(!before)api.save()
-  if(id()&&!lock()&&!state().n&&!state().i&&!state().done)nail().artBase={layer:nail().layer,parts:nail().parts}
+  if(id()&&!lock()&&!state().n&&!state().i&&!state().done)nail().artBase={layer:nail().layer,parts:nail().parts,seals:nail().seals}
   if(parts)nail().parts=parts
   api.commit(a,whole);refresh()
  }
+ const compare=previewDesk(api)
  $('sample').onclick=()=>{
   if(lock()||!id())return
-  const {a,parts}=demoArt(id()),had=nail().layer||nail().parts?.length
-  a.progress.run=run();api.save();flash=id()===29;light()
-  store(a,parts,true,true);api.turn();msg('見本です。「戻す」で試す前の状態に戻ります。')
-  if(had)api.undoNote('見本に替えました。前の絵や飾りは戻せます')
+  clearTimeout(timer)
+  const {a,parts}=demoArt(id())
+  a.progress.run=run()
+  compare(a,parts,next=>{
+   api.save()
+   const face=nail()
+   face.artBase={layer:face.layer,parts:face.parts,seals:face.seals}
+   face.parts=next.parts
+   flash=id()===29;light()
+   api.applySample(next);refresh();api.turn()
+   api.undoNote('見本を反映しました')
+  })
  }
  function action(t){
   const {s,done}=state(),old=nail().layer
@@ -197,10 +207,11 @@ export function atelier(api){
     api.save()
     const before=nail().artBase
     nail().parts=before?.parts||[]
+    if(before&&'seals' in before)nail().seals=before.seals
     delete nail().artBase
     nail().seq=(nail().seq||0)+1
     clearTimeout(timer);token=''
-    api.commit(before?.layer||null,true)
+    api.applySample({layer:before?.layer||null,seals:nail().seals})
     api.front();api.sync()
     return
    }

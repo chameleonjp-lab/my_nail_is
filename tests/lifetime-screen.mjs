@@ -15,7 +15,7 @@ window.cycle={
  practice:()=>pageUI.go('learn/practice'),
  lessonReady:()=>inLesson()&&$('load').hidden,
  course:()=>guideUI.session()?.c,
- saved:()=>saving,
+ saved:()=>saving,keep:retainWork,
  resume:key=>pageUI.go('make/'+key),
  key:()=>workId,
  leave:()=>pageUI.go('learn'),
@@ -112,6 +112,7 @@ try{
  pauseLeft=true
  await page.evaluate(()=>cycle.start(5,1,'Delayed hand'))
  await page.waitForFunction(()=>cycle.ready())
+ assert.equal(await page.evaluate(()=>cycle.keep()),true)
  const key=await page.evaluate(()=>cycle.key())
  const pending=page.waitForRequest(req=>new URL(req.url()).pathname==='/Salon_L.glb')
  const leftRequest=page.evaluate(()=>cycle.switchTo('L'))

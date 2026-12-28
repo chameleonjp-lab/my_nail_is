@@ -439,7 +439,9 @@ main.full #panel #widthLine{flex:none;width:230px;margin:0}main.full #panel #art
  #studio #ink,#mixBase{order:-1;flex:none;width:auto;min-height:40px;padding:4px 10px;font-size:.8rem}#mixBase span{display:none}#ink{gap:5px}
  main:not(.full) :is(#inks,#colors){display:flex;flex:1;min-width:0;gap:9px;margin:0 calc(-1*var(--side,14px)) 0 0;padding:4px 14px 4px 4px;overflow:auto hidden;scrollbar-width:none}
  #studio #inks button,#colors button{flex:none;width:38px;height:38px}
- #paint>.line,#paint>h2,#config>.line:first-child,#shapeTabs{display:none}#surface{margin-top:6px}#paint .seg button{min-height:40px}
+ #paint>.line:first-child,#config>.line:first-child,#shapeTabs{display:none}
+ #paint h2:not(.line h2){font-size:.8rem;margin:7px 0 4px;padding:0}#paint h2:nth-of-type(1){display:none}
+ #paint #secondRow:not([hidden]){display:flex;align-items:center;gap:8px;min-height:44px;margin:6px 0;justify-content:flex-start}#surface{margin-top:6px}#paint .seg button{min-height:40px}
  #config{display:flex;flex-direction:column}#style>section{margin-top:8px}#wear{padding:2px}#wear button{min-height:38px}
  main:not(.full) #shapes{gap:6px;margin-top:0}#shapes button{width:66px;padding:5px 2px}#shapes button[hidden]{display:flex!important}#shapes button svg{height:38px;width:26px}#shapes button span{font-size:.75rem;line-height:1.2}
  #config>.line.space{margin:4px 0 0}#lengthChoices{margin-top:0}#lengthChoices button{min-height:40px}#formNote{order:9}
@@ -727,6 +729,102 @@ main.full #panel #widthLine{width:300px}
 #viewMenu{max-height:calc(100% - 72px);overflow-y:auto;overscroll-behavior:contain}
 #tones button:nth-child(6)::before{background:repeating-linear-gradient(68deg,#f7ece2 0 3px,#a18388 3px 4px)}
 @media(max-width:430px){#tones{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-flow:row;gap:4px}#tones button{white-space:nowrap;min-height:40px}}
+
+/* Keep photo references within the drawer, outside the 3D and PNG surfaces. */
+#referenceDock:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:6px;padding-bottom:5px}
+#referenceDock button,#chooseSecond,#resetAim{min-height:40px;border:1px solid var(--soft-edge);background:#fff;color:var(--rose-ink)}
+#referenceDock #openReference{padding:3px 8px 3px 4px;gap:9px;flex:1;justify-content:flex-start}
+#pinPhoto{display:block;width:90px;height:54px;border-radius:8px;background:var(--tint)}
+#secondRow label{flex:1;font-weight:600}
+#sampleMode select,#swatchName,#sheetMemo{font:inherit;font-size:16px;color:var(--ink);background:white;border:1px solid var(--edge);border-radius:10px;min-height:40px;padding:6px;min-width:0}
+#studio.art #sampleMode,#studio:has(#pick[hidden]) #sampleMode{display:none}
+#sampleMode select{flex:1}
+#nailLoupe{position:absolute;z-index:6;top:18%;width:clamp(68px,22%,110px);height:auto;border-radius:50%;border:2px solid white;box-shadow:0 2px 12px #40253533;background:#fff;pointer-events:none}
+#reticleOptions{margin-top:7px}#studio #aimDistanceText{min-width:60px}
+#savedColours{padding:0 0 4px;margin:0 0 7px;border-bottom:1px solid var(--line)}
+#savedColours summary{padding:10px 0;color:var(--rose-ink);font-weight:600;cursor:pointer}
+#swatchName{width:auto;flex:1}
+#mix #colourChips{display:flex;gap:8px;overflow-x:auto;max-width:100%;padding:4px 0;overscroll-behavior-x:contain}
+#mix #colourChips button{display:flex;flex:none;gap:4px;align-items:center;max-width:148px;font-size:12px;background:white;border:1px solid var(--soft-edge);white-space:normal;word-break:break-all}
+#mix #colourChips button[aria-pressed="true"]{border-color:var(--rose);box-shadow:inset 0 0 0 1px var(--rose)}
+#colourChips i{flex:none;width:26px;height:26px;border-radius:50%;border:1px solid #6e345432}
+#swatchInfo{display:block;font-size:.8rem;color:var(--rose-ink);overflow-wrap:anywhere}
+#replaceRows{max-height:min(28dvh,240px);overflow-y:auto;overscroll-behavior:contain}
+#replaceRows label,#replacePalette label,#photoTools label,#workbench label:has(input[type=checkbox]){display:flex;align-items:center;gap:6px;min-height:40px;font-size:.87rem}
+#replaceRows label{border-top:1px solid var(--line)}
+#replaceRows input,#multiPick,#studio #showLoupe{accent-color:var(--rose);width:20px;height:20px;flex:none}
+#mix #toSwatch{width:46px}
+#mix #shot{touch-action:none;max-height:36dvh;cursor:crosshair}
+#photoTools button{min-width:40px}
+#pinShot[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--rose)}
+#mix .line:has(#photoMsg){flex-wrap:wrap}
+#photoMsg{min-width:5em;flex:1}
+#shoot #sheetOptions{display:block;padding:8px 0;color:var(--ink);font-size:.85rem}
+#sheetMemo{display:block;width:100%;min-height:72px;margin:6px 0;resize:vertical}
+#shoot #sheetOptions p{font-size:.78rem;margin-top:4px}
+#shoot #sheetOptions[hidden],#shoot #frames[hidden],#shoot #tones[hidden],#shoot #shotAngle[hidden]{display:none!important}
+#mix input[type=text],#mix select,#mix input[type=checkbox]{font-size:16px}
+@media(max-height:650px){#pinPhoto{width:65px;height:39px}#referenceDock #openReference{padding-block:1px}}
+
+#brushShortcuts:not([hidden]){display:flex;gap:4px;margin:0 0 5px}
+#brushShortcuts button{flex:1 0 auto;font-size:.8rem;padding:4px 7px;background:white;border:1px solid var(--edge)}
+#brushShortcuts #hotInk::before{content:'';width:15px;height:15px;border-radius:50%;box-shadow:inset 0 0 0 1px #0002;background:var(--brush-ink)}
+#brushShortcuts button[aria-pressed="true"]{border-color:var(--rose);color:var(--rose-ink);background:var(--tint)}
+#studio #keepBrush{flex:none}
+@media(max-width:370px){#brushShortcuts button{font-size:.75rem;padding:5px 3px}}
+@media(max-height:640px){#top:has(#referenceDock:not([hidden])):has(#brushShortcuts:not([hidden])){position:static}}
+
+/* These controls are scoped to the library and work-title dialog. */
+#workTitle small{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#saved[data-status=saved]::before{content:"このブラウザに"}
+#saved[data-status=warning]{color:#9c2c39}
+#workTitle b::after{content:" ▾";color:#966174}
+#directRescue{background:#fff0ec;color:#912b31;font-size:.82rem;flex:none;min-height:40px;padding:4px 7px}
+body:not([data-page=make]) #directRescue{display:none!important}
+.archiveTools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}
+.archiveTools input,.archiveBox select{min-width:0;max-width:100%;font-size:1rem;padding:9px 10px;flex:1 1 160px;border-radius:12px;border:1px solid #d4b5bd;background:#fff}
+.archiveTools button,.archiveBox button,.archiveBox a{font-size:.9rem;line-height:1.4;padding:9px 12px;border-radius:13px;color:#732448;background:#f8edf0;min-height:44px}
+.archiveTools button[aria-pressed=true],#archiveFork,#retrySave,.archiveBox a{background:#8a3557;color:white}
+.archiveTools button:disabled,.archiveBox button:disabled{opacity:.55}
+#workForm .archiveTools{margin:0 0 16px}
+#workForm .archiveTools button{flex:1 1 calc(50% - 8px)}
+.archiveBox{display:grid;gap:12px;padding:16px;overflow-wrap:anywhere}
+.archiveBox a{display:flex;align-items:center;justify-content:center;text-decoration:none}
+.archiveBox p,.archiveInfo{font-size:.94rem;line-height:1.55}
+.archiveBox select{width:100%}
+.archiveBox small{color:var(--muted)}
+.archiveDialog{width:min(432px,95vw);max-height:90dvh;overflow:auto}
+.archiveCanvas{display:flex;justify-content:center}
+.archiveCanvas canvas{display:block;width:auto;max-width:100%;max-height:44dvh;border-radius:15px}
+.archiveCanvas canvas[hidden],.archiveTools [hidden],#directRescue[hidden],#worksList .work[hidden]{display:none!important}
+#discardWork{color:#9c2536;background:none}
+#archiveRestore,#archiveRetry{background:#8a3557;color:white}
+@media(max-width:365px){#saved[data-status=saved]::before{content:""}#workTitle small{font-size:.68rem}.archiveTools input{flex-basis:124px}}
+/* Keep creative adjustments local to each workbench. */
+.ar-block {margin:8px 0;padding:6px 10px;background:#faf5f6;border:1px solid #e8d9dd;border-radius:14px;color:#542e41;font-size:.87rem}
+.ar-block summary {padding:8px 0;cursor:pointer;font-weight:600}
+.ar-block p,#artPreview p,#strokeClip span {font-size:.8rem;line-height:1.5;margin:5px 0}
+.ar-controls {display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+.ar-controls>* {flex:1 1 auto;min-width:0;max-width:100%}
+.ar-controls button,.ar-controls select,.ar-block button {min-height:40px;padding:5px 8px;font-size:.82rem}
+.ar-controls label {display:inline-flex;gap:5px;align-items:center}
+.ar-range {display:grid;grid-template-columns:minmax(0,auto) minmax(72px,1fr) auto;align-items:center;gap:8px;min-height:40px;font-size:.82rem}
+.ar-range input {min-width:0;width:100%}
+.ar-range output {font-size:.75rem;font-variant-numeric:tabular-nums}
+#artPreview {inset:auto 0 0;margin:0 auto;max-width:540px;width:100%;max-height:44dvh;overflow:auto;padding:12px 16px max(14px,env(safe-area-inset-bottom));border:0;border-radius:18px 18px 0 0;box-sizing:border-box;box-shadow:0 -4px 32px #3d1c3320;background:#fff;color:#542e41}
+#artPreview::backdrop {background:#3111250a}
+#artPreview button[aria-pressed="true"] {color:#87344e;box-shadow:inset 0 0 0 2px #be7088;background:#fff1f4}
+#strokeClip:not([hidden]) {display:flex;align-items:center;gap:10px}
+#strokeClip canvas {background:#eee4e7;border-radius:12px}
+#strokeSelect,#jPiece {max-width:100%;width:100%}
+#jGroup:not([hidden]) {display:flex;flex-wrap:wrap;max-height:134px;overflow:auto;gap:6px}
+#jGroup label {display:flex;align-items:center;gap:4px;font-size:.8rem;min-height:36px}
+#jGroup input {min-height:20px;min-width:20px}
+#studio .ar-block [hidden],#studio .ar-block[hidden],#artPreview [hidden],#coatAll[hidden],#strokeClip[hidden] {display:none!important}
+@media(max-height:540px) and (orientation:landscape){
+ #artPreview {inset:0 0 0 auto;max-height:100dvh;width:44vw;margin:0;padding:10px}
+}
+
 
 /* Editing scope and selective copy */
 #editScope{display:flex;align-items:center;justify-content:center;min-height:35px;margin:4px auto 0;padding:3px 10px;border:0;background:#f9eef2;color:#75304e;border-radius:12px;font-size:13px;line-height:1.25;font-weight:650}

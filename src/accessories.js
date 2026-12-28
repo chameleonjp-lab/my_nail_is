@@ -1,3 +1,4 @@
+import {settingTransform} from './ornament-group.mjs'
 import {changePart,copyPair,removePart,rootOf,series,mountOffset} from './mounting.js'
 import {reliefEditor} from './relief-controls.js'
 import {triangleAt} from './contact.mjs'
@@ -18,6 +19,67 @@ export function rack({$,list,buttons,on,items,save,mesh,redraw,note,undoNote,cla
  let selected=-1,style={kind:0,color:colorFor(0),size:defaults[0],angle:0},preview=null
  // The sample on the nail: what the next part will be, where it will sit.
  let ghost=null,shown=null,home=null,stack=-1,host=null
+ const cluster=document.createElement('details')
+ cluster.id='jCluster';cluster.className='ar-block';cluster.hidden=true
+ cluster.innerHTML='<summary>パーツを選ぶ・まとめて動かす</summary>'+
+  '<div class="ar-controls"><select id="jPiece" aria-label="パーツを選ぶ"></select></div>'+
+  '<p>色や大きさは選んだ1個だけ変えられます。下の操作では土台とその上の飾りが一緒に動きます。</p>'+
+  '<div id="jGroup"></div><div class="ar-controls"><button id="jAllParts">すべて選ぶ</button><button id="jOnePart">選択を解除</button></div>'+
+  '<div id="jSteps" class="ar-controls"><label>移動幅<select id="jNudge"><option value=".05">0.05 mm</option><option selected value=".15">0.15 mm</option><option value=".5">0.5 mm</option></select></label></div>'+
+  '<div class="ar-controls" id="jSpace"></div>'
+ $('jLineRow').before(cluster)
+ let group=new Set(),priorList
+ const label=(p,i)=>(i+1)+' '+types[p.kind]+(p.over!=null?'（土台 '+(p.over+1)+'）':'')
+ const setGroup=indices=>{
+  group=new Set(indices)
+  for(const box of $('jGroup').querySelectorAll('input'))box.checked=group.has(+box.value)
+ }
+ $('jAllParts').onclick=()=>setGroup(items().flatMap((p,i)=>p.over==null?[i]:[]))
+ $('jOnePart').onclick=()=>setGroup([])
+ $('jPiece').onchange=e=>pick(+e.target.value)
+ function groupUI(parts){
+  cluster.hidden=!parts.length||stack>=0
+  if(parts!==priorList){
+   group=new Set([...group].filter(k=>parts[k]?.over==null&&parts[k]))
+   priorList=parts
+   $('jPiece').replaceChildren(new Option('選んでいる飾りを変更',-1),...parts.map((p,i)=>new Option(label(p,i),i)))
+   $('jGroup').replaceChildren(...parts.flatMap((p,i)=>{
+    if(p.over!=null)return []
+    const box=document.createElement('input'),tag=document.createElement('label')
+    box.type='checkbox';box.value=i;box.checked=group.has(i)
+    box.onchange=()=>box.checked?group.add(i):group.delete(i)
+    tag.append(box,label(p,i))
+    return [tag]
+   }))
+  }
+  $('jPiece').value=selected
+ }
+ function transform(key){
+  if(!ready()||pending||stack>=0)return
+  const source=items(),which=group.size?[...group]:[selected]
+  const make=step=>settingTransform(source,which,key,span(),step)
+  let result
+  if(key==='copy'){
+   const [w,h]=span()
+   outer:for(let d=.5;d<Math.max(w,h);d+=.5)for(const sign of [1,-1])for(const t of [[d*sign,0],[0,d*sign]]){
+    const attempt=make(t)
+    if(!attempt.parts||clash(attempt.parts))continue
+    result=attempt;break outer
+   }
+   if(!result){note('まとめて置ける空きがありません。位置やサイズを調整してください。');return}
+  }else result=make(+$('jNudge').value)
+  if(result.error){note(result.error);return}
+  const error=clash(result.parts)
+  if(error){note(error);return}
+  if(JSON.stringify(result.parts)===JSON.stringify(source))return
+  selected=result.indices[0];setGroup(result.indices)
+  save(result.parts);refresh();undoNote('選んだ飾りの配置を変えました')
+ }
+ for(const [name,title,location='jSpace'] of [['left','左へ','jSteps'],['right','右へ','jSteps'],['up','上へ','jSteps'],['down','下へ','jSteps'],['center','中央へ'],['start','左端へ'],['end','右端へ'],['even','横に等間隔'],['vertical','縦に等間隔'],['circle','円周に沿う'],['mirror','左右反転'],['copy','まとめて複製']]){
+  const el=document.createElement('button')
+  el.textContent=title;el.type='button';el.onclick=()=>transform(name)
+  $(location).append(el)
+ }
  const upper=i=>items().findIndex(p=>p.over===i)
  const unstack=()=>{stack=-1;host=null}
  // A single placement and a complete row both use the same editable joints.
@@ -111,6 +173,7 @@ export function rack({$,list,buttons,on,items,save,mesh,redraw,note,undoNote,cla
   const parts=items()
   if(stack>=0&&parts[stack]!==host)unstack()
   if(!parts[selected])selected=-1
+  groupUI(parts)
   if(selected!==-1&&!preview)style={...parts[selected]}
   // Never carry a pin or a joint into a fresh item made with the same style.
   delete style.over;delete style.mountAt;delete style.lattice
@@ -231,7 +294,7 @@ export function rack({$,list,buttons,on,items,save,mesh,redraw,note,undoNote,cla
  $('jNew').onclick=()=>pick(-1)
  function take(){
   const old=items()[selected];if(!old)return
-  const parts=removePart(items(),selected);selected=-1;save(parts);refresh();undoNote(types[old.kind]+'を外しました')
+  const parts=removePart(items(),selected);group.clear();selected=-1;save(parts);refresh();undoNote(types[old.kind]+'を外しました')
  }
  $('jClear').onclick=()=>{const n=items().length;if(!n)return;unstack();selected=-1;save([]);refresh();undoNote('パーツを'+n+'個外しました')}
  lines.forEach(([name],i)=>$('jLine').add(new Option(name,i)))
@@ -354,7 +417,7 @@ export function rack({$,list,buttons,on,items,save,mesh,redraw,note,undoNote,cla
   const key=[style.kind,style.size,style.angle].join(),near=home.key===key?Math.max(0,far(p,home)-style.size*.1):0;home.key=key
   selected=-1;const next=free({...p,u:home.u,v:home.v},9,near);ghost=next?{u:next.u,v:next.v}:{u:p.u,v:p.v};refresh()
  }
- return {trace,refresh,take,double,put,color:()=>style.color,recolor:color=>replace({color}),ghost:()=>shown&&(host||ghost),sampleNode:()=>shown,aimAt(u,v){if(pending||stack>=0)return;ghost={u,v};home=null;sample()},selection:()=>node(selected),reset(){if(pending){pending=null;shift.close()}unstack();selected=-1;preview=ghost=shown=home=null},
+ return {trace,refresh,take,double,put,color:()=>style.color,recolor:color=>replace({color}),ghost:()=>shown&&(host||ghost),sampleNode:()=>shown,aimAt(u,v){if(pending||stack>=0)return;ghost={u,v};home=null;sample()},selection:()=>node(selected),reset(){group.clear();priorList=null;if(pending){pending=null;shift.close()}unstack();selected=-1;preview=ghost=shown=home=null},
   finish(str){
    if(!str.mark){sample();return}
    const i=rootOf(str.parts,str.moving),from=str.parts[i],p=nestle(mesh().geometry,str.parts,i,span())

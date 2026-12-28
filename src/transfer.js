@@ -184,7 +184,7 @@ export function transfers(api){
  function double(){
   const s=placed()[chosen];if(!s)return
   if(s.kind==='gel'){api.note('全面のシールは、1枚で爪全体をおおいます');return}
-  const y=s.y>.6?s.y-.2:s.y+.2,next=[...placed(),{...s,x:clamp(s.x+.06,.03,.97),y,cut:null}]
+  const y=s.y>.6?s.y-.2:s.y+.2,next=[...placed(),{...s,x:clamp(s.x+.06,.03,.97),y,cut:null,covers:undefined,surfaceCut:undefined}]
   if(keep(next,true)){chosen=next.length-1;show(next);face()}
  }
  // The next sticker is chosen here. What already sits on the nail stays.

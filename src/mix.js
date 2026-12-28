@@ -1,3 +1,4 @@
+import {rememberColour,swatchesOf,cropWindow,photoProblem} from './studio-colours.mjs'
 import {pigment,mix,search,error,robust} from './pigment.mjs'
 import {surface} from './forms.mjs'
 const $=id=>document.getElementById(id),clamp=n=>Math.min(255,Math.max(0,Math.round(n)))
@@ -14,8 +15,9 @@ export function closest(c){
  let [i,j,t]=search(swatches,rgb(c))
  return [palette[i],palette[j],t]
 }
-export function mixer(open,apply){
- const dlg=$('mix');dlg.onclose=()=>$('removePhoto').click()
+export function mixer(open,apply,library){
+ const dlg=$('mix')
+ let destination=null,referenceOnly=false,grouped=[],photo=null,center=[.5,.5],scale=1,box,drag=null,pinned=false,focus=[.5,.5]
  let inp=0,original,model,style,result,target,revision=0
  function sample(el,col){
   let c=el.getContext('2d'),p=model,s=style,j=s.j,E=s.E
@@ -32,11 +34,12 @@ export function mixer(open,apply){
  }
  const a=$('aMix'),b=$('bMix'),t=$('ratio')
  function paint(){
-  result=hex(mix(pigment(rgb(a.value)),pigment(rgb(b.value)),t.value/100))
+  result=+t.value===0?a.value:+t.value===100?b.value:hex(mix(pigment(rgb(a.value)),pigment(rgb(b.value)),t.value/100))
   $('mixFormula').textContent=a.value+' × '+(100-t.value)+'%  ＋  '+b.value+' × '+t.value+'%'
   $('diff').textContent='目標との色差（目安） '+(Math.sqrt(error(rgb(result),rgb(target)))/3).toFixed(1)+' / 255'
   $('newHex').textContent=result;sample($('after'),result)
   $('pickA').classList.toggle('on',!inp);$('pickB').classList.toggle('on',!!inp)
+  refreshSelection()
   for(let btn of $('tray').children)btn.classList.toggle('chosen',btn.title===(inp?b:a).value)
  }
  function goal(col){target=col;$('target').value=col;$('code').value=col;$('codeMsg').textContent=''}
@@ -63,30 +66,186 @@ export function mixer(open,apply){
  $('auto').onclick=()=>{if(typed())auto()}
  $('exact').onclick=()=>{if(typed())exact()}
  $('cancelMix').onclick=()=>dlg.close()
- $('applyMix').onclick=()=>{if(typed()){apply(result);dlg.close()}}
- let shot=$('shot'),ctx=shot.getContext('2d',{willReadFrequently:true})
- $('photo').onchange=async e=>{
-  let file=e.target.files[0];if(!file)return
-  e.target.value='';shot.hidden=true;shot.width=1;++revision
-  if(!/^image\/(png|jpeg|webp|avif|heic|heif|gif)$/i.test(file.type)||file.size>24000000){$('photoMsg').textContent='24MB以下の写真を選んでください';return}
-  const src=URL.createObjectURL(file),img=new Image(),n=++revision
-  try{img.src=src;await img.decode();if(n!==revision)return
-   let scale=Math.min(1,1100/Math.max(img.width,img.height));shot.width=Math.max(1,Math.round(img.width*scale));shot.height=Math.max(1,Math.round(img.height*scale))
-   ctx.drawImage(img,0,0,shot.width,shot.height);shot.hidden=false;$('photoMsg').textContent='写真をタップして目標色を選択'
-  }catch{if(n===revision)$('photoMsg').textContent='この写真は読み込めませんでした'}finally{URL.revokeObjectURL(src)}
+ function refreshSelection(){
+  const value=result.toLowerCase()
+  const registered=swatchesOf(library.get())
+  $('swatchName').value=registered.find(c=>c.color===value)?.name||''
+  $('dropSwatch').disabled=!registered.some(c=>c.color===value)
+  for(const chip of $('colourChips').children)chip.setAttribute('aria-pressed',chip.dataset.color===value)
+  $('swatchInfo').textContent=''
+  if($('replacePalette').open)previewReplace()
  }
- shot.onclick=e=>{
-  let r=shot.getBoundingClientRect()
+ function chips(){
+  const map=new Map()
+  for(const {color,name} of swatchesOf(library.get()))map.set(color,name||color)
+  for(const g of grouped)for(const c of g.colors)if(!map.has(c))map.set(c,c)
+  $('colourChips').replaceChildren(...Array.from(map,([color,name])=>{
+   const b=document.createElement('button'),i=document.createElement('i')
+   b.type='button';i.style.backgroundColor=color;b.append(i,document.createTextNode(name));b.title=name+' '+color;b.dataset.color=color
+   b.onclick=()=>{goal(color);exact()};return b
+  }))
+  refreshSelection()
+ }
+ function keep(name){
+  if(!library.active())return
+  const list=rememberColour(library.get(),result,name)
+  if(!list){$('swatchInfo').textContent='登録は96色までです。使わない色の登録を外してください。';return}
+  library.set(list);chips();$('colourChips').scrollLeft=0
+  $('swatchInfo').textContent=(list[0].name||result)+' を登録しました（'+list.length+'色）'
+ }
+ $('addSwatch').onclick=()=>{if(typed())keep($('swatchName').value)}
+ $('dropSwatch').onclick=()=>{
+  const next=swatchesOf(library.get()).filter(c=>c.color!==result)
+  library.set(next);chips();$('swatchInfo').textContent='登録を外しました。爪に使った色は引き続き表示されます。'
+ }
+ function checkedRows(){return [...$('replaceRows').querySelectorAll('input:checked')].map(b=>grouped[+b.value])}
+ function selectionCount(){
+  const n=checkedRows().length
+  $('replaceNow').disabled=!n||result===$('toSwatch').value
+  $('replaceNow').textContent=n?n+'か所を '+$('toSwatch').value+' に変更':'対象が選ばれていません'
+  $('replaceAll').textContent=n?'全解除':'全選択'
+ }
+ function previewReplace(){
+  $('fromSwatch').textContent=result
+  const rows=[]
+  grouped.forEach((entry,i)=>{
+   if(!entry.colors.includes(result))return
+   const label=document.createElement('label'),box=document.createElement('input')
+   box.type='checkbox';box.checked=!entry.label.includes('（控え）');box.value=i
+   label.append(box,document.createTextNode(entry.label));rows.push(label)
+  })
+  $('replaceRows').replaceChildren(...rows);selectionCount()
+ }
+ $('replacePalette').ontoggle=()=>{if($('replacePalette').open)previewReplace()}
+ $('toSwatch').oninput=$('replaceRows').onchange=selectionCount
+ $('replaceAll').onclick=()=>{
+  const yes=!checkedRows().length
+  for(const box of $('replaceRows').querySelectorAll('input'))box.checked=yes
+  selectionCount()
+ }
+ $('replaceNow').onclick=()=>{
+  const selected=checkedRows()
+  if(selected.length&&library.replace(selected,result,$('toSwatch').value))dlg.close()
+  else $('swatchInfo').textContent='色を置き換えられません。作業を終えてからもう一度試してください。'
+ }
+ $('applyMix').onclick=()=>{
+  if(referenceOnly){dlg.close();return}
+  if(!typed())return
+  if(destination){
+   if(destination.isConnected&&!destination.disabled&&destination.value!==result){
+    destination.value=result
+    destination.dispatchEvent(new Event('input',{bubbles:true}))
+    destination.dispatchEvent(new Event('change',{bubbles:true}))
+   }
+  }else apply(result)
+  dlg.close()
+ }
+ const shot=$('shot'),ctx=shot.getContext('2d',{willReadFrequently:true})
+ function pin(){
+  $('referenceDock').hidden=!photo||!pinned
+  $('pinShot').setAttribute('aria-pressed',!!pinned)
+  $('pinShot').textContent=pinned?'固定を外す':'固定する'
+  if(!photo||!pinned)return
+  const target=$('pinPhoto'),c=target.getContext('2d')
+  const k=Math.min(target.width/shot.width,target.height/shot.height)
+  const w=shot.width*k,h=shot.height*k
+  c.clearRect(0,0,target.width,target.height);c.drawImage(shot,(target.width-w)/2,(target.height-h)/2,w,h)
+ }
+ function draw(){
+  if(!photo)return
+  const {naturalWidth:w,naturalHeight:h}=photo
+  box=cropWindow(w,h,scale,...center)
+  const k=Math.min(1,1400/Math.max(box.w,box.h))
+  shot.width=Math.max(1,Math.round(box.w*k));shot.height=Math.max(1,Math.round(box.h*k))
+  ctx.imageSmoothingEnabled=k<1
+  ctx.drawImage(photo,box.x,box.y,box.w,box.h,0,0,shot.width,shot.height)
+  $('cropScale').textContent=scale+' 倍'
+  $('cropOut').disabled=scale===1;$('cropIn').disabled=scale===32
+  $('photoTools').hidden=shot.hidden=false;pin()
+ }
+ function forget(){
+  revision++;drag=null
+  if(photo)photo.removeAttribute('src')
+  photo=null;box=null;pinned=false;pin()
+  shot.width=shot.height=1;shot.hidden=$('photoTools').hidden=true
+  const c=$('pinPhoto');c.getContext('2d').clearRect(0,0,c.width,c.height)
+  $('photoMsg').textContent='写真は端末内で処理します'
+ }
+ $('photo').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return
+  e.target.value=''
+  const issue=photoProblem(file.type,file.size),n=++revision
+  if(issue){$('photoMsg').textContent=issue;return}
+  const src=URL.createObjectURL(file),img=new Image()
+  try{
+   img.src=src;await img.decode();if(n!==revision)return
+   if(photo)photo.removeAttribute('src')
+   photo=img;scale=1;center=focus=[.5,.5];draw()
+   $('photoMsg').textContent='タップして色を選択'
+  }catch{if(n===revision)$('photoMsg').textContent='写真を開けません。別の写真かJPEG・PNGで試してください。'}
+  finally{URL.revokeObjectURL(src);if(img!==photo)img.removeAttribute('src')}
+ }
+ const clip=n=>Math.min(1,Math.max(0,n))
+ shot.onpointerdown=e=>{
+  if(!photo||!e.isPrimary)return
+  shot.setPointerCapture(e.pointerId)
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,cx:(box.x+box.w/2)/photo.naturalWidth,cy:(box.y+box.h/2)/photo.naturalHeight}
+ }
+ shot.onpointermove=e=>{
+  if(!photo||drag?.id!==e.pointerId)return
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+  if(Math.hypot(dx,dy)<6&&!drag.moved)return
+  drag.moved=true
+  const rect=shot.getBoundingClientRect()
+  center=focus=[clip(drag.cx-dx/rect.width/scale),clip(drag.cy-dy/rect.height/scale)]
+  draw()
+ }
+ shot.onpointercancel=()=>drag=null
+ shot.onpointerup=e=>{
+  const move=drag;drag=null
+  if(!photo||!move||move.id!==e.pointerId||move.moved)return
+  const r=shot.getBoundingClientRect()
   if(!r.width||!r.height)return
-  let pos=(v,w)=>Math.max(0,Math.min(w-1,Math.floor(v*w)))
-  let x=pos((e.clientX-r.left)/r.width,shot.width),y=pos((e.clientY-r.top)/r.height,shot.height)
-  let d=+$('area').value,l=Math.max(0,x-d),u=Math.max(0,y-d)
+  const u=clip((e.clientX-r.left)/r.width),v=clip((e.clientY-r.top)/r.height)
+  const x=Math.min(shot.width-1,Math.floor(shot.width*u)),y=Math.min(shot.height-1,Math.floor(shot.height*v))
+  focus=[(box.x+box.w*u)/photo.naturalWidth,(box.y+box.h*v)/photo.naturalHeight]
+  const d=+$('area').value,l=Math.max(0,x-d),top=Math.max(0,y-d)
   if(ctx.getImageData(x,y,1,1).data[3]<240){$('photoMsg').textContent='透明な場所は避けてください';return}
-  let hit=robust(ctx.getImageData(l,u,Math.min(shot.width,x+d+1)-l,Math.min(shot.height,y+d+1)-u).data)
+  const hit=robust(ctx.getImageData(l,top,Math.min(shot.width,x+d+1)-l,Math.min(shot.height,y+d+1)-top).data)
   if(!hit)return
   goal(hex(hit.color));exact()
+  if($('multiPick').checked&&library.active())keep('')
   $('photoMsg').textContent=target+(hit.noisy?' 色むらあり。反射や境界を避けてください':' を選択')
  }
- $('removePhoto').onclick=()=>{++revision;shot.hidden=true;shot.width=1;$('photoMsg').textContent='写真は端末内で処理します'}
- return ()=>{[original,model,style]=open();inp=0;a.value=original;b.value='#ffffff';t.value=0;goal(original);$('oldHex').textContent=original;sample($('before'),original);paint();dlg.showModal();dlg.scrollTop=0}
+ $('cropIn').onclick=()=>{scale=Math.min(32,scale*2);center=focus;draw()}
+ $('cropOut').onclick=()=>{scale=Math.max(1,scale/2);center=focus;draw()}
+ $('cropReset').onclick=()=>{scale=1;center=focus=[.5,.5];draw()}
+ $('pinShot').onclick=()=>{pinned=!pinned;pin()}
+ $('unpinPhoto').onclick=()=>{pinned=false;pin()}
+ $('openReference').onclick=()=>show(null,true)
+ $('removePhoto').onclick=forget
+ dlg.onclose=()=>{if(!dlg.open){revision++;drag=null;destination=null;referenceOnly=false}}
+ function show(input,ref=false){
+  if(dlg.open)return
+  destination=input?.type==='color'?input:null
+  referenceOnly=ref
+  ;[original,model,style]=open()
+  if(destination)original=destination.value
+  if(!original)original='#ffffff'
+  const active=library.active()
+  $('applyMix').textContent=ref?'戻る':'色を決定'
+  $('savedColours').hidden=!active;$('multiPick').disabled=!active
+  $('replacePalette').open=false;$('replacePalette').hidden=ref||!library.canReplace()
+  $('swatchInfo').textContent=''
+  grouped=active?library.groups():[]
+  inp=0;a.value=original;b.value='#ffffff';t.value=0;goal(original)
+  $('oldHex').textContent=original;sample($('before'),original);paint();chips()
+  dlg.showModal();dlg.scrollTop=0
+  if(ref&&!shot.hidden)shot.scrollIntoView({block:'center'})
+ }
+ show.reset=()=>{
+  if(dlg.open)dlg.close()
+  forget();$('multiPick').checked=false;grouped=[];$('colourChips').replaceChildren();$('replaceRows').replaceChildren()
+ }
+ return show
 }

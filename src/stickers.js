@@ -129,6 +129,7 @@ function single(s){
   c.globalCompositeOperation='destination-in';c.fillStyle='rgba(0,0,0,'+s.opacity/100+')';c.fillRect(0,0,512,896)
  }
  if(s.cut){c.globalCompositeOperation='destination-out';c.drawImage(s.cut,0,0,512,896)}
+ if(s.surfaceCut){c.globalCompositeOperation='destination-out';c.drawImage(s.surfaceCut,0,0,512,896)}
  c.globalCompositeOperation='source-over'
  return scratch
 }

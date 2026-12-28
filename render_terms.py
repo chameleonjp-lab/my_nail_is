@@ -17,7 +17,7 @@ for film,total in [('guide',1981),('technique',4571)]:
  it=ff.read_frames(path)
  meta=next(it);print(meta,os.stat(path).st_size)
  assert 'audio_codec' not in meta
- out=ff.write_frames(film+'.mp4',(720,1512),fps=20,codec='libx264',quality=None,macro_block_size=1,output_params=['-preset','veryfast','-crf','15','-movflags','+faststart'])
+ out=ff.write_frames(film+'.mp4',(720,1512),fps=20,codec='libx264',quality=None,macro_block_size=1,output_params=['-preset','medium','-crf','22','-movflags','+faststart'])
  next(out)
  for i,b in enumerate(it):
   change=(101<=i<183 if film=='guide' else 68<=i<230 or 661<=i<688 or 707<=i<726 or 952<=i<1223 or 1699<=i<1999 or 2378<=i<2404 or 2734<=i<2909 or 3893<=i<3912)

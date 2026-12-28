@@ -1,75 +1,40 @@
-name: Studio branch verification
+name: Nail terminology review
 on:
   push:
     branches: [codex/nail-terms-media-check-29]
 permissions:
-  contents: read
-concurrency:
-  group: nail-qa-terms-save-29
-  cancel-in-progress: true
+  contents: write
 jobs:
-  verify:
-    strategy:
-      fail-fast: false
-      matrix:
-        suite: [studio_save]
+  prepare:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    container: mcr.microsoft.com/playwright:v1.57.0-noble
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
-          ref: da9f1d50554a556bc9807a03333c54aef6318d04
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: npm install --no-save --no-audit --no-fund three@0.181.2 esbuild@0.28.2 @napi-rs/canvas@1.2.1 playwright@1.57.0
-      - name: Build
-        run: |
+      - run: |
+          npm install --no-save --no-audit --no-fund three@0.181.2 esbuild@0.28.2
           npx --no-install esbuild src/start.js --bundle --minify --outfile=dist/studio.js
-          node --check dist/studio.js
-          git diff --stat -- dist/studio.js
-      - if: matrix.suite != 'unit' && matrix.suite != 'phone'
-        run: node --version
-      - if: always() && matrix.suite == 'unit'
-        run: |
-          git diff --exit-code --stat -- dist/studio.js
-      - if: always() && matrix.suite == 'unit'
-        run: |
-          bash scripts/verify.sh
-      - if: always() && matrix.suite == 'editor'
-        run: |
-          node tests/selection-screen.mjs
-      - if: always() && matrix.suite == 'palette'
-        run: |
-          node tests/palette-screen.mjs
-      - if: always() && matrix.suite == 'studio_save'
-        run: |
-          node tests/studio-save-screen.mjs
-      - if: always() && matrix.suite == 'design_one'
-        run: |
-          node tests/nine-designs-screen.mjs winter plaid silk
-      - if: always() && matrix.suite == 'repeat_one'
-        run: |
-          REPEAT=1 node tests/repeat-screen.mjs winter plaid silk
-      - if: always() && matrix.suite == 'design_two'
-        run: |
-          node tests/nine-designs-screen.mjs tweed dot glass
-      - if: always() && matrix.suite == 'repeat_two'
-        run: |
-          REPEAT=1 node tests/repeat-screen.mjs tweed dot glass
-      - if: always() && matrix.suite == 'design_three'
-        run: |
-          node tests/nine-designs-screen.mjs flower argyle navy
-      - if: always() && matrix.suite == 'repeat_three'
-        run: |
-          REPEAT=1 node tests/repeat-screen.mjs flower argyle navy
-      - if: always() && matrix.suite == 'glossary'
-        run: node tests/terms-screen.mjs
-      - if: always() && matrix.suite == 'glossary'
-        run: |
-          node tests/examples-screen.mjs
-      - if: always() && matrix.suite == 'studio_save'
-        run: |
-          node tests/recovery-screen.mjs
+          git grep -nE 'リップスティック|Lipstick|ミラー粉|ワンストローク|王道フレンチ|Gelish|PolyGel' -- tests scripts | cut -c1-160 || true
+      - run: |
+          pip -q install pillow imageio-ffmpeg
+          sudo apt-get install -y fonts-noto-cjk || sudo apt-get update -qq
+          sudo apt-get install -y fonts-noto-cjk
+          for f in guide technique; do git show c6de799d7885c1c0afa997f9307efb2bbb78f345:dist/$f.mp4 > dist/$f.mp4; done
+          python -u render_terms.py
+          test $(stat -c%s dist/technique.mp4) -lt 8388608
+      - run: |
+          (cd dist && sha256sum *.* sets/*)
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git read-tree 12c2b248ac6756158de8e106dd2d38a5127c02cb
+          git add dist/guide.mp4 dist/technique.mp4
+          git diff --cached --stat 12c2b248ac6756158de8e106dd2d38a5127c02cb
+          sha=$(git commit-tree "$(git write-tree)" -p 12c2b248ac6756158de8e106dd2d38a5127c02cb -m 'Reduce download size of both updated walkthroughs')
+          git archive --format=zip "$sha" > /tmp/nails.zip
+          stat -c%s /tmp/nails.zip
+          test $(stat -c%s /tmp/nails.zip) -lt 24950000
+          echo "CANDIDATE $sha"
+          git push origin "$sha:refs/heads/codex/nail-terms-${{ github.run_id }}"

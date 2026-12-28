@@ -5,14 +5,14 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: nail-studio-conformance
+  group: nail-studio-manual
   cancel-in-progress: true
 jobs:
   verify:
     strategy:
       fail-fast: false
       matrix:
-        suite: [unit, save, preview, sets_1, sets_2, sets_3, left, right]
+        suite: [unit, samples, reference, persist, select]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -42,21 +42,17 @@ jobs:
         run: npx --no-install playwright install --with-deps webkit
       - if: always() && matrix.suite == 'unit'
         run: bash scripts/verify.sh
-      - if: always() && matrix.suite == 'save'
-        run: node tests/recovery-screen.mjs
-      - if: always() && matrix.suite == 'save'
-        run: node tests/studio-save-screen.mjs
-      - if: always() && matrix.suite == 'preview'
+      - if: always() && matrix.suite == 'samples'
+        run: node tests/examples-screen.mjs
+      - if: always() && matrix.suite == 'samples'
         run: node tests/preview-screen.mjs
-      - if: always() && matrix.suite == 'preview'
+      - if: always() && matrix.suite == 'reference'
+        run: node tests/palette-screen.mjs
+      - if: always() && matrix.suite == 'persist'
+        run: node tests/recovery-screen.mjs
+      - if: always() && matrix.suite == 'persist'
+        run: node tests/studio-save-screen.mjs
+      - if: always() && matrix.suite == 'select'
         run: node tests/selection-screen.mjs
-      - if: always() && matrix.suite == 'sets_1'
-        run: node tests/reopen-screen.mjs winter plaid silk
-      - if: always() && matrix.suite == 'sets_2'
-        run: node tests/reopen-screen.mjs tweed dot glass
-      - if: always() && matrix.suite == 'sets_3'
-        run: node tests/reopen-screen.mjs flower argyle navy
-      - if: always() && matrix.suite == 'left'
-        run: node tests/reopen-screen.mjs left
-      - if: always() && matrix.suite == 'right'
-        run: node tests/reopen-screen.mjs right
+      - if: always() && matrix.suite == 'select'
+        run: node tests/collection-screen.mjs --webkit

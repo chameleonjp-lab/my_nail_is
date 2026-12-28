@@ -9,7 +9,7 @@ export function coach({$,host,at,drawn,fit}){
   {ring:'#undo',text:'描き直したいときは「戻す」です。一度押してみます。'},
   {ring:'#redo',text:'隣の矢印で、戻した絵がもう一度出ます。'},
   {ring:'#openCopy',hit:'#copyGo',text:'「写す」で、この爪のデザインをほかの指に写します。'},
-  {ring:'#openShoot',text:'できあがったら「撮影」で写真にできます。作品は自動で保存されます。',last:true}
+  {ring:'#openShoot',text:'「撮影」で写真にできます。作品の保存状態は上の作品名の下で確認できます。',last:true}
  ]
  const box=document.createElement('div'),count=document.createElement('b'),text=document.createElement('p'),row=document.createElement('div'),quit=document.createElement('button'),skip=document.createElement('button')
  box.id='coach';box.hidden=true;box.setAttribute('role','status')

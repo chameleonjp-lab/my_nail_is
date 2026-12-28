@@ -5,26 +5,20 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: nail-qa-catalog-26
+  group: nail-qa-live-26
   cancel-in-progress: true
 jobs:
   verify:
     strategy:
       fail-fast: false
       matrix:
-        suite: [unit]
+        suite: [unit, editor, palette, studio_save, design_one, repeat_one, design_two, repeat_two, design_three, repeat_three]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: chameleonjp-lab/chameleonjp-home-pages
-          ref: 6c21732e1a575f8bc0e9de9e4112a4ccbd8f27b2
-          persist-credentials: false
-          path: hub
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -41,19 +35,48 @@ jobs:
           git diff --exit-code --stat -- dist/studio.js
       - if: always() && matrix.suite == 'unit'
         run: |
-          python3 -B hub/release/test_catalog.py NailStudio
-      - if: always() && matrix.suite == 'unit'
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs'
+          import {createHash} from 'node:crypto'
+          const hash=s=>createHash('sha256').update(s).digest('hex')
+          for(const path of ['index.html','style.css','studio.js']){
+           const html=readFileSync('dist/index.html','utf8'),url='https://chameleonjp.com/nail_art/'+(path==='index.html'?'':html.match(new RegExp(path+'[?]v=[^"]+'))[0])
+           const r=await fetch(url,{cache:'no-store'})
+           const a=hash(new Uint8Array(await r.arrayBuffer())),b=hash(readFileSync('dist/'+path))
+           console.log('PUBLIC',url,r.status,a,b,a===b)
+           if(a!==b)process.exitCode=1
+          }
+          JS
+      - if: always() && matrix.suite == 'editor'
         run: |
-          PYTHONPATH=hub/release python3 -B - <<'PY'
-          from pathlib import Path
-          from tempfile import TemporaryDirectory
-          import nail_art
-          assert nail_art.manifest()[0] == "8dd5b5aac3bc65c7cabf00a51d38ed8fd1f30d31"
-          with TemporaryDirectory() as folder:
-              nail_art.install(Path(folder))
-              files = list((Path(folder)/"nail_art").rglob("*"))
-              for f in files:
-                  if f.is_file():
-                      assert f.read_bytes() == (Path("dist")/f.relative_to(Path(folder)/"nail_art")).read_bytes()
-              print("PASS merged release same bytes, 35 files")
-          PY
+          sed "s|goto('http://localhost/'|goto('https://chameleonjp.com/nail_art/'|" tests/selection-screen.mjs > tests/live-selection.mjs
+          grep -q "goto('https://chameleonjp.com/nail_art/'" tests/live-selection.mjs
+          node tests/live-selection.mjs
+      - if: always() && matrix.suite == 'palette'
+        run: |
+          sed "s|goto('http://localhost/|goto('https://chameleonjp.com/nail_art/|g" tests/palette-screen.mjs > tests/live-palette.mjs
+          grep -q "goto('https://chameleonjp.com/nail_art/" tests/live-palette.mjs
+          node tests/live-palette.mjs
+      - if: always() && matrix.suite == 'studio_save'
+        run: |
+          sed "s|goto('http://localhost/|goto('https://chameleonjp.com/nail_art/|g" tests/studio-save-screen.mjs > tests/live-studio-save.mjs
+          grep -q "goto('https://chameleonjp.com/nail_art/" tests/live-studio-save.mjs
+          node tests/live-studio-save.mjs
+      - if: always() && matrix.suite == 'design_one'
+        run: |
+          STUDIO_PUBLIC=1 node tests/nine-designs-screen.mjs winter plaid silk
+      - if: always() && matrix.suite == 'repeat_one'
+        run: |
+          STUDIO_PUBLIC=1 REPEAT=1 node tests/repeat-screen.mjs winter plaid silk
+      - if: always() && matrix.suite == 'design_two'
+        run: |
+          STUDIO_PUBLIC=1 node tests/nine-designs-screen.mjs tweed dot glass
+      - if: always() && matrix.suite == 'repeat_two'
+        run: |
+          STUDIO_PUBLIC=1 REPEAT=1 node tests/repeat-screen.mjs tweed dot glass
+      - if: always() && matrix.suite == 'design_three'
+        run: |
+          STUDIO_PUBLIC=1 node tests/nine-designs-screen.mjs flower argyle navy
+      - if: always() && matrix.suite == 'repeat_three'
+        run: |
+          STUDIO_PUBLIC=1 REPEAT=1 node tests/repeat-screen.mjs flower argyle navy

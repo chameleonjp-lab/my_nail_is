@@ -1,3 +1,5 @@
+import {inkMask} from './curves.mjs'
+import {attachMaterials} from './material-light.mjs'
 // Surface slopes in the same UV frame as the cured paint. Keep them separate
 // from the shape mesh: contact, mounted stones and recorded file cuts depend
 // on the actual outline. Dimensions are mm; small relief amplitudes below
@@ -40,7 +42,8 @@ function addPatterns(s,ratio,spec){
   // of the pigment's luminance. Raised yarn must cross even darker yarn.
   for(const axis of ['x','y']){
    const w={...weave,cells:null,[axis==='x'?'y':'x']:null}
-   ornaments(ctx,{weave:w,band:b},ratio/1.75)
+   if(w[axis]?.strands)w[axis]={...w[axis],relief:true}
+   ornaments(ctx,{weave:w,band:b,curves:s.curves},ratio/1.75)
    mix(weave.kind==='tweed'?28:weave.kind==='grid'?11:6,axis==='x'?.45:.28)
   }
  }
@@ -145,6 +148,7 @@ function yarnShadows(mat,data){
 }
 export function applyMicrorelief(mat,s,width,length,spec,powder){
  if(!mat.map||mat.normalMap||!(width>0&&length>0))return
+ if(s.materials?.length)attachMaterials(mat,s.materials,width,length)
  let data,w=W,h=H
  if(!s.layer&&!s.weave&&!s.seals?.length&&!s.band){
   if(s.sheer===3)return
@@ -152,6 +156,8 @@ export function applyMicrorelief(mat,s,width,length,spec,powder){
  }else{
   const ratio=spec?ratioOf(spec,s):Math.max(.3,Math.min(1.6,1.75*width/length))
   base(s,width,length,powder)
+  const mask=inkMask(s.curves,ratio/1.75)
+  if(mask)for(let k=0;k<N;k++)height[k]*=1-mask[k]/255
   addPatterns(s,ratio,spec)
   data=slopes(new Uint8Array(4*N),W,H,1000*width/W,1000*length/H)
  }

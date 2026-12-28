@@ -1,3 +1,7 @@
+import {detailTools} from './detail-tools.js'
+import {paintCurves,inkMask,validCurves,hasWindow} from './curves.mjs'
+import {raiseMaterials,validMaterials} from './material-layers.mjs'
+import {validForm,copySize} from './shape-data.mjs'
 import {faceOf,transferDesign,verifySelection} from './partial-copy.mjs'
 import {flipDesign} from './mirror.mjs'
 import {editedNail,toFit,chords} from './edits.mjs'
@@ -234,13 +238,14 @@ function pattern(c,s,ratio){
 }
 // Live tool previews and saved works share the same non-destructive masks.
 function overlay(c,s,layer,sizing){
- placeInk(c,s,layer)
+ placeInk(c,s,layer,sizing/1.75)
  ornaments(c,s,sizing/1.75,tipSpec(getHand().spec[id],s))
+ paintCurves(c,s.curves,sizing/1.75)
 }
 function previewInk(c,layer){
  const s=look()
  overlay(c,s,layer,ratio())
- if(clearTip(s.band))c.clearRect(0,0,5,5)
+ if(clearTip(s.band)||hasWindow(s.curves))c.clearRect(0,0,5,5)
 }
 function polish(s,an=false,ratio=1,baseOnly=false,spec){
  let a=document.createElement('canvas');a.width=512;a.height=896;let c=a.getContext('2d')
@@ -257,19 +262,25 @@ function polish(s,an=false,ratio=1,baseOnly=false,spec){
   if(s.gradient)paintGradient(c,s.gradient)
   if(s.finish===2){let g=c.createLinearGradient(0,0,512,240);['#26074933','#ffccfb55','#fff9dba0','#58c4ff49','#92369845'].forEach((v,i)=>g.addColorStop(i/4,v));c.fillStyle=g;c.fillRect(0,0,512,896)}
   if(s.band)foundation(c,s.band)
-  if(!baseOnly)placeInk(c,s,s.layer)
+  if(!baseOnly)placeInk(c,s,s.layer,ratio/1.75)
   if(s.finish===3){let seed=231;const rnd=()=>((seed=seed*16807%2147483647)/2147483647)
   for(let k=0;k<3800;k++){c.fillStyle=['#fff2c394','#fffcfdbb','#41053047','#ffaff569'][k%4];c.beginPath();c.arc(rnd()*512,rnd()*896,rnd()**3*2.5+.45,0,7);c.fill()}}
-  if(!baseOnly)ornaments(c,s,ratio/1.75,spec)
+  if(!baseOnly){ornaments(c,s,ratio/1.75,spec);paintCurves(c,s.curves,ratio/1.75)}
   if(s.seals?.length)c.drawImage(sealLayer(s.seals,ratio),0,0)
  }
  const tx=new T.CanvasTexture(a);tx.colorSpace=T.SRGBColorSpace;tx.flipY=false;tx.userData.lacquer=true;
  if(an){canvas=a;ctx=c;texture=tx;tx.generateMipmaps=false;tx.minFilter=T.LinearFilter}
  return tx
 }
+function clippedLight(o,s,sizing){
+ const state=maskLight(o,s.band,optical)
+ const mask=state&&inkMask(s.curves,sizing/1.75)
+ return mask?optical(state,'paint',{kind:'clear',mask}):state
+}
 function cap(p,s,an=false,material=null,open=false){
  p=tipSpec(p,s)
- const sizing=ratioOf(p,s),sheer=!an&&!!(s.sheer||clearTip(s.band))
+ const sizing=ratioOf(p,s),clearFace=!an&&(hasWindow(s.curves)||!!s.materials?.some(m=>m.kind==='clear'&&m.strength>0))
+ const sheer=!an&&!!(s.sheer||clearTip(s.band)||clearFace)
  let {v,f,uv,c}=shape(p,s.cap?s.j:2,s.cap?s.E:.6,s.cap),g=new T.BufferGeometry();
  if(s.naturalBase){
   ;({v,f,uv,c}=shape(p,2,.6,false))
@@ -278,11 +289,14 @@ function cap(p,s,an=false,material=null,open=false){
  if(s.file)trim(v,uv,s.file,p,s)
  sculpt(v,uv,s,p)
  if(s.cap&&s.layer?.heightMap){
+  const mask=inkMask(s.curves,sizing/1.75)
   for(let i=0;i<v.length/2;i++){
    const [x,y]=uv[i]
-   if(inZone(s.band,x,y))v[i][2]+=s.layer.heightMap[Math.round(y*447)*256+Math.round(x*255)]/1000
+   const px=Math.round(y*447)*256+Math.round(x*255)
+   if(inZone(s.band,x,y)&&!mask?.[px])v[i][2]+=s.layer.heightMap[px]/1000
   }
  }
+ if(s.cap&&s.materials?.length)raiseMaterials(v,uv,s.materials,p.W,p.L+(s.naturalBase?.6:s.E))
  const half=v.length/2,tip=!!s.cap&&!s.naturalBase,lined=tip&&!an&&(open||adorned(s.back)||clearTip(s.band))
  if(lined&&s.back?.layer?.heightMap)for(let i=half;i<v.length;i++){
   const [x,y]=uv[i]
@@ -299,7 +313,7 @@ function cap(p,s,an=false,material=null,open=false){
   const image=mat.map.image
   const base=image.getContext('2d')
   base.clearRect(0,0,5,5)
-  if(an||!clearTip(s.band)){
+  if(an||(!clearFace&&!clearTip(s.band))){
    base.globalAlpha=an?1:cover[s.sheer||0];base.fillStyle=colors[s.col];base.fillRect(0,0,5,5);base.globalAlpha=1
   }
   const index=g.index.array
@@ -324,10 +338,10 @@ function cap(p,s,an=false,material=null,open=false){
  if(!material&&s.cap)trueColour(mat,sheer,s.reflection)
  if(!material&&s.cap&&s.weave?.front){
   // Keep this immutable snapshot even when a live tool updates the material.
-  const {band,weave}=s
-  coverPattern(mat,()=>frontPattern({band,weave},sizing/1.75))
+  const {band,weave,curves}=s
+  coverPattern(mat,()=>frontPattern({band,weave,curves},sizing/1.75))
  }
- if(!material&&s.cap)applyOptics(mat,sealedOptics(maskLight(s.layer?.optics,s.band,optical),s.seals,sizing),[p.W,p.L+(s.naturalBase?.6:s.E)])
+ if(!material&&s.cap)applyOptics(mat,sealedOptics(clippedLight(s.layer?.optics,s,sizing),s.seals,sizing),[p.W,p.L+(s.naturalBase?.6:s.E)])
  if(!material&&!an&&s.cap)applyMicrorelief(mat,s,p.W,p.L+(s.naturalBase?.6:s.E),p,powderPixels(mat))
  if(s.cap&&sheer)fitGel(g,mat,s,v)
  const n=new T.Mesh(g,mat);n.userData.tip=tip;n.userData.loose=!!s.tipSize;addWire(n)
@@ -550,6 +564,7 @@ function aim(v=0,reset=true){
 function sync(){
  let a=current(),h=getHand();if(!h)return;
  const practice=!!guideUI.session(),learning=mode===2||inLesson()
+ for(const b of document.querySelectorAll('.open-detail'))b.hidden=learning||practice||under
  on('tabs',learning?-1:tab);$('tabs').hidden=learning
  $('film').hidden=mode!==3;$('studio').hidden=mode!==3;$('style').hidden=mode===3||learning;$('practiceHand').hidden=mode!==0||!inLesson()
  const scope=editKeys()
@@ -949,8 +964,8 @@ function fitMode(loose,carry=false){
    const len=t.tipSize?.length??(spec.L+(t.cap?t.E:.6))
    const clipped=edgeParts(faceOf(next).parts||[],{width:b.W,length:len})
    const resize=Math.abs(a.W/oldLength-b.W/len)>.01
-   const face=faceOf(next),pattern=face.art||face.layer||face.seals?.length||face.weave||face.band
-    const crop=pattern?'　輪郭の外の'+[face.art||face.weave||face.band?'柄':'',face.layer?'絵':'',face.seals?.length?'シール':''].filter(Boolean).join('・')+'は隠れます':''
+   const face=faceOf(next),pattern=face.art||face.layer||face.seals?.length||face.weave||face.band||face.curves?.length||face.materials?.length
+    const crop=pattern?'　輪郭の外の'+[face.art||face.weave||face.band||face.curves?.length||face.materials?.length?'柄':'',face.layer?'絵':'',face.seals?.length?'シール':''].filter(Boolean).join('・')+'は隠れます':''
     checks.push(names[k]+'　幅 '+a.W.toFixed(1)+' → '+b.W.toFixed(1)+' mm'+(resize&&pattern?'（柄の比率が変わります）':'')+crop+(clipped.length?'　縁の飾り '+clipped.join('、')+' 番':''))
    fitted[k]=next
   }
@@ -975,9 +990,19 @@ transferFit.onclick=()=>fitMode(!current().tipSize,true)
 function resizeTips(sizes){
  const candidates=[]
  for(const [k,d] of sizes){
-  const next={...sel[side][k],tipSize:d}
+  const before=sel[side][k],next={...before,tipSize:d}
+  const adjust=$('fitDetails').checked&&before.tipSize&&before.parts?.length
+  if(adjust){
+   const ratio=Math.min(d.width/before.tipSize.width,d.length/before.tipSize.length)
+   next.parts=before.parts.map(p=>({...p,size:copySize(p,ratio)}))
+  }
   const {error,patch}=linkedChange(getHand(),k,next,{},true)
   if(error){sync();note(names[k]+'　'+error);return false}
+  if(adjust){
+   if(!patch.parts)patch.parts=next.parts
+   const why=checkFace(k,{...next,...patch})
+   if(why){sync();note(names[k]+'　'+why);return false}
+  }
   candidates.push([k,d,patch])
  }
  saveState()
@@ -1334,7 +1359,7 @@ function commitDrawing(next,item,paint=true){
  }
  commitLayer(next)
 }
-const veil=o=>sealedOptics(maskLight(o,work().band,optical),work().seals,ratio())
+const veil=o=>sealedOptics(clippedLight(o,work(),ratio()),work().seals,ratio())
 const seals=transfers({
  solo:()=>solo,work,save:saveState,render:()=>render=true,ratio,undoNote,put:putSeals,
  plain:()=>polish({...look(),seals:null},false,ratio(),false,tipSpec(getHand().spec[id],look())).image,
@@ -1687,7 +1712,7 @@ const finishing=finisher()
 function finisher(){
  // The kind that was used last comes back with its depth and colour.
  let wish={kind:1,deep:0,color:'#e9c46a'}
- const of=k=>holder(nailOf(targetKey(k))),count=what=>aimed().reduce((n,k)=>n+(what==='art'?Number(!!of(k)?.layer):of(k)?.[what]?.length||0),0)
+ const of=k=>holder(nailOf(targetKey(k))),count=what=>aimed().reduce((n,k)=>n+(what==='art'?Number(!!(of(k)?.layer||of(k)?.curves?.length)):of(k)?.[what]?.length||0),0)
  const put=change=>{wish={...wish,...change};update({coat:{...wish}},'color' in change?'coat':'')}
  click('coatKinds',k=>k?put({kind:k,...(k===6&&wish.kind!==6?{color:'#c8426b'}:k===3&&wish.kind!==3?{color:'#e9c46a'}:{})}):update({coat:null}))
  click('coatDeep',deep=>put({deep}))
@@ -1720,7 +1745,7 @@ function finisher(){
  function off(what){
   const h=getHand(),list=aimed().filter(k=>{
    const s=of(k)
-   return s&&(what==='all'||(what==='art'?!!s.layer:s[what]?.length))
+   return s&&(what==='all'||(what==='art'?!!(s.layer||s.curves?.length):s[what]?.length))
   })
   if(!list.length||mode===3)return
   saveState()
@@ -1728,9 +1753,9 @@ function finisher(){
    const s=of(k),all=what==='all'
    if(all||what==='parts')s.parts=[]
    if(all||what==='seals')if(s.seals)keepSeals(s,[])
-   if(all||what==='art'){delete s.artBase;freeCoat(s,null);s.layer=null;if(s.seals?.length)s.seals=revealSeals(s.seals)}
+   if(all||what==='art'){delete s.curves;delete s.artBase;freeCoat(s,null);s.layer=null;if(s.seals?.length)s.seals=revealSeals(s.seals)}
    if(all){
-    s.coat=null;s.art=0;delete s.second;delete s.weave;delete s.band;delete s.gradient;delete s.reflection
+    s.coat=null;s.art=0;delete s.second;delete s.weave;delete s.band;delete s.gradient;delete s.reflection;delete s.materials
     if(!under){s.finish=0;if(s.naturalBase)s.sheer=3}else delete s.finish
     if(under&&!adorned(s))delete nailOf(targetKey(k)).back
    }
@@ -2122,7 +2147,7 @@ function showStroke(str){
  const tx=solo.material.map,cc=tx.image.getContext('2d');cc.clearRect(0,0,512,896);cc.drawImage(str.base,0,0);previewInk(cc,str.layer)
  if(work().seals?.length){
   const [hole,force]=strokeHole(str)
-  overStroke(cc,work().seals,ratio(),cutout(hole,work().band),force)
+  overStroke(cc,work().seals,ratio(),cutout(hole,work().band,work().curves,ratio()/1.75),force)
  }
  tx.needsUpdate=true
 }
@@ -2575,7 +2600,7 @@ guideUI=controller({
 desk=atelier({
  conflict:partError,active:()=>mode===3&&artMode,work,job:guideUI.job,solo:()=>solo,key:()=>side+id+(under?'裏':''),live:s=>stroke===s,
  save:saveState,render:()=>render=true,sync:syncWorkbench,note,undoNote,veil,
- previewInk,over:(c,old,next)=>{if(work().seals?.length)overStroke(c,work().seals,ratio(),cutout(changedPaint(old,next),work().band))},
+ previewInk,over:(c,old,next)=>{if(work().seals?.length)overStroke(c,work().seals,ratio(),cutout(changedPaint(old,next),work().band,work().curves,ratio()/1.75))},
  commit:(layer,whole)=>commitDrawing(layer,null,!whole),
  fork:()=>forkForArt(),
  showSample:p=>{quiet();unmount();mountSolo(p);makeTool();render=true},
@@ -2685,6 +2710,100 @@ copier({
 })
 // Render each comparison from the same naked nail bounds. Toggling the new
 // object does not alter the live mesh, camera, history or saved thumbnails.
+// Edit the front of a single nail, using the same undo stack and persistence
+// path as the brush. A thumbnail is an independent mesh, never the live one.
+function checkFace(k,s){
+ const face=faceOf(s)
+ if(!face?.parts?.length)return ''
+ const mesh=cap(getHand().spec[k],{...face,parts:[]})
+ try{return collision(mesh.geometry,face.parts)}
+ finally{dispose(mesh)}
+}
+function exchangeNails(k,range){
+ if(!Number.isInteger(k)||k===id||k<0||k>=5)return '別の爪を選んでください'
+ const h=getHand(),rows=sel[side],spec=i=>tipSpec(h.spec[i],rows[i])
+ const groups=range==='color'?['color']:['color','pattern','ink','seals','parts','finish']
+ const pair=[]
+ for(const [a,b] of [[id,k],[k,id]]){
+  const next=transferDesign(rows[a],rows[b],spec(a),spec(b),groups)
+  const reason=range!=='color'&&(fitLinks(h,b,next)||checkFace(b,next))
+  if(reason)return names[b]+'　'+reason
+  pair.push([b,next])
+ }
+ if(range!=='color'){
+  const caps=h.caps.slice(),pending=[]
+  try{
+   for(const [j,s] of pair){
+    const face=faceOf(s),mesh=cap(h.spec[j],face)
+    pending.push({j,face,mesh})
+    if(!face.tipSize){h.nails[j].add(mesh);caps[j]=mesh}
+   }
+   for(const {j,face,mesh} of pending){
+    const problem=collision(mesh.geometry,face.parts||[],mesh,face.tipSize?null:{...h,caps},j)
+    if(problem)return names[j]+'　'+problem
+   }
+  }finally{for(const {mesh} of pending)dispose(mesh)}
+ }
+ saveState()
+ for(const [j,s] of pair)rows[j]=s
+ updateCap(h,k)
+ rackUI.reset()
+ commitLayer(work().layer,true);sync()
+}
+let curveGuide=null
+$('footSuggest').textContent='足用チップの候補（幅 × 長さ）は'+[0,1,2,3,4].map(i=>{
+ const d=wideTip(i);return names[i]+' '+d.width+' × '+d.length
+}).join('、')+' mm です。形の設定で「足用の幅広チップ」を選び、指ごとに調整できます。'
+function openDetails(index){
+ if(room!=='make'||guideUI.session()||!getHand())return
+ if(under){note('表側に戻ってから細部を編集してください');return}
+ if(stroke||seals.started()){note('今の操作を終えてください');return}
+ putDownMachine()
+ if(mode!==3||![2,5].includes(tab))openTab(index===1||index===2?5:2)
+ if(!solo||mode!==3)return
+ const sideSpec=()=>tipSpec(getHand().spec[id],work())
+ const photo=$('referenceDock').hidden?null:$('pinPhoto')
+ const no=photo&&$('photoOrder').querySelectorAll('select')[id]?.value
+ const title=titleOf(side+id)+(no?' 写真'+no+'番':'')
+ detailTools({
+  photo,guide:()=>curveGuide,mark:p=>curveGuide=p,
+  index,title,read:()=>work(),geometry:()=>solo.geometry,check:partError,color:()=>ink,
+  spec:()=>{const p=sideSpec();return {W:p.W,L:p.L+work().E}},
+  selected:()=>rackUI.selection()?.userData.index??-1,
+  aspect:()=>ratio()/1.75,
+  paintBase:()=>{
+   const tx=polish({...work(),curves:null},false,ratio(),false,sideSpec())
+   tx.dispose();return tx.image
+  },
+  preview:angle=>{
+   const mesh=cap(getHand().spec[id],work())
+   mesh.rotation.y=angle*Math.PI/180
+   try{return pieceFrame(mesh).after}finally{dispose(mesh)}
+  },
+  others:sel[side].flatMap((_,k)=>k===id?[]:[[k,titleOf(side+k)]]),
+  exchange:exchangeNails,
+  change:(patch,label)=>{
+   if(!validCurves(patch.curves)||!validMaterials(patch.materials)||patch.parts?.some(p=>!validForm(p.form3d)))return '調整できる範囲を超えました'
+   const error=patch.parts?partError(patch.parts):patch.materials&&checkFace(id,{...work(),...patch})
+   if(error)return error
+   saveState();history.at(-1).action=label
+   Object.assign(work(),patch)
+   commitLayer(work().layer,true);sync()
+   if(partsMode)rackUI.refresh()
+  },
+  canUndo:()=>history.length>0,canRedo:()=>future.length>0,
+  undo:()=>{if(!history.length)return false;$('undo').click();return true},
+  redo:()=>{if(!future.length)return false;$('redo').click();return true}
+ })
+}
+for(const [parent,where,text,index] of [
+ ['more','prepend','細部を編集',0],['colorRow','after','素材を重ねる・光と透け方',3],
+ ['jewels','prepend','立体の形・石の配置',1],['artPanel','prepend','線を描く・柄を切り抜く',0]
+]){
+ const b=document.createElement('button');b.className='open-detail';b.type='button'
+ b.textContent=text;b.setAttribute('aria-haspopup','dialog');b.onclick=()=>openDetails(index)
+ $(parent)[where](b)
+}
 function pieceFrame(mesh,added){
  const group=new T.Group()
  group.add(mesh)
@@ -3013,6 +3132,7 @@ async function putDesign(next,{side:hand='R',id:nail=1,all:group=false,mode:m=0}
  return at===visit
 }
 async function leaveSpace(){
+ curveGuide=null
  const from=room
  if(!from)return
  $('tryLoad').onclick=null;note('')

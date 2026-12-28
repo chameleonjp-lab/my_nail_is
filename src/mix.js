@@ -142,6 +142,18 @@ export function mixer(open,apply,library){
  }
  const patch=document.createElement('canvas')
  const shot=$('shot'),ctx=shot.getContext('2d',{willReadFrequently:true})
+ const map=$('photoOrder')
+ if(map){
+  const finger=['親指','人差し指','中指','薬指','小指']
+  for(const title of finger){
+   const row=document.createElement('label'),n=document.createElement('select')
+   n.setAttribute('aria-label',title+'の写真番号')
+   n.add(new Option('指定なし',''))
+   for(let j=1;j<=10;j++)n.add(new Option(j+' 番',String(j)))
+   row.append(title,n);map.append(row)
+  }
+  $('footPhoto').onchange=()=>$('footSuggest').hidden=!$('footPhoto').checked
+ }
  function pin(){
   $('referenceDock').hidden=!photo||!pinned
   $('pinShot').setAttribute('aria-pressed',!!pinned)
@@ -168,6 +180,10 @@ export function mixer(open,apply,library){
   revision++;drag=null
   if(photo)photo.removeAttribute('src')
   photo=null;box=null;pinned=false;pin()
+  if(map){
+   for(const n of map.querySelectorAll('select'))n.value=''
+   $('footPhoto').checked=false;$('footSuggest').hidden=true
+  }
   patch.width=patch.height=1
   shot.width=shot.height=1;shot.hidden=$('photoTools').hidden=true
   const c=$('pinPhoto');c.getContext('2d').clearRect(0,0,c.width,c.height)

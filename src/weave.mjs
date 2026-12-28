@@ -1,3 +1,4 @@
+import {drawStrand} from './thread-tools.mjs'
 // All distances here use 1% of the nail's physical width. An angle in this
 // coordinate system stays the same on a short tip and on a long extension.
 const limit=(v,min,max,fallback)=>Number.isFinite(v)?Math.max(min,Math.min(max,v)):fallback
@@ -104,6 +105,11 @@ function family(c,kind,f,axis,height,opacity){
  const first=Math.floor(-span/pitch-phase)-1,last=Math.ceil(span/pitch-phase)+1
  for(let i=first;i<=last;i++){
   const x=(i+phase)*pitch
+  if(f.strands?.[i]){
+   const clip=visible(x,a,height,0)
+   if(clip)drawStrand(c,f.strands[i],x,...clip,opacity,f.relief)
+   continue
+  }
   if(kind==='tweed'){
    c.globalAlpha=opacity*.76
    yarn(c,x,half,w,pitch,axis)
@@ -165,6 +171,11 @@ function fabric(c,weave,axis,height,opacity,over){
  // them with shorter, lighter threads and occasional flecks of metallic gel.
  for(let i=Math.floor(-span/pitch-phase)-1;i<=Math.ceil(span/pitch-phase)+1;i++){
   const x=(i+phase)*pitch,row=i+Math.floor(phase)
+  if(f.strands?.[i]){
+   const crop=visible(x,a,height,0)
+   if(crop&&!over)drawStrand(c,f.strands[i],x,...crop,opacity,f.relief)
+   continue
+  }
   const clip=visible(x,a,height,pitch)
   if(!clip)continue
   const [lo,hi]=clip

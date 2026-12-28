@@ -9,7 +9,11 @@ const tick=()=>new Promise(done=>setImmediate(done))
 const node=()=>({
  children:[],style:{setProperty(){}},classList:{toggle(){}},
  getAttribute(k){return this[k]},setAttribute(k,v){this[k]=String(v)},removeAttribute(k){delete this[k]},
- append(b){this.children.push(b)},addEventListener(){},
+ append(...items){this.children.push(...items)},addEventListener(){},
+ prepend(...items){this.children.unshift(...items)},
+ replaceChildren(...items){this.children=items},
+ get firstElementChild(){return this.children[0]},
+ querySelector(selector){assert.equal(selector,'.shootChoices');return el(selector)},
  showModal(){this.open=true},close(){this.open=false;this.onclose()}
 })
 const el=id=>{if(!elements.has(id))elements.set(id,node());return elements.get(id)}

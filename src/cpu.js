@@ -7,7 +7,7 @@ export function makeRenderer(){
  if(gl)return new T.WebGLRenderer({canvas:c,context:gl,alpha:true,antialias:true});
  return softwareRenderer()
 }
-const rank=o=>o.material.transparent?1+o.renderOrder:0
+const rank=o=>o.material.transparent||o.material.userData.lens?1+o.renderOrder:0
 export function softwareRenderer(capture=false){
  let el=document.createElement('canvas'),ctx=el.getContext('2d'),W,H,frame,depth;
  let key="",staticPixels,staticZ;const textures=new WeakMap(),mapped=new WeakMap();
@@ -59,10 +59,14 @@ export function softwareRenderer(capture=false){
     let geom=mesh.geometry,at=geom.attributes,N=at.position.count,faces=geom.index?.array;
     let skin=mesh.isSkinnedMesh,mat=mesh.material,wire=mesh.children.some(a=>a.userData.w&&a.visible);
     let rgb=mat.color.clone().convertLinearToSRGB(),vertices=mapped.get(geom),gloss=mat.roughness<.48,thin=mat.transparent,film=mesh.userData.film==='clear';
-    const lacquer=mat.userData.lacquer,[cs,sn]=studioAxis.value
+    // The WebGL material uses physical transmission. Reuse the refracted
+    // gel pass for a rounded drop when no graphics context is available.
+    const lens=mat.userData.lens
+    if(lens)thin=true
+    const lacquer=lens?mat.specularIntensity||.001:mat.userData.lacquer,[cs,sn]=studioAxis.value
     const field=mat.userData.studio?.image,contact=mat.userData.contact,shine=mat.userData.facet??1;
     const mask=contact&&mat.map.image,tex=mask?{w:mask.width,h:mask.height,px:mask.data}:texel(mat.map)
-    const gel=thin&&lacquer&&mat.userData.gel
+    const gel=lens?{ior:mat.ior,thickness:mat.thickness*mesh.matrixWorld.getMaxScaleOnAxis()}:thin&&lacquer&&mat.userData.gel
     const depthMap=gel&&at.gelDepth,eta=gel?.ior>1?1/gel.ior:1
     const relief=lacquer&&mat.normalMap?.image,detail=!!relief?.data
     const unlit=mat.isMeshBasicMaterial&&!contact
@@ -117,7 +121,7 @@ export function softwareRenderer(capture=false){
       }else{
           vertices[j+5]=255*rgb.r*(at.color?Math.sqrt(at.color.getX(i)):1);
           vertices[j+6]=255*rgb.g*(at.color?Math.sqrt(at.color.getY(i)):1);
-          vertices[j+7]=255*rgb.b*(at.color?Math.sqrt(at.color.getZ(i)):1)
+          if(!lens)vertices[j+7]=255*rgb.b*(at.color?Math.sqrt(at.color.getZ(i)):1)
       }
     }
     const A=vertices,buf=frame.data;
@@ -201,8 +205,10 @@ export function softwareRenderer(capture=false){
           if(!see)continue
           r=255*rgb.r;g=255*rgb.g;blue=255*rgb.b;l=1;spec=0
          }else if(tex){let k=((r+.5|0)+(g+.5|0)*tex.w)*4;r=tex.px[k];g=tex.px[k+1];blue=tex.px[k+2];if(thin)see=tex.px[k+3]/255}
+         else if(lens){blue=255*rgb.b;see*=1-mat.transmission}
          else blue=s*A[a+7]+t*A[b+7]+u*A[d+7];
          if(mat.userData.opticalCPU)[r,g,blue]=mat.userData.opticalCPU((s*A[a+5]+t*A[b+5]+u*A[d+5])*511/(tex.w-1),(s*A[a+6]+t*A[b+6]+u*A[d+6])*895/(tex.h-1),r,g,blue,mesh.matrixWorld.elements)
+         if(thin&&mat.userData.localAlpha)see=mat.userData.localAlpha((s*A[a+5]+t*A[b+5]+u*A[d+5])*511/(tex.w-1),(s*A[a+6]+t*A[b+6]+u*A[d+6])*895/(tex.h-1),see)
          if(!thin)depth[ii]=z;
          let line=wire?Math.max(0,.86-Math.min(s*ds,t*dt,u*du))*.84:0;
          let off=ii*4;

@@ -8,7 +8,7 @@ export function frontPattern(s,aspect){
  a.width=512;a.height=896
  const c=a.getContext('2d',{willReadFrequently:true})
  const band=s.band&&{...s.band,dots:false,lineWidth:0}
- ornaments(c,{weave:s.weave,band},aspect)
+ ornaments(c,{weave:s.weave,band,curves:s.curves},aspect)
  const rgba=c.getImageData(0,0,a.width,a.height).data
  const mask=new Uint8Array(a.width*a.height)
  for(let i=0;i<mask.length;i++)mask[i]=rgba[4*i+3]

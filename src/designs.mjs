@@ -1,3 +1,4 @@
+import {copySize} from './shape-data.mjs'
 // Drawn layers and ornament lists are replaced, never edited in place, so a copy
 // of the ten nail records is enough to step back to an earlier design.
 export const cloneDesign=s=>({...s,...(s.natural?{natural:{...s.natural}}:{}),...(s.back?{back:{...s.back}}:{})})
@@ -22,7 +23,7 @@ export function designFor(source,from,to){
  const fit=(s,extra)=>{
   if(!s?.parts?.length)return
   const ratio=Math.min(to.W/from.W,(to.L+extra)/(from.L+extra))
-  s.parts=s.parts.map(p=>({...p,size:Math.max(.5,Math.min(7,p.size*ratio))}))
+  s.parts=s.parts.map(p=>({...p,size:copySize(p,ratio)}))
  }
  fit(out,out.cap?out.E:.6);fit(out.natural,.6);fit(out.back,out.E)
  return out

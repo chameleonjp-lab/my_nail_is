@@ -14,6 +14,7 @@ import {lighting as studioLighting} from './optics.js'
 import {collections as lightSets,collectionHand} from './collections.js'
 import dims from '../dist/R.json'
 window.probeLight=async index=>{
+ setupStudio()
  if(!renderer.isWebGLRenderer)throw Error('WebGL 2 required')
  const key=lightSets[index].key
  const w=450,h=180,sw=lightSets[index].loose?61:67

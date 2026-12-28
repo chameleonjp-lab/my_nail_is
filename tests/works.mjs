@@ -54,3 +54,30 @@ assert.equal(row.thumb.type,'image/jpeg')
 assert.deepEqual(new Uint8Array(await row.thumb.arrayBuffer()),pixels)
 await lib.write(row,stored)
 assert.equal((await lib.list()).find(w=>w.id==='b').thumb.type,'image/jpeg')
+
+// A delayed codec must not start ten full-size images at once. Repeated
+// references to a shared layer still encode and decode only once.
+const layers=Array.from({length:10},(_,i)=>canvas(String(i)))
+layers.push(layers[0])
+let active=0,peak=0,calls=0
+const delay=callback=>async(...args)=>{
+ calls++;active++;peak=Math.max(peak,active)
+ await new Promise(ok=>setImmediate(ok))
+ active--;return callback(...args)
+}
+const data=await pack(layers,delay(image))
+console.log('Concurrent layer encodes',peak)
+assert.ok(peak<=2);assert.equal(calls,10)
+calls=peak=0
+const reopened=await unpack(structuredClone(data),delay(draw))
+console.log('Concurrent layer decodes',peak)
+assert.ok(peak<=2);assert.equal(calls,10)
+assert.deepEqual(reopened.map(c=>c.picture),layers.map(c=>c.picture))
+assert.equal(reopened[0],reopened.at(-1))
+const broken=canvas('retry')
+await assert.rejects(pack(broken,async()=>{throw Error('interrupted')}),/interrupted/)
+assert.equal((await pack(broken,image)).$canvas,'png:retry')
+const [savedWork,metadata]=await lib.readWork('b')
+assert.deepEqual(savedWork,await lib.read('b'))
+assert.equal(metadata.name,'夏')
+assert.deepEqual(metadata.thumb,pixels)

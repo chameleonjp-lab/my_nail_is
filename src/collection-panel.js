@@ -23,6 +23,8 @@ export function collectionPanel({$,make,start}){
  for(const [i,b] of [...$('setStages').children].entries())b.onclick=()=>{
   step=Math.min(i,2);tilt=i===3;display()
  }
+ // A delayed close must not clear a newly opened 1000×1600 plate.
+ dialog.addEventListener('close',()=>{if(!dialog.open)$('setPhoto').replaceChildren()})
  $('setClose').onclick=()=>dialog.close()
  $('setOpen').onclick=()=>{
   const set=collections[active]

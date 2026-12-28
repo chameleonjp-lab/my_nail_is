@@ -144,30 +144,56 @@ export function renderPlate(api,set,style,scale=1,stripes=false){
  for(const {group} of set)scene.add(group)
  scene.updateMatrixWorld(true)
  const plate=surface(width,height),ctx=plate.getContext('2d')
- if(renderer.isWebGLRenderer){
-  const old=renderer.getRenderTarget()
-  const target=new T.WebGLRenderTarget(width,height,{colorSpace:T.SRGBColorSpace,samples:Math.min(renderer.capabilities.maxSamples,4)})
-  try{
-   renderer.setRenderTarget(target);renderStudio(renderer,scene,camera,stripes)
-   const buf=new Uint8Array(width*height*4),image=ctx.createImageData(width,height)
-   renderer.readRenderTargetPixels(target,0,0,width,height,buf)
-   for(let i=0;i<height;i++)image.data.set(buf.subarray(i*width*4,(i+1)*width*4),(height-i-1)*width*4)
-   if(!image.data.some((v,i)=>i%4===3&&v>128))throw Error('empty frame')
-   freeEdge(image.data);ctx.putImageData(image,0,0)
-  }finally{renderer.setRenderTarget(old);target.dispose()}
- }else{
-  const cpu=softwareRenderer(true);cpu.setSize(width,height);renderStudio(cpu,scene,camera,stripes)
-  ctx.drawImage(cpu.domElement,0,0)
-  cpu.domElement.width=0
+ try{
+  if(renderer.isWebGLRenderer){
+   const old=renderer.getRenderTarget()
+   const target=new T.WebGLRenderTarget(width,height,{colorSpace:T.SRGBColorSpace,samples:Math.min(renderer.capabilities.maxSamples,4)})
+   try{
+    renderer.setRenderTarget(target);renderStudio(renderer,scene,camera,stripes)
+    // Read into ImageData directly. Undo the WebGL row order with one
+    // scratch line instead of a second full-size RGBA buffer.
+    const image=ctx.createImageData(width,height),data=image.data
+    renderer.readRenderTargetPixels(target,0,0,width,height,new Uint8Array(data.buffer,data.byteOffset,data.byteLength))
+    const stride=width*4,row=new Uint8ClampedArray(stride)
+    for(let a=0,b=data.length-stride;a<b;a+=stride,b-=stride){
+     row.set(data.subarray(a,a+stride))
+     data.copyWithin(a,b,b+stride)
+     data.set(row,b)
+    }
+    if(!data.some((v,i)=>i%4===3&&v>128))throw Error('empty frame')
+    freeEdge(data);ctx.putImageData(image,0,0)
+   }finally{renderer.setRenderTarget(old);target.dispose()}
+  }else{
+   const cpu=softwareRenderer(true)
+   try{
+    cpu.setSize(width,height);renderStudio(cpu,scene,camera,stripes)
+    ctx.drawImage(cpu.domElement,0,0)
+   }finally{cpu.domElement.width=0}
+  }
+  return {frame:plate,camera}
+ }catch(e){plate.width=0;throw e}
+}
+// The photo rigs are cached for both hands. Their temporary scene and copied
+// nail nodes must not retain materials belonging to an earlier work.
+function capture(api,hands,source,style,digit,turn,scale,stripes){
+ try{
+  const set=hands.map(h=>compose(h,source.designs(h),style,digit,turn))
+  return renderPlate(api,set,style,scale,stripes).frame
+ }finally{
+  for(const h of hands){
+   h.photo.model.removeFromParent()
+   for(const nail of h.photo.nails)nail.clear()
+  }
  }
- return {frame:plate,camera}
 }
 // A small picture for the list of works, on white like the studio.
 export function thumbnail(api,h,designs,scale=.3){
- const {frame}=renderPlate(api,[compose(h,designs,0,1)],0,scale)
- const canvas=surface(frame.width,frame.height),c=canvas.getContext('2d')
- c.fillStyle='#fff';c.fillRect(0,0,canvas.width,canvas.height);c.drawImage(frame,0,0);frame.width=0
- return canvas
+ const frame=capture(api,[h],{designs:()=>designs},0,1,0,scale,false)
+ try{
+  const canvas=surface(frame.width,frame.height),c=canvas.getContext('2d')
+  c.fillStyle='#fff';c.fillRect(0,0,canvas.width,canvas.height);c.drawImage(frame,0,0)
+  return canvas
+ }finally{frame.width=0}
 }
 export function showcase(api){
  const dialog=$('shoot'),preview=$('photograph'),msg=$('shotStatus')
@@ -183,54 +209,75 @@ export function showcase(api){
   return active=>[...row.children].forEach((b,i)=>{const was=b.getAttribute('aria-pressed')==='true';b.setAttribute('aria-pressed',i===active);if(i===active&&!was&&row.scrollWidth>row.clientWidth+2)row.scrollLeft=b.offsetLeft-row.offsetLeft-40})
  }
  const setPose=group('frames',styles,i=>{style=i;update()})
- const setTint=group('tones',['白','絹白','ローズ','藤色','墨色','縞','透過'],i=>{const redraw=tone===STRIPES||i===STRIPES;tone=i;if(redraw)update();else finish()})
+ const setTint=group('tones',['白','絹白','ローズ','藤色','墨色','縞','透過'],i=>{const redraw=tone===STRIPES||i===STRIPES;tone=i;update(redraw)})
  const setSide=group('shotSide',['右手','左手'],i=>{side=i?'L':'R';update()})
  const setDigit=group('shotFinger',api.names,i=>{digit=i;update()})
  const setAngle=group('shotAngle',['左に傾ける','正面','右に傾ける'],i=>{turn=(i-1)*12;update()})
  function release(){
+  $('shareShot').hidden=true;preview.removeAttribute('src');$('saveShot').removeAttribute('href')
   if(url)URL.revokeObjectURL(url)
-  url=shot=null;$('shareShot').hidden=true;preview.removeAttribute('src');$('saveShot').removeAttribute('href')
+  url=shot=null
  }
  function clearPlate(){
   if(plate)plate.width=0
   plate=null
  }
- function finish(){
-  setTint(tone)
-  if(!plate)return
-  const [width,height]=frame(style),canvas=surface(width,height),c=canvas.getContext('2d'),id=++seq,clear=tone===CLEAR
-  // Without a background only the hand is kept, with no shadow around it.
-  if(!clear&&tone!==STRIPES){
-   const g=c.createLinearGradient(0,0,width*.88,height)
-   g.addColorStop(0,tones[tone][0]);g.addColorStop(1,tones[tone][1])
-   c.fillStyle=g;c.fillRect(0,0,width,height)
-   c.shadowOffsetX=14;c.shadowOffsetY=24;c.shadowBlur=40;c.shadowColor=tone?'#42182b30':'#42182b1c'
-  }
-  c.drawImage(plate,0,0)
-  $('saveShot').removeAttribute('href')
-  canvas.toBlob(b=>{
-   canvas.width=0
+ // Only one PNG may be encoding at a time. Changes replace the pending
+ // request, including across close/reopen, without retaining unused canvases.
+ let encoding=false,queued=false
+ async function finish(id){
+  const [width,height]=frame(style),clear=tone===CLEAR,plain=!clear&&tone!==STRIPES
+  const canvas=plain?surface(width,height):plate
+  encoding=true
+  try{
+   if(plain){
+    const c=canvas.getContext('2d'),g=c.createLinearGradient(0,0,width*.88,height)
+    g.addColorStop(0,tones[tone][0]);g.addColorStop(1,tones[tone][1])
+    c.fillStyle=g;c.fillRect(0,0,width,height)
+    c.shadowOffsetX=14;c.shadowOffsetY=24;c.shadowBlur=40;c.shadowColor=tone?'#42182b30':'#42182b1c'
+    c.drawImage(plate,0,0)
+   }
+   const b=await new Promise(done=>canvas.toBlob(done,'image/png'))
    if(id!==seq||!dialog.open)return
    if(!b){msg.textContent='画像を保存できませんでした。';return}
-   release();shot=b;url=URL.createObjectURL(b);preview.src=url;preview.style.aspectRatio=width+'/'+height;preview.classList.toggle('clear',clear)
+   // Do not expose a new save link over a previous frame. If a second
+   // tap interrupts decoding, retire that URL only after decoding settles.
+   const next=URL.createObjectURL(b)
+   preview.src=next
+   try{await preview.decode?.()}
+   catch(e){
+    if(id===seq&&dialog.open){preview.removeAttribute('src');URL.revokeObjectURL(next);throw e}
+   }finally{
+    if(id!==seq||!dialog.open)URL.revokeObjectURL(next)
+   }
+   if(id!==seq||!dialog.open)return
+   shot=b;url=next;preview.style.aspectRatio=width+'/'+height;preview.classList.toggle('clear',clear)
    $('saveShot').href=url;$('saveShot').download=name+'-'+styles[style]+(clear?'-透過':'')+'.png'
    $('shareShot').hidden=!sharable()
    msg.textContent=clear?'市松模様の所は透明です。ほかの写真や文字の上に重ねられます。':width.toLocaleString('ja')+' × '+height.toLocaleString('ja')+'　画像の長押しでも保存できます。'
-  },'image/png')
+  }finally{
+   if(plain)canvas.width=0
+   encoding=false
+   if(queued&&dialog.open)update(false)
+  }
  }
- async function update(){
+ async function update(redraw=true){
   const id=++seq
   setPose(style);setSide(side==='R'?0:1);setDigit(digit);setAngle(1+turn/12);setTint(tone)
   $('shotFinger').hidden=style!==4;$('shotSide').hidden=pair(style)
-  msg.textContent='撮影中…';clearPlate();release()
+  msg.textContent='撮影中…';release()
+  if(redraw)clearPlate()
+  queued=encoding
+  if(queued)return
   try{
-   const hands=await Promise.all((pair(style)?['L','R']:[side]).map(api.load))
-   await new Promise(r=>requestAnimationFrame(r))
-   if(id!==seq||!dialog.open)return
-   const set=hands.map(h=>compose(h,source.designs(h),style,digit,turn))
-   plate=renderPlate(api,set,style,1,tone===STRIPES).frame
-   finish()
-  }catch(e){if(id===seq)msg.textContent='撮影できませんでした。ほかのポーズを選んでください。';console.error(e)}
+   if(!plate){
+    const hands=await Promise.all((pair(style)?['L','R']:[side]).map(api.load))
+    await new Promise(r=>requestAnimationFrame(r))
+    if(id!==seq||!dialog.open)return
+    plate=capture(api,hands,source,style,digit,turn,1,tone===STRIPES)
+   }
+   await finish(id)
+  }catch(e){if(id===seq){msg.textContent='撮影できませんでした。ほかのポーズを選んでください。';console.error(e)}}
  }
  // On a phone the share sheet can put the picture straight into the photo library.
  const file=()=>new File([shot],$('saveShot').download,{type:'image/png'})
@@ -241,6 +288,7 @@ export function showcase(api){
  // A saved work can be photographed from the list with its own set of nails.
  function open(from,title){
   if(dialog.open)return
+  if(source!==api)source.close()
   source=from;name=(title||'Nail-Studio').replace(/[\\/:*?"<>|\s]+/g,'_')
   const current=from.current()
   digit=current.digit;side=current.side
@@ -249,6 +297,10 @@ export function showcase(api){
  $('saveShot').addEventListener('click',()=>{msg.textContent='写真を書き出しました。端末の「ダウンロード」か「ファイル」を見てください。'})
  $('openShoot').onclick=()=>{if(api.ready())open(api,api.title())}
  $('endShoot').onclick=()=>dialog.close()
- dialog.onclose=()=>{++seq;clearPlate();release();if(source!==api)source.close();source=api;api.resume()}
+ dialog.onclose=()=>{
+  // The close event is queued; it may belong to a previous opening.
+  if(dialog.open)return
+  ++seq;queued=false;clearPlate();release();if(source!==api)source.close();source=api;api.resume()
+ }
  return open
 }

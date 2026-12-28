@@ -134,9 +134,16 @@ function single(s){
 }
 // The lists are never edited in place. A few recent pictures are kept.
 const recent=new Map()
+// Only derived canvases are cached here. Leave the design and its cuts intact.
+export function releaseSealCache(){
+ if(scratch){scratch.width=0;scratch=null}
+ for(const {image} of recent.values())image.width=0
+ recent.clear()
+}
 function entry(seals,ratio){
  const hit=recent.get(seals)
  if(hit&&hit.ratio===ratio){recent.delete(seals);recent.set(seals,hit);return hit}
+ if(hit)hit.image.width=0
  const image=blank(512,896),c=image.getContext('2d')
  for(const s of seals)c.drawImage(single({...s,ratio}),0,0)
  const e={ratio,image};recent.set(seals,e)

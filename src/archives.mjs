@@ -45,7 +45,7 @@ export async function archiveFile(rows){
  const list=[]
  for await(const {meta,sel} of rows)list.push(await encode({meta:archiveMeta(meta),sel}))
  const header=new TextEncoder().encode(JSON.stringify({version:1,list,sizes}))
- if(!list.length||list.length>500||header.length>maxHeader||total+header.length+12>maxFile)reject('作品を分けて書き出してください。')
+ if(!list.length||list.length>500||sizes.length>40000||header.length>maxHeader||total+header.length+12>maxFile)reject('作品を分けて書き出してください。')
  const head=new Uint8Array(12),d=new DataView(head.buffer)
  d.setUint32(0,0x4e535431);d.setUint32(4,header.length);d.setUint32(8,checksum(header))
  return new Blob([head,header,...blocks],{type:'application/octet-stream'})
@@ -59,7 +59,20 @@ function checkHands(sel){
     if(f.hex!=null&&!isHex(f.hex))reject()
     if(f.layer&&!f.layer.$canvas)reject()
     if(f.tipSize&&!(f.tipSize.width>=5&&f.tipSize.width<=22&&f.tipSize.length>=4&&f.tipSize.length<=56))reject()
-    for(const k of ['parts','seals'])if(f[k]&&(!Array.isArray(f[k])||f[k].length>2048||f[k].some(p=>!p||typeof p!=='object')))reject()
+    for(const k of ['parts','seals'])if(f[k]!=null&&(!Array.isArray(f[k])||f[k].length>2048||f[k].some(p=>!p||typeof p!=='object')))reject()
+    for(const [i,p] of (f.parts||[]).entries()){
+     if(!Number.isInteger(p.kind)||p.kind<0||p.kind>22||!isHex(p.color)||
+        ![p.size,p.u,p.v,p.angle??0].every(Number.isFinite)||p.size<=0||p.size>7||p.u<0||p.u>1||p.v<0||p.v>1)reject()
+     if(p.over!=null){
+      const base=f.parts[p.over]
+      if(!Number.isInteger(p.over)||p.over>=i||!base||base.over!=null||base.u!==p.u||base.v!==p.v)reject()
+     }
+    }
+    if(f.band?.dots){
+     const {rows,columns}=f.band
+     if(!Number.isInteger(rows)||!Number.isInteger(columns)||rows<1||rows>5||columns<2||columns>20)reject()
+    }
+    if(f.gradient?.stops&&(!Array.isArray(f.gradient.stops)||f.gradient.stops.length>6))reject()
    }
   }
  }
@@ -68,10 +81,15 @@ function checkHands(sel){
 // decoder. A small compressed block must not allocate an unbounded image.
 async function checkData(root){
  let remaining=maxDecoded,nodes=0
+ const shared=new WeakSet()
  const pay=n=>{remaining-=n;if(remaining<0)reject('この作品は展開後の容量が大きすぎます。')}
  async function walk(v,depth=0){
   if(depth>70||++nodes>200000||typeof v==='number'&&!Number.isFinite(v))reject()
   if(!v||typeof v!=='object')return
+  if(v.$canvas||ArrayBuffer.isView(v)){
+   if(shared.has(v))return
+   shared.add(v)
+  }
   if(ArrayBuffer.isView(v)){pay(v.byteLength);return}
   if(v.$gzip){
    if(!(v.$gzip instanceof Uint8Array)||!Object.hasOwn(arrays,v.type)||typeof DecompressionStream!=='function')reject()
@@ -97,7 +115,22 @@ async function checkData(root){
  }
  await walk(root)
 }
-export async function readArchive(file,newId,verify){
+// Check names against both the library and earlier entries in this file.
+export function nameImports(rows,existing){
+ const used=new Set(existing.map(w=>w.name)),changed=[]
+ for(const {meta} of rows){
+  const base=meta.name
+  let i=0
+  while(used.has(meta.name)){
+   const end='・読込'+(++i)
+   meta.name=base.slice(0,30-end.length).replace(/[\uD800-\uDBFF]$/,'')+end
+  }
+  used.add(meta.name)
+  if(i)changed.push(meta.name)
+ }
+ return changed
+}
+export async function readArchive(file,newId,verify,skipped){
  if(file.size>maxFile||file.size<12)reject('この作品ファイルは読み込めません。上限は192 MBです。')
  const read=async(a,b)=>new Uint8Array(await file.slice(a,b).arrayBuffer())
  const head=new DataView((await read(0,12)).buffer)
@@ -106,7 +139,8 @@ export async function readArchive(file,newId,verify){
  const header=await read(12,12+n)
  if(checksum(header)!==head.getUint32(8))reject()
  const {version,list,sizes}=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(header))
- if(version!==1||!Array.isArray(list)||list.length<1||list.length>500||!Array.isArray(sizes)||sizes.length>40000)reject()
+ if(version!==1)reject('作品ファイルの版が未対応です。第1版を選んでください。')
+ if(!Array.isArray(list)||list.length<1||list.length>500||!Array.isArray(sizes)||sizes.length>40000)reject()
  let offset=12+n
  const blocks=[]
  for(const [type,size,crc] of sizes){
@@ -132,14 +166,22 @@ export async function readArchive(file,newId,verify){
   return x
  }
  const rows=[]
- for(const entry of list){
-  const {meta,sel}=restore(entry)
-  if(!meta||typeof meta.name!=='string')reject()
-  checkHands(sel);await checkData(sel)
-  if(verify)await verify(sel)
-  const now=Date.now()
-  rows.push({meta:{...archiveMeta(meta),id:newId(),created:now,updated:now},sel})
+ for(const [i,entry] of list.entries()){
+  try{
+   images.clear()
+   const {meta,sel}=restore(entry)
+   if(!meta||typeof meta.name!=='string')reject()
+   checkHands(sel);await checkData(sel)
+   if(verify)await verify(sel)
+   const now=Date.now()
+   rows.push({meta:{...archiveMeta(meta),id:newId(),created:now,updated:now},sel})
+  }catch(error){
+   // Never salvage a broken manifest or a corrupt shared block.
+   if(!skipped)throw error
+   skipped.push(i+1)
+  }
  }
+ if(!rows.length)reject('爪か画像の記録を確認できません。元のファイルを選び直してください。')
  return rows
 }
 // Only a small validated subset of editor state is passed to the workbench.

@@ -141,6 +141,7 @@ try{
  await chooser.setFiles({name:'test.nailstudio',mimeType:'application/octet-stream',buffer:file})
  await page.waitForFunction(()=>document.querySelectorAll('#worksList .work').length===3)
  assert.equal(accepted,1)
+ assert.match(await at('#resumeName').innerText(),/・読込1$/)
  await tap('#resume');await ready()
  const restored=key()
  assert(![variant,original].includes(restored))
@@ -152,6 +153,25 @@ try{
  assert.deepEqual(await snapshot(original),before)
  assert.deepEqual(errors,[])
  console.log('PASS archive download, fresh import, independent edits',file.length,'bytes',Date.now()-begin,'ms')
+
+ // Set a checkpoint, change the work, reload and restore to a different ID.
+ await home(3)
+ const actions=()=>at('#worksList .workMore').first().tap()
+ await actions();await tap('#rememberWork')
+ await tap('#resume');await ready()
+ await color('ポピー');await saved()
+ await home(3);await page.reload({waitUntil:'domcontentloaded'})
+ await actions();await tap('#seeBefore');await at('#priorDlg canvas').waitFor()
+ await tap('#restoreBefore')
+ await page.waitForFunction(()=>document.querySelectorAll('#worksList .work').length===4)
+ await tap('#resume');await ready()
+ assert.notEqual(key(),restored)
+ assert.equal((await snapshot(key()))[0][0],'#a38ab6')
+ assert.equal((await snapshot(restored))[0][0],'#c23731')
+ await page.goto('http://localhost/#make/'+restored)
+ await page.waitForFunction(()=>document.querySelector('#colors .on')?.getAttribute('aria-label')==='ポピー')
+ await color('ライラック');await saved()
+ console.log('PASS checkpoint preview, reload and recovery as an independent work')
 
  // Two real tabs open the same record. The second save must fork.
  const peer=await context.newPage()

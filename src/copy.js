@@ -6,7 +6,7 @@ export function copier({$,names,source,busy,ready,apply}){
  controls.id='copyScope'
  controls.innerHTML='<summary>写す内容・向き</summary><div id="copyOptions"></div>'
  const opts=controls.lastChild
- const tags={all:'デザインを全部',color:'色と透け感',pattern:'先端・柄',ink:'描いた絵と光',seals:'シール',parts:'パーツ',finish:'仕上げ',shape:'形・長さ',back:'裏面'}
+ const tags={all:'全部を置き換える',color:'色と透け感',pattern:'先端・柄',ink:'描いた絵と光',seals:'シール',parts:'パーツ',finish:'仕上げ',shape:'形・長さ',back:'裏面'}
  const checks={}
  for(const [name,value] of Object.entries({...tags,mirror:'左右反転',exact:'石を実寸で'})){
   const label=document.createElement('label'),b=document.createElement('input')
@@ -25,7 +25,7 @@ export function copier({$,names,source,busy,ready,apply}){
  same.textContent='反対の手の同じ指';same.id='otherFinger'
  help.before(controls);$('copyTo').after(warn);dialog.querySelector('.copyQuick').after(same)
  same.onclick=()=>fill(k=>k[0]!==from.side&&+k[1]===from.id)
- let running=false
+ let running=false,generation=0
 
  const hands=[['R','右手'],['L','左手']]
  function refresh(){
@@ -37,13 +37,13 @@ export function copier({$,names,source,busy,ready,apply}){
   warn.textContent=''
   const caption=parts.map(k=>tags[k]).join('、')||'写す内容を選んでください'
   controls.firstChild.textContent=caption+(checks.mirror.checked?'・反転':'')+(checks.exact.checked?'・実寸':'')+'　変更'
-  help.textContent=checks.all.checked?'選んだ指のデザイン全体を置き換えます。':'指定した箇所だけ置き換えます。元の指にない飾りは外れます。'
+  help.textContent=checks.all.checked?'選んだ指の形、表と裏のデザインをまとめて置き換えます。':'指定した箇所だけ置き換えます。元の指にない飾りは外れます。'
   $('copyGo').disabled=!chosen.size||!parts.length||running
   $('copyGo').textContent=chosen.size?chosen.size+'本に写す':'写す先を選んでください'
  }
  function open(){
   if(!ready())return
-  from=source();chosen.clear();controls.open=false
+  generation++;running=false;from=source();chosen.clear();controls.open=false
   for(const k in checks)checks[k].checked=k==='all'
   $('copyTitle').textContent=hands.find(h=>h[0]===from.side)[1]+'の'+names[from.id]+'を写す'
   $('copyTo').replaceChildren(...hands.map(([side,label])=>{
@@ -71,13 +71,16 @@ export function copier({$,names,source,busy,ready,apply}){
  $('openCopy').onclick=open;$('copyClose').onclick=()=>dialog.close()
  $('copyGo').onclick=async()=>{
   if(running||!chosen.size||!selected().length)return
+  const ticket=generation
+  const active=()=>dialog.open&&generation===ticket&&!$('pieceDlg')?.open
   running=true;$('copyGo').disabled=true
   const targets=[...chosen].map(nail=>({side:nail[0],id:+nail[1]}))
   try{
-   const error=await apply(targets,selected(),checks.mirror.checked,checks.exact.checked,()=>dialog.open)
+   const error=await apply(targets,selected(),checks.mirror.checked,checks.exact.checked,active)
+   if(!active())return
    if(!error)dialog.close()
    else warn.textContent=error
-  }catch(e){console.error(e);warn.textContent='写せませんでした。内容を確認してください。'}
-  finally{running=false;$('copyGo').disabled=false}
+  }catch(e){console.error(e);if(active())warn.textContent='写せませんでした。内容を確認してください。'}
+  finally{if(generation===ticket){running=false;$('copyGo').disabled=!chosen.size||!selected().length}}
  }
 }

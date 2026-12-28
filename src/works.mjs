@@ -2,7 +2,7 @@
 // opening the list never has to read every painted layer.
 const NAME='nail-studio',LISTS=['works','designs']
 const isPlain=v=>Object.getPrototypeOf(v)===Object.prototype||Object.getPrototypeOf(v)===null
-const packed=new WeakMap()
+const packed=new WeakMap(),originalPixels=new WeakMap()
 // Relief and light maps are mostly flat, so they shrink to a fraction in size.
 const types={Uint8Array,Uint8ClampedArray,Uint16Array,Float32Array}
 // Feed the typed array directly. A temporary Blob stream can be cancelled
@@ -42,7 +42,9 @@ export function pack(value,image){
     for(const key of Object.keys(v))if(key!=='mask')props[key]=await walk(v[key])
     // Some WebKit stores accept binary arrays but reject Blob/File at commit.
     // Keep the same encoded PNG and rebuild the Blob when opening a work.
-    const pixels=await schedule(async()=>bytes(await image(v)))
+    // Reopening a canvas in WebKit and encoding it again can change pixels
+    // along a translucent edge. Painting always creates a new canvas.
+    const pixels=originalPixels.get(v)??await schedule(async()=>bytes(await image(v)))
     return {$canvas:pixels,w:v.width,h:v.height,props}
    })())
    const job=packed.get(v)
@@ -57,7 +59,7 @@ export function pack(value,image){
  }
  return walk(value)
 }
-export function unpack(value,canvas){
+export function unpack(value,canvas,keepPixels=false){
  const seen=new Map(),schedule=imageQueue()
  async function walk(v){
   if(!v||typeof v!=='object'||ArrayBuffer.isView(v))return v
@@ -68,6 +70,7 @@ export function unpack(value,canvas){
    if(v.$canvas){
     const el=await schedule(()=>canvas(picture(v.$canvas,'image/png'),v.w,v.h))
     for(const [key,item] of Object.entries(v.props))if(item!==undefined)el[key]=await walk(item)
+    if(keepPixels&&v.$canvas instanceof Uint8Array)originalPixels.set(el,v.$canvas)
     return el
    }
    const out={}
@@ -121,6 +124,10 @@ export function differingNails(a,b){
  if(a&&b)for(const side of ['R','L'])for(let i=0;i<5;i++)if(!sameStored(a[side]?.[i],b[side]?.[i]))out.push(side+i)
  return out
 }
+const priorKey=(id,manual=false)=>(manual?'marked:':'before:')+id
+const internal=id=>/^(legacy|marked|before):/.test(id)
+const priorRow=(id,meta,sel,manual=false)=>({id:priorKey(id,manual),v:2,sel,at:Date.now(),
+ meta:{name:meta.name,side:meta.side,cursor:meta.cursor,sheetMemo:meta.sheetMemo,swatches:meta.swatches,hues:meta.hues}})
 export function library(idb){
  let base,held=Promise.resolve()
  const memory={works:new Map(),designs:new Map()}
@@ -166,18 +173,24 @@ export function library(idb){
  }
  const use=(names,mode,run)=>queue(async()=>operate(await open(),names,mode,run))
  const unique=async(s,id)=>{
-  if(!id||String(id).startsWith('legacy:')||await s('works').get(id)||await s('designs').get(id))throw stale()
+  if(!id||internal(id)||await s('works').get(id)||await s('designs').get(id))throw stale()
  }
- const putNew=async(s,rows)=>{
-  for(const {meta,sel,version=2,legacy} of rows){
+ const putNew=async(s,rows,verify)=>{
+  for(const {meta,sel,version=2,legacy,before,marked} of rows){
    await unique(s,meta.id)
    if(legacy){
     const id='legacy:'+meta.id
     if(await s('designs').has(id))throw stale()
     await s('designs').put({...legacy,id})
    }
+   if(before)await s('designs').put({...before,id:priorKey(meta.id)})
+   if(marked)await s('designs').put({...marked,id:priorKey(meta.id,true)})
    await s('works').put({...meta,format:version,rev:token()})
    await s('designs').put({id:meta.id,v:version,sel})
+   if(verify){
+    const copy=await s('designs').get(meta.id)
+    if(!copy||differingNails(copy.sel,sel).length)throw Error('読み戻した作品が一致しません。追加を取り消しました。')
+   }
   }
  }
  return {
@@ -195,6 +208,10 @@ export function library(idb){
       await s('designs').put(memory.designs.get(w.id))
       const original=memory.designs.get('legacy:'+w.id)
       if(original)await s('designs').put(original)
+      for(const manual of [false,true]){
+       const checkpoint=memory.designs.get(priorKey(w.id,manual))
+       if(checkpoint)await s('designs').put(checkpoint)
+      }
      }
     })
    }catch(error){db.close();throw error}
@@ -211,12 +228,20 @@ export function library(idb){
    const row=await serialMeta(meta)
    return use(LISTS,'readwrite',async s=>{
     // This compatibility writer must never replace a migrated row or original.
-    if(String(row.id).startsWith('legacy:')||(await s('designs').get(row.id))?.v>1)throw stale()
+    if(internal(row.id)||(await s('designs').get(row.id))?.v>1)throw stale()
     await s('works').put(row)
     await s('designs').put({id:row.id,v:1,sel})
    })
   },
-  commit:async(meta,sel,expected)=>{
+  // Keep the manual checkpoint independent of the last automatic one and the v1 copy.
+  hasBefore:(id,manual=false)=>use(['designs'],'readonly',s=>s('designs').has(priorKey(id,manual))),
+  before:(id,manual=false)=>use(['designs'],'readonly',s=>s('designs').get(priorKey(id,manual))),
+  remember:expected=>use(LISTS,'readwrite',async s=>{
+   const id=expected.id,meta=await s('works').get(id),design=await s('designs').get(id)
+   if(!matches(meta,expected)||!design||design.v>2||internal(id))throw stale()
+   await s('designs').put(priorRow(id,meta,design.sel,true))
+  }),
+  commit:async(meta,sel,expected,before)=>{
    const next=await serialMeta({...meta})
    return use(LISTS,'readwrite',async s=>{
     const old=await s('works').get(next.id)
@@ -224,7 +249,7 @@ export function library(idb){
     // A metadata revision can also come from a favorite or a duplicate.
     // Only a successful design write certifies that migration has run.
     const prior=(!same||old?.format!==2)?await s('designs').get(next.id):null
-    if(String(next.id).startsWith('legacy:')||prior?.v>2)throw stale()
+    if(internal(next.id)||prior?.v>2)throw stale()
     const forked=!same||!old&&!!prior
     let diff=[]
     if(forked){
@@ -237,6 +262,8 @@ export function library(idb){
      const id='legacy:'+old.id
      if(!await s('designs').get(id))await s('designs').put({...prior,id})
     }
+    // Save the previous and next design in one transaction, even on a fork.
+    if(before)await s('designs').put(priorRow(next.id,before.meta,before.sel))
     next.format=2;next.rev=token()
     next.updated=Math.max(Date.now(),(old?.updated||0)+1)
     await s('works').put(next)
@@ -248,7 +275,7 @@ export function library(idb){
     return {meta:next,forked,diff}
    })
   },
-  importMany:rows=>use(LISTS,'readwrite',s=>putNew(s,rows)),
+  importMany:(rows,verify=false)=>use(LISTS,'readwrite',s=>putNew(s,rows,verify)),
   // A late thumbnail or view state must never revive a stale design.
   patch:async(id,change,time,expected)=>{
    const fields=await serialMeta(change)
@@ -274,8 +301,12 @@ export function library(idb){
    if(expected&&!matches(meta,expected))throw stale()
    const row=await s('designs').get(id)
    const legacy=await s('designs').get('legacy:'+id)
+   const before=await s('designs').get(priorKey(id))
+   const marked=await s('designs').get(priorKey(id,true))
    await s('works').drop(id);await s('designs').drop(id);await s('designs').drop('legacy:'+id)
-   if(row&&meta)return {meta,sel:row.sel,version:row.v,legacy}
+   await s('designs').drop(priorKey(id))
+   await s('designs').drop(priorKey(id,true))
+   if(row&&meta)return {meta,sel:row.sel,version:row.v,legacy,before,marked}
   })
  }
 }

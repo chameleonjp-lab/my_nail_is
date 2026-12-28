@@ -55,7 +55,10 @@ const bring=b=>{
 const on=(id,k)=>buttons(id).forEach((b,i)=>{const was=b.classList.contains('on');b.classList.toggle('on',i===k);b.setAttribute('aria-pressed',i===k);if(i===k&&!was)bring(b)});
 const click=(id,f)=>buttons(id).forEach((b,i)=>b.onclick=()=>f(i,b));
 const list=(id,items,f)=>{$(id).replaceChildren(...items.map(t=>{let b=document.createElement('button');b.textContent=t;return b}));click(id,f)};
-import {photoRig,showcase,thumbnail} from './showcase.js'
+import {piecePicker} from './piece-picker.js'
+import {addOrnament} from './ornament.mjs'
+import {types as partNames,swatch as partSwatch} from './jewels.js'
+import {photoRig,showcase,thumbnail,renderPlate} from './showcase.js'
 import {library,pack,unpack,toBlob,toCanvas,nextName} from './works.mjs'
 import {sampleDesign} from './samples.js'
 import {prepareCollection} from './collections.js'
@@ -452,7 +455,12 @@ function size(){
  framing.position.y=(foot-edge)*d/(2*h)
  camera.left=-d*aspect/2;camera.right=-camera.left;camera.top=d*.5;camera.bottom=-camera.top;camera.updateProjectionMatrix();render=true
 }
-new ResizeObserver(size).observe(stage);
+// Do not change the observed box while the browser is delivering size
+// changes. A rotation or opening the parts drawer can resize it twice.
+let pendingResize=0
+new ResizeObserver(()=>{
+ if(!pendingResize)pendingResize=requestAnimationFrame(()=>{pendingResize=0;size()})
+}).observe(stage)
 // The complete hand is shown while choosing a shape or colour, and on request while drawing.
 const wholeHand=v=>mode===0&&v!==4||mode===3&&v===4
 function aim(v=0,reset=true){
@@ -2373,7 +2381,7 @@ copier({
  apply:async(targets,groups,mirror,exact,active)=>{
   const origin=current(),here={side,id,visit}
   await Promise.all([...new Set(targets.map(t=>t.side))].map(load))
-  if(!active()||here.visit!==visit||here.side!==side||here.id!==id||current()!==origin)return '写す元を選び直してください'
+  if(!active()||leavingCheck||here.visit!==visit||here.side!==side||here.id!==id||current()!==origin)return '写す元を選び直してください'
   const from=mirror?flipDesign(origin):origin,copies=[],alerts=[]
   const originSize=tipSpec(getHand().spec[id],from)
   for(const t of targets){
@@ -2401,6 +2409,101 @@ copier({
   undoNote(targets.length+'本に写しました')
   return ''
  }
+})
+// Render each comparison from the same naked nail bounds. Toggling the new
+// object does not alter the live mesh, camera, history or saved thumbnails.
+function pieceFrame(mesh,added){
+ const group=new T.Group()
+ group.add(mesh)
+ mesh.geometry.computeBoundingBox()
+ const bounds=mesh.geometry.boundingBox.clone(),size=bounds.getSize(V())
+ group.scale.setScalar(.042/Math.max(size.y,size.x*1.22))
+ group.updateMatrixWorld(true);bounds.applyMatrix4(group.matrixWorld)
+ const draw=()=>renderPlate({scene,renderer},[{group,bounds}],4,.16).frame
+ const item=added==null?null:mesh.children.find(n=>n.userData.jewel&&n.userData.index===added)
+ if(added!=null&&!item?.visible)throw Error('この位置には飾りを置けません')
+ const after=draw()
+ if(!item)return {after}
+ item.visible=false
+ try{return {before:draw(),after}}
+ catch(error){after.width=0;throw error}
+ finally{item.visible=true}
+}
+async function previewOrigin({key,nail,stored},active){
+ const h=await load(key[0])
+ if(!active())return
+ // Decode only the chosen front. The other nine painted nails remain packed.
+ const face=faceOf(nail)
+ const {back,otherFit,natural,inkFit,artBase,sheetBase,...raw}=face
+ const design=stored?await unpack(raw,toCanvas):raw
+ if(!active())return
+ const source=stored?adopt({R:[design],L:[]}).R[0]:raw
+ const mesh=cap(h.spec[+key[1]],source)
+ try{return pieceFrame(mesh).after}finally{dispose(mesh);render=true}
+}
+async function previewPieces(source,index,keys,mirror,percent,active){
+ const at=visit,model=sel,focus=side+id
+ await Promise.all([...new Set([source.key[0],...keys.map(k=>k[0])])].map(load))
+ if(!active()||visit!==at||model!==sel)return
+ const from=hands[source.key[0]].spec[+source.key[1]],changes=[],frames=[],errors=[]
+ const release=()=>{for(const f of frames)f.before.width=f.after.width=0}
+ try{
+  for(const hand of ['R','L']){
+   const group=keys.filter(k=>k[0]===hand)
+   if(!group.length)continue
+   const h=hands[hand],caps=h.caps.slice(),temps=[]
+   if(mode===3&&shell&&hand===side&&!outer().tipSize)caps[id]=shell
+   try{
+    for(const key of group){
+     const k=+key[1],target=sel[hand][k]
+     const {next,part,error}=addOrnament(source.nail,index,target,from,h.spec[k],mirror,percent)
+     if(error){errors.push(titleOf(key)+'　'+error);continue}
+     const face=faceOf(next),mesh=cap(h.spec[k],face)
+     temps.push({key,k,face,mesh})
+     if(!face.tipSize){h.nails[k].add(mesh);caps[k]=mesh}
+     changes.push({key,h,k,target,next,part})
+    }
+    // Check simultaneous additions on neighbouring nails against each other.
+    for(const {key,k,face,mesh} of temps){
+     const error=collision(mesh.geometry,face.parts,mesh,face.tipSize?null:{...h,caps},k)
+     if(error)errors.push(titleOf(key)+'　'+error)
+    }
+    if(!errors.length)for(const {key,mesh,face} of temps){
+     const part=face.parts.at(-1)
+     frames.push({...pieceFrame(mesh,face.parts.length-1),key,size:part.size})
+    }
+   }finally{for(const {mesh} of temps)dispose(mesh);render=true}
+  }
+  if(errors.length){release();return {error:errors.join('／')}}
+  return {frames,release,apply(backup){
+   if(!active()||leavingCheck||room!=='make'||at!==visit||focus!==side+id||sel!==model||stroke||seals.started()||
+      changes.some(({h,k,target})=>sel[h.s][k]!==target))return '編集状態が変わりました。選び直してください。'
+   if(backup)keepBefore()
+   saveState()
+   for(const {h,k,next} of changes)sel[h.s][k]=next
+   for(const {h,k,key} of changes){
+    if(key===focus&&(mode===3||mode===1)){
+     if(mode===1)updateCap(h,k)
+     unmount();mountSolo()
+     if(mode===3){editedCap=[h,k];rackUI.reset();makeTool();refreshTools();syncWorkbench()}
+    }else updateCap(h,k)
+   }
+   sync();render=true;undoNote((keys.length<=2?keys.map(titleOf).join('・'):keys.length+'本')+'に飾りを追加しました')
+   return ''
+  }}
+ }catch(e){release();throw e}
+}
+piecePicker({
+ $,names,types:partNames,swatch:partSwatch,titleOf,
+ current:()=>({key:side+id,nail:current()}),
+ available:()=>room==='make'&&!under,
+ list:async()=>(await lib.list()).filter(w=>w.id!==workId),
+ read:async key=>{
+  const record=await lib.read(key)
+  if(![1,2].includes(record?.v))throw Error('この作品は読み込めません。')
+  return record.sel
+ },
+ previewOrigin,previewPieces
 })
 const sheetRows=design=>describeDesign(design,{names,forms,labels,patterns,colors},{L:hands.L?.spec,R:hands.R?.spec})
 const photograph=showcase({get renderer(){return renderer},scene,names,load,title:()=>room==='make'?meta.name:'',
@@ -2449,18 +2552,25 @@ function touched(){
  unsaved=true;saveNote('保存中…');clearTimeout(saveTimer);saveTimer=setTimeout(saveWork,Math.max(0,Math.min(900,waiting+5000-performance.now())))
 }
 let persistent=true,savedVersion=null,leavingCheck,branchBusy=false
+// Retain one immutable snapshot until its paired write succeeds, including retries.
+let pendingBefore=null
+function keepBefore(){
+ pendingBefore={meta:{...meta,cursor:editorPoint(),side},data:portable(sel)}
+}
 function saveWork(){
  clearTimeout(saveTimer)
  if(!unsaved||!workId||room!=='make')return saving
  unsaved=false
- const m=meta,data=portable(sel),point=editorPoint()
+ const m=meta,data=portable(sel),point=editorPoint(),before=pendingBefore
  const writing=saving.then(async()=>{
   try{
    if(!m.name)m.name=nextName(await lib.list())
    const packed=await pack(data,toBlob)
    const hues=[...new Set([...data.R,...data.L].flatMap(s=>[s.hex,s.label,s.natural?.hex,s.natural?.label,s.back?.hex,s.back?.label]).filter(Boolean))]
    const row={...m,cursor:point,side:point.side,hues}
-   const result=await lib.commit(row,packed,savedVersion)
+   const copy=before&&pendingBefore===before?{meta:before.meta,sel:await pack(before.data,toBlob)}:null
+   const result=await lib.commit(row,packed,savedVersion,copy)
+   if(copy&&before===pendingBefore)pendingBefore=null
    if(m!==meta)return true
    const old=m.id
    Object.assign(m,{...result.meta,name:m.name===row.name?result.meta.name:m.name,swatches:m.swatches,sheetMemo:m.sheetMemo})
@@ -2507,6 +2617,7 @@ async function retainWork(){
 function approveLeave(){
  if(leavingCheck)return leavingCheck
  if(room!=='make')return true
+ for(const d of [$('pieceDlg'),$('copyDlg')])if(d?.open)d.close()
  if(stroke)cancelTouch()
  const lock=[document.querySelector('main'),document.querySelector('header')].filter(Boolean)
  lock.forEach(el=>el.inert=true)
@@ -2548,6 +2659,14 @@ async function forkDesign(){
  finally{main.inert=false;branchBusy=false}
 }
 const forkForArt=forkDesign
+async function priorPicture(data,hand){
+ const at=visit,h=await load(hand)
+ const design=adopt(await unpack({R:[],L:[],[hand]:data[hand]},toCanvas))
+ if(at!==visit)throw Error('作品が変わりました')
+ const meshes=savedNails(h,design[hand])
+ try{return thumbnail({renderer,scene},h,meshes,.56)}
+ finally{meshes.forEach(dispose);render=true}
+}
 async function compareWorks(key,hSide){
  const at=visit,h=await load(hSide)
  const one=async design=>{
@@ -2603,7 +2722,7 @@ async function leaveSpace(){
  releaseSealCache()
  history=[];future=[];merging=''
  if(from==='lesson'){Object.assign(lesson,{sel,side,id});return}
- savedVersion=null;workId=null;meta=null
+ savedVersion=null;workId=null;meta=null;pendingBefore=null
 }
 async function openWork(key){
  if(room==='make'&&workId===key)return
@@ -2627,7 +2746,8 @@ async function openWork(key){
    const [saved,row]=await lib.readWork(key)
    if(my!==visit)return
    if(!!saved!==!!row)throw Error('作品の記録が一致しません')
-   if(saved){next=adopt(await unpack(saved.sel,toCanvas));m=row}
+   if(saved&&![1,2].includes(saved.v))throw Error('作品の保存形式に対応していません')
+   if(saved){next=adopt(await unpack(saved.sel,toCanvas,true));m=row}
    else if(!prepared.has(key)){alert('この作品は削除されたか、別のブラウザで作られました。');pageUI.go('');return}
   }
  }catch(e){
@@ -2720,7 +2840,10 @@ async function photographWork(m){
 }
 const pageUI=pages({$,lib,studio:{
  beforeLeave:approveLeave,key:()=>room==='make'?workId:null,
- retain:retainWork,snapshot:workSnapshot,branch:forkDesign,compare:compareWorks,verify:sel=>unpack(sel,toCanvas),
+ priorPicture,retain:retainWork,snapshot:workSnapshot,branch:forkDesign,compare:compareWorks,verify:sel=>unpack(sel,async(...args)=>{
+  const canvas=await toCanvas(...args)
+  canvas.width=0;return canvas
+ }),
  prepare:(key,o)=>prepared.set(key,o),open:openWork,lesson:openLesson,picture:drawPicture,photograph:photographWork,
  leave:()=>{++visit;return leaveSpace()},work:()=>meta?({...meta,id:workId,name:meta.name||'新しい作品'}):null,
  rename:name=>{meta.name=name;touched()}

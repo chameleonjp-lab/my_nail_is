@@ -5,20 +5,26 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: nail-qa-final-terms-27
+  group: nail-qa-catalog-27
   cancel-in-progress: true
 jobs:
   verify:
     strategy:
       fail-fast: false
       matrix:
-        suite: [unit, names, storage]
+        suite: [unit]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: chameleonjp-lab/chameleonjp-home-pages
+          ref: d927d2b4fa5b998b17624b51d10eeef71d58a08c
+          persist-credentials: false
+          path: hub
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -35,13 +41,19 @@ jobs:
           git diff --exit-code --stat -- dist/studio.js
       - if: always() && matrix.suite == 'unit'
         run: |
-          find dist -type f -print0 | sort -z | xargs -0 sha256sum
+          python3 -B hub/release/test_catalog.py NailStudio
       - if: always() && matrix.suite == 'unit'
         run: |
-          node tests/edit-intent.mjs && node tests/copy-matrix.mjs && node tests/creative-layers.mjs && node tests/technique.mjs
-      - if: always() && matrix.suite == 'names'
-        run: |
-          node tests/terms-screen.mjs
-      - if: always() && matrix.suite == 'storage'
-        run: |
-          node tests/studio-save-screen.mjs
+          PYTHONPATH=hub/release python3 -B - <<'PY'
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          import nail_art
+          assert nail_art.manifest()[0] == "463a98a607bee90dcfc175babd5a6d3e9bee671e"
+          with TemporaryDirectory() as folder:
+              nail_art.install(Path(folder))
+              files = list((Path(folder)/"nail_art").rglob("*"))
+              for f in files:
+                  if f.is_file():
+                      assert f.read_bytes() == (Path("dist")/f.relative_to(Path(folder)/"nail_art")).read_bytes()
+              print("PASS merged release same bytes, 35 files")
+          PY

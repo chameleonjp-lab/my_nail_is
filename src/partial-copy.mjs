@@ -1,4 +1,5 @@
 import {designFor,cloneDesign} from './designs.mjs'
+import {revealSeals} from './layers.mjs'
 export const fields={
  color:['col','label','hex','sheer'],
  pattern:['art','band','second','weave','gradient','patternFlip'],
@@ -14,7 +15,18 @@ export const faceOf=s=>s.cap?s:s.natural||natural()
 // Keep the recipient's second fit and the dimensions of a detached tip.
 // All partial transfers use its currently visible base (attached or natural).
 export function transferDesign(source,target,from,to,groups,exact=false){
- const fit=exact?cloneDesign(source):designFor(source,from,to)
+ // Partial copies retain the recipient's length. A detached tip's L is
+ // the height less its own extension, so resolve both heights first.
+ const partial=groups&&!groups.includes('all')
+ const fit=exact||partial?cloneDesign(source):designFor(source,from,to)
+ if(partial&&!exact){
+  const height=s=>s.cap?s.E:.6
+  const length=target.tipSize?.length??(to.L+height(groups.includes('shape')?source:target))
+  const ratio=Math.min(to.W/from.W,length/(source.tipSize?.length??(from.L+height(source))))
+  for(const face of [faceOf(fit),fit.back]){
+   if(face?.parts?.length)face.parts=face.parts.map(p=>({...p,size:Math.max(.5,Math.min(7,p.size*ratio))}))
+  }
+ }
  delete fit.lastService
  if(!groups||groups.includes('all')){
   assign(fit,target,['tipSize','otherFit'])
@@ -30,6 +42,11 @@ export function transferDesign(source,target,from,to,groups,exact=false){
    if(group==='ink')delete front.inkFit
    if(group==='color'&&front.sheer===3&&!front.naturalBase)front.sheer=2
   }
+ }
+ // Paint occlusion is tied to stroke IDs on the same nail. A partial
+ // transfer must not retain a hole cut by paint that was not copied.
+ if(groups.includes('seals')!==groups.includes('ink')&&front.seals?.some(s=>s.covers||s.surfaceCut)){
+  front.seals=revealSeals(front.seals)
  }
  // A hidden backup cannot be safely restored onto a different base.
  if(groups.includes('ink')&&!groups.includes('parts'))delete front.artBase

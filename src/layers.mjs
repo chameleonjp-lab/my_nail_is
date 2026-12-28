@@ -120,7 +120,8 @@ function topOptics(bottom,top){
  return {...bottom,...top,ink,field,wet,powders:[...(bottom.powders||[]),...(top.powders||[])]}
 }
 export function overlaySample(old,a){
- if(!old)return a
+ // Keep a sample on an otherwise blank nail independently removable.
+ if(!old)return attachStroke(fork(a),null,{id:key(),name:'見本',stamp:a,opacity:1})
  const out=fork(old)
  out.getContext('2d').drawImage(a,0,0)
  if(out.heightMap)out.heightMap=out.heightMap.slice()
@@ -129,6 +130,45 @@ export function overlaySample(old,a){
  out.progress=a.progress
  delete out.wet;delete out.reserve
  return attachStroke(out,old,{id:key(),name:'見本',stamp:a,opacity:1})
+}
+// Finish edits must not restore the old shadow of a moved or hidden line.
+// Count actual powder coats, skipping generated occlusion masks.
+function rememberFinish(entry,old,next){
+ if(!old||old.ink!==next.ink||old.field!==next.field)return
+ if(old.powders===next.powders&&old.band!==next.band){
+  entry.finishEdit='band'
+  return
+ }
+ const a=old.powders?.filter(q=>q.tool)||[],b=next.powders?.filter(q=>q.tool)||[]
+ if(a.length+1===b.length&&a.every((q,i)=>q===b[i])){
+  entry.finishEdit='add';return
+ }
+ const i=a.findIndex((q,i)=>q!==b[i])
+ if(i<0)return
+ if(a.length===b.length&&a.every((q,j)=>j===i||q===b[j]))entry.finishEdit='retint'
+ else if(a.length===b.length+1&&b.every((q,j)=>q===a[j+(j>=i?1:0)]))entry.finishEdit='remove'
+ if(entry.finishEdit)entry.pigment=i
+}
+function replayEffect(old,p){
+ const {effect,finishEdit,pigment}=p
+ if(!finishEdit)return effect
+ if(!old)return finishEdit==='add'?effect:old
+ if(finishEdit==='band'){
+  const copy={...old}
+  if(effect.band)copy.band=effect.band
+  else delete copy.band
+  return copy
+ }
+ const powders=(old.powders||[]).slice()
+ if(finishEdit==='add')powders.push(effect.powders.at(-1))
+ else{
+  let index=-1
+  const target=powders.findIndex(q=>q.tool&&++index===pigment)
+  if(target<0)return old
+  if(finishEdit==='remove')powders.splice(target,1)
+  else powders[target]=effect.powders.filter(q=>q.tool)[pigment]
+ }
+ return {...old,powders:powders.some(q=>q.tool)?powders:[]}
 }
 export function rebuild(layer,items){
  const stack=layer.strokes,base=stack.base
@@ -143,7 +183,7 @@ export function rebuild(layer,items){
   if(p.hidden)continue
   if(p.patch||p.effect){
    if(p.patch)applyPatch(a,p)
-   if(p.effect)a.optics=p.effect
+   if(p.effect)a.optics=replayEffect(a.optics,p)
    continue
   }
   if(p.stamp){
@@ -167,14 +207,14 @@ export function rebuild(layer,items){
  }
  tmp.width=0
  a.strokes={...stack,items}
- if(layer.progress)a.progress=layer.progress
+ for(const k of ['progress','transfer','adhesive','reserve'])if(layer[k]!=null)a[k]=layer[k]
  return a
 }
 export function recolorStrokes(canvas,from,to){
  if(!canvas?.strokes||to===from)return canvas
  let changed=false
  const items=canvas.strokes.items.map(p=>{
-  if(p.color?.toLowerCase()!==from.toLowerCase()||p.erase||p.locked)return p
+  if(p.color?.toLowerCase()!==from.toLowerCase()||p.erase||p.locked||p.hidden)return p
   changed=true;return {...p,color:to,recolored:true}
  })
  return changed?rebuild(canvas,items):canvas
@@ -216,7 +256,10 @@ export function captureChange(old,next,name='素材'){
   alpha[i]=hit?255:0
  }
  const box=boxOf(alpha),entry={name,id:key()}
- if(next.optics!==old?.optics&&next.optics)entry.effect=next.optics
+ if(next.optics!==old?.optics&&next.optics){
+  entry.effect=next.optics
+  rememberFinish(entry,old?.optics,next.optics)
+ }
  if(box){
   Object.assign(entry,box)
   const {x,y,w,h}=box

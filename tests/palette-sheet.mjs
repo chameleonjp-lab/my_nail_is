@@ -1,6 +1,6 @@
-import {rememberColour,swatchesOf,colourGroups,replaceColours,cropWindow,photoProblem} from '../src/studio-colours.mjs'
+import {rememberColour,swatchesOf,colourGroups,replaceColours,cropWindow,photoProblem,sampleArea} from '../src/studio-colours.mjs'
 import {liftFor,pointShift} from '../src/pointing.mjs'
-import {dimensions,layered,layoutSheet,photoName} from '../src/sheet-layout.mjs'
+import {dimensions,layered,layoutSheet,photoName,cellShades} from '../src/sheet-layout.mjs'
 let count=0
 function check(ok,why){if(!ok)throw Error(why);count++}
 let saved=[]
@@ -12,6 +12,12 @@ check(swatchesOf([...saved,{color:'blue'}]).length===5,'unsupported input')
 for(const scale of [1,2,4,8,16,32])for(const w of [1,40,1800,6500])for(const [u,v] of [[0,0],[1,1],[.5,.8],[-.3,2]]){
  const crop=cropWindow(w,851,scale,u,v)
  check(crop.x>=0&&crop.x+crop.w<=w&&crop.y>=0&&crop.y+crop.h<=851,'crop bounded')
+}
+const exactPixel=sampleArea({x:500,y:40,w:4200,h:1400},.5004,.2,0)
+check(exactPixel.x===2601&&exactPixel.y===320&&exactPixel.w===1&&exactPixel.h===1,'one pixel in original coordinates')
+for(const radius of [0,3,7])for(const x of [0,.5,1])for(const y of [0,.5,1]){
+ const a=sampleArea({x:10,y:20,w:502,h:301},x,y,radius)
+ check(a.x>=10&&a.y>=20&&a.x+a.w<=512&&a.y+a.h<=321&&a.cx>=0&&a.cx<a.w&&a.cy>=0&&a.cy<a.h,'native patch clipped to displayed crop')
 }
 check(photoProblem('text/plain',100)!==photoProblem('image/jpeg',26000000),'different failures')
 check(!photoProblem('image/heic',1800000),'allow HEIC for local decode')
@@ -38,6 +44,16 @@ for(const length of [13,9,8,7,6]){
  check(line.includes('全長 '+length+' mm')&&!line.includes('延長'),'chip length')
 }
 check(dimensions({cap:true,E:6},'オーバル').includes('延長 6 mm'),'extension length')
+const original={strokes:{items:[
+ {hidden:true,color:'#ff0101'},{erase:true,color:'#0101ff'},{locked:true,color:'#ffff00'},{color:'#02aabb'}
+]}}
+const sampleDesign={L:[],R:[{cap:true,layer:original,coat:{kind:1,color:'#002233'}}]}
+const sampleGroups=colourGroups(sampleDesign,[],['親指'])
+check(sampleGroups.length===2&&sampleGroups.filter(x=>!x.readOnly).flatMap(x=>x.colors).join()==='#02aabb','exclude erasers, hidden paint, inactive tint and locked strokes from replacements')
+check(sampleGroups.some(x=>x.readOnly&&x.colors.includes('#ffff00')),'locked strokes remain available for reuse')
+check(layered(original).join()==='手描き #ffff00/#02aabb','ignore hidden and eraser ink on sheet')
+check(!layered({optics:{ink:new Uint8Array([3,2,1,1]),field:new Uint8Array(4)}}).join().includes('光の帯'),'no light band before applying or after resetting magnet')
+check(cellShades({mode:'custom',a:'#abc000',b:'#abc001',marks:{'1:2':'a','1:3':'clear','2:3':'#992244'}})==='#abc000/#992244','only referenced grid colors plus individual cells')
 const names=new Set()
 for(const side of ['R','L'])for(const finger of ['親指','人差し指','中指','薬指','小指'])for(const turn of [-12,0,12])for(let tone=0;tone<6;tone++){
  names.add(photoName({title:'A',id:'first',mode:0,style:4,label:'一本に寄る',side,finger,turn,tone,stamp:1,serial:1}))

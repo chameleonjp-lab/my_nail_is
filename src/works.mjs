@@ -129,18 +129,25 @@ const internal=id=>/^(legacy|marked|before):/.test(id)
 const priorRow=(id,meta,sel,manual=false)=>({id:priorKey(id,manual),v:2,sel,at:Date.now(),
  meta:{name:meta.name,side:meta.side,cursor:meta.cursor,sheetMemo:meta.sheetMemo,swatches:meta.swatches,hues:meta.hues}})
 export function library(idb){
- let base,held=Promise.resolve()
+ let base,held=Promise.resolve(),blocked=false
  const memory={works:new Map(),designs:new Map()}
  const connect=()=>new Promise(ok=>{
   let r,settled=false
-  try{r=(idb??globalThis.indexedDB).open(NAME,1)}catch{ok(null);return}
-  r.onupgradeneeded=()=>LISTS.forEach(n=>r.result.createObjectStore(n,{keyPath:'id'}))
+  // Older releases open version 1 and write whole records unconditionally.
+  // Fence those writers out before committing any revision-aware work.
+  if(blocked){ok(null);return}
+  try{r=(idb??globalThis.indexedDB).open(NAME,2)}catch{ok(null);return}
+  r.onupgradeneeded=()=>{
+   for(const n of LISTS)if(!r.result.objectStoreNames.contains(n))r.result.createObjectStore(n,{keyPath:'id'})
+  }
   r.onsuccess=()=>{
+   blocked=false
    if(settled){r.result.close();return}
    r.result.onversionchange=()=>{r.result.close();base=undefined}
    ok(r.result)
   }
-  r.onerror=r.onblocked=()=>{settled=true;ok(null)}
+  r.onerror=()=>{blocked=false;settled=true;ok(null)}
+  r.onblocked=()=>{blocked=true;settled=true;ok(null)}
  })
  const open=()=>base??=connect()
  // On a synchronous clone error, explicitly abort both writes. IDB otherwise
@@ -195,6 +202,7 @@ export function library(idb){
  }
  return {
   lasting:async()=>!!await open(),
+  blocked:()=>blocked,
   // Only switch out of temporary mode after every unsaved design made it.
   retry:()=>queue(async()=>{
    if(await open())return true
@@ -277,12 +285,14 @@ export function library(idb){
   },
   importMany:(rows,verify=false)=>use(LISTS,'readwrite',s=>putNew(s,rows,verify)),
   // A late thumbnail or view state must never revive a stale design.
-  patch:async(id,change,time,expected)=>{
+  patch:async(id,change,time,expected,pictureSide)=>{
    const fields=await serialMeta(change)
    return use(['works'],'readwrite',async s=>{
     const old=await s('works').get(id)
     if(expected&&!matches(old,expected))throw stale()
     if(!old||time!=null&&old.updated!==time)return false
+    // Switching hands alone does not advance the design's timestamp.
+    if(pictureSide&&(old.side||'R')!==pictureSide)return false
     if('name' in fields&&old.rev||'favorite' in fields)fields.rev=token()
     await s('works').put({...old,...fields})
     return true

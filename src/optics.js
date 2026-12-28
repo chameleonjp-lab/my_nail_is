@@ -12,12 +12,14 @@ const finite=(v,f)=>Number.isFinite(+v)?+v:f
 const lamp={value:0},strobe={value:0}
 const profiles=['original','line','center','veil','arc']
 function bandSettings(p,prior){
- if(p?.profile==='original'||p===null)return undefined
+ if(p===null)return undefined
  if(!profiles.includes(p?.profile))return prior
+ const offset=limit(finite(p.offset,p.profile==='original'?0:prior?.offset??0),-.4,.4)
+ if(p.profile==='original'&&!offset)return undefined
  const width=limit(finite(p.width,prior?.width??1.5),.4,4)
  const strength=limit(finite(p.strength,prior?.strength??1),0,2)
- if(prior?.profile===p.profile&&prior.width===width&&prior.strength===strength)return prior
- return {profile:p.profile,width,strength}
+ if(prior?.profile===p.profile&&prior.width===width&&prior.strength===strength&&(prior.offset??0)===offset)return prior
+ return offset?{profile:p.profile,width,strength,offset}:{profile:p.profile,width,strength}
 }
 const bandUniform=b=>b?[profiles.indexOf(b.profile),b.width,b.strength]:[0,1,1]
 function hasBand(state){
@@ -155,6 +157,7 @@ uniform sampler2D nailInk;
 uniform sampler2D nailField;
 uniform sampler2D nailFacets;
 uniform vec3 nailBand;
+uniform float nailBandOffset;
 uniform float nailLamp;
 uniform float nailFlash;
 vec3 opRand(vec2 cell){
@@ -224,6 +227,9 @@ const beforeClear=`
   if(opKind==1){
    float slope=(opF.b*255.-128.)/127.;
    float q=slope+dot(opAxis,opGlance)*1.02;
+   // Project horizontal travel onto the magnet's local normal. The
+   // signed slope uses the same bounded response as the bar at 2 mm.
+   if(nailBandOffset!=0.)q-=opAxis.x*nailBandOffset/length(vec2(.218,nailBandOffset));
    float dust=smoothstep(.79,1.,opGrit.r+.13*opGrit.g);
    if(nailBand.x<.5){
     float shine=exp(-(8.+27.*opMix)*q*q);
@@ -234,6 +240,7 @@ const beforeClear=`
    }else{
     vec2 tangent=vec2(opAxis.y,-opAxis.x);
     float along=dot((opUV-.5)*vec2(1.,1.75)+.19*opGlance,tangent);
+    along-=nailBandOffset*tangent.x;
     float span=.185,falloff=0.;
     if(nailBand.x==2.){span=.51;falloff=12.*along*along;}
     if(nailBand.x==3.){span=.79;falloff=1.4*along*along;}
@@ -357,18 +364,19 @@ export function applyOptics(material,state,size){
   cover.magFilter=LinearFilter;cover.minFilter=LinearMipmapLinearFilter
   cover.generateMipmaps=true;cover.needsUpdate=true
  }
- const data={state,field,ink,powder,facets,band:{value:bandUniform(state.band)},size:material.userData.powderSize||[]}
+ const data={state,field,ink,powder,facets,band:{value:bandUniform(state.band)},offset:{value:state.band?.offset||0},size:material.userData.powderSize||[]}
  updatePowder(data,state)
  store.set(material,data)
  const prev=material.onBeforeCompile
  const key=material.customProgramCacheKey()
- material.customProgramCacheKey=()=>key+'-optics10'+(cover?'-front':'')
+ material.customProgramCacheKey=()=>key+'-optics11'+(cover?'-front':'')
  material.onBeforeCompile=function(s,r){
   prev.call(this,s,r)
   Object.assign(s.uniforms,{nailInk:{value:ink},nailField:{value:field},nailLamp:lamp,nailFlash:strobe})
   s.uniforms.nailPowder={value:powder}
   s.uniforms.nailFacets={value:facets}
   s.uniforms.nailBand=data.band
+  s.uniforms.nailBandOffset=data.offset
   if(cover)s.uniforms.nailCover={value:cover}
   const covered=cover?beforeLight.replace('float opMix=opF.a;',`
     float opCover=texture2D(nailCover,opUV).r;
@@ -446,6 +454,7 @@ export function syncOptics(material,state){
   d[key].needsUpdate=true
  }
  d.band.value=bandUniform(state?.band)
+ d.offset.value=state?.band?.offset||0
  updatePowder(d,state);d.state=state
 }
 
@@ -469,7 +478,8 @@ function cpu(state,x,y,r,g,b,e){
  let shine=0,mul=1
  if(k===1){
   let z=(f[i+2]-128+(f[i]-128)*du+(f[i+1]-128)*dv)/127
-  if(state.band){
+  const offset=state.band?.offset||0
+  if(state.band&&state.band.profile!=='original'){
    const {profile,width,strength}=state.band
    // Bilinear interpolation avoids stepped highlights at narrow widths.
    const px=limit(x*.25-.375,0,W-1),py=limit(y*.25-.375,0,H-1)
@@ -479,7 +489,8 @@ function cpu(state,x,y,r,g,b,e){
    const ax=(read(0)-128)/127,ay=(read(1)-128)/127
    mix=read(3)/255
    z=(read(2)-128)/127+ax*du+ay*dv
-   const along=(u+.19*du)*ay-(1.75*v+.19*dv)*ax
+   if(offset)z-=ax*offset/Math.sqrt(.218*.218+offset*offset)
+   const along=(u-offset+.19*du)*ay-(1.75*v+.19*dv)*ax
    let span=.185,falloff=0
    if(profile==='center'){span=.51;falloff=12*along*along}
    if(profile==='veil'){span=.79;falloff=1.4*along*along}
@@ -500,7 +511,10 @@ function cpu(state,x,y,r,g,b,e){
    const base=.48+.30*depth
    const channel=(v,t)=>shoulder(v*base+.045*t+shine*(.23+.77*t/255)+spot)
    return [channel(r,a[i]),channel(g,a[i+1]),channel(b,a[i+2])]
-  }else shine=26+mix*Math.exp(-24*z*z)*(105+80*h)
+  }else{
+   if(offset)z-=(f[i]-128)/127*offset/Math.sqrt(.218*.218+offset*offset)
+   shine=26+mix*Math.exp(-24*z*z)*(105+80*h)
+  }
   mul=.68
  }else if(k===3||k===7||k===6){
   let q=(du*du+dv*dv)*(k===7?19:12)+(k===6?(x/75|0)+(y/59|0):0)

@@ -40,6 +40,18 @@ for(const exact of [false,true]){
  const next=transferDesign(source,target,{W:12,L:15},{W:9,L:15},['parts'],exact)
  assert.equal(next.parts[0].size,exact?4:3);assert.equal(next.E,25)
 }
+// Equal widths cannot mask the effect of a shorter receiving nail.
+for(const loose of [false,true])for(const exact of [false,true]){
+ const part={size:4,u:.5,v:.5}
+ const s={cap:true,E:40,parts:[part],back:{parts:[part]}}
+ const t={cap:true,E:5,...loose?{tipSize:{width:12,length:10}}:{}}
+ const spec={W:12,L:10}
+ const copy=transferDesign(s,t,spec,tipSpec(spec,t),['parts','back'],exact)
+ const size=exact?4:loose?0.8:1.2
+ for(const face of [copy,copy.back])assert.ok(Math.abs(face.parts[0].size-size)<1e-8)
+ assert.equal(copy.E,5)
+ assert.equal(part.size,4)
+}
 const mark=createCanvas(512,896)
 for(const direction of ['left','right','even','root']){
  const coat={direction,fade:.72,count:120,seed:72,mix:.4}

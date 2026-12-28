@@ -28,13 +28,10 @@ export function editedNail(s,ch,back,matchPreset){
 
 export function toFit(source,spec,loose,stored,restore){
  const {otherFit,...s}=source
- let next
- if(otherFit&&!!otherFit.tipSize===loose)next=restore(otherFit)
- else if(loose)next={...s,cap:true,file:null,pinch:null,round:0,tipSize:{width:+spec.W.toFixed(1),length:+(spec.L+s.E).toFixed(1),round:40}}
- else{
-  const {tipSize,inkFit,...body}=s
-  next={...body,cap:true,file:null,pinch:null,smile:null}
- }
+ if(otherFit&&!!otherFit.tipSize===loose)return {...restore(otherFit),otherFit:stored(s)}
+ // No existing counterpart. Copying artwork is a separate, confirmed action.
+ const next={j:5,E:7,col:2,art:0,cap:true}
+ if(loose)next.tipSize={width:+spec.W.toFixed(1),length:+(spec.L+s.E).toFixed(1),round:40}
  return {...next,otherFit:stored(s)}
 }
 

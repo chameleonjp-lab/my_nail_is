@@ -799,7 +799,7 @@ body:not([data-page=make]) #directRescue{display:none!important}
 .archiveCanvas canvas[hidden],.archiveTools [hidden],#directRescue[hidden],#worksList .work[hidden]{display:none!important}
 #discardWork{color:#9c2536;background:none}
 #archiveRestore,#archiveRetry{background:#8a3557;color:white}
-@media(max-width:365px){#saved[data-status=saved]::before{content:""}#workTitle small{font-size:.68rem}.archiveTools input{flex-basis:124px}}
+@media(max-width:365px){#saved[data-status=saved]::before{content:""}.archiveTools input{flex-basis:124px}}
 /* Keep creative adjustments local to each workbench. */
 .ar-block {margin:8px 0;padding:6px 10px;background:#faf5f6;border:1px solid #e8d9dd;border-radius:14px;color:#542e41;font-size:.87rem}
 .ar-block summary {padding:8px 0;cursor:pointer;font-weight:600}
@@ -892,3 +892,27 @@ body:not([data-page=make]) #directRescue{display:none!important}
 .pieceFlags input{width:20px;height:20px;accent-color:#8a3557;flex:none}
 .pieceFlags label:has(select){white-space:nowrap;margin-block:4px}
 #pieceNotice{font-size:.88rem;line-height:1.45}
+
+/* Reserve space for three working rows below the finger and scope controls. */
+@media(max-width:800px),(max-height:540px){
+ main:not(.full) #top{padding-block:3px;margin-bottom:0}
+ main:not(.full) #editScope{margin-top:2px}
+ main:not(.full) #top:has(:is(#referenceDock,#brushShortcuts):not([hidden])){position:static}
+ main:not(.full) #style:not([hidden]):has(#tipControls[hidden]):has(#tipFit:not([hidden])){display:flex;flex-direction:column}
+ main:not(.full) #style:has(#tipControls[hidden]):has(#tipFit:not([hidden])) #config:not([hidden]){display:contents}
+ main:not(.full) #style :is(#mixed,#wear,#naturalNote,#shapes){order:-1}
+ main:not(.full) #style #shapes{margin-top:5px}
+ main:not(.full) #style #paint:not([hidden]){display:flex;flex-direction:column;margin-top:0}
+ main:not(.full) #paint>:is(#colorRow,#finishes,#secondRow,#patternPanel+h2,#surface){order:-1}
+ main:not(.full) #colorRow{margin-bottom:3px}
+ main:not(.full) #paint #patternPanel+h2{margin:2px 0}
+ main:not(.full) #surface{margin-top:0}
+ main:not(.full) #artPanel #artKinds{margin-bottom:3px}
+}
+@media(max-width:599px) and (min-height:601px) and (max-height:810px){
+ main:not(.full) #stage:not(.zoomRoom){flex-basis:clamp(280px,calc(100dvh - 395px - env(safe-area-inset-bottom)),50dvh)}
+ main:not(.full):has(#studio:not([hidden])) #stage:not(.zoomRoom) #sides{left:71px}
+ /* Keep enough space between adjacent fingertips while choosing from the full hand. */
+ main:not(.full):has(#studio:not([hidden])) #stage:has(#viewbar button:nth-child(5).on){flex-basis:50dvh}
+ main:not(.full) #stage:has(#viewbar button:nth-child(5).on) #float{top:3px}
+}

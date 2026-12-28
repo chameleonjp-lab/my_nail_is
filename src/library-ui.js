@@ -138,7 +138,7 @@ export function libraryUI({$,make,studio,lib,newId,list,here,records,picked}){
  const note=(lasting,works)=>{
   retry.hidden=lasting
   $('worksWarn').textContent=lasting?'作品はこのブラウザに保存されます':'閉じると消えます'
-  $('worksWhy').textContent=lasting?'データを消すと作品も消えます。残したい作品はファイルに書き出してください。':'一時的に保管しています。閉じる前に作品を書き出してください。'
+  $('worksWhy').textContent=lasting?'データを消すと作品も消えます。残したい作品はファイルに書き出してください。':lib.blocked()?'古い画面で保存を終えてから、そのタブを閉じて「再読み込み」を押してください。今の画面は閉じず、必要な作品を書き出してください。':'一時的に保管しています。閉じる前に作品を書き出してください。'
   $('worksHow').textContent=works.length?'「⋯」から1点ずつ、または一覧からまとめて保存できます。':'写真と、続きから作れる作品ファイルを別々に保存できます。'
   all.hidden=!works.length;filter()
  }

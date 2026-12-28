@@ -26,21 +26,18 @@ jobs:
           film=os.environ['FILM']
           it=ff.read_frames('dist/'+film+'.mp4',output_params=['-s','360x756'])
           print(next(it))
-          refs={}
           def put(im,name):
-           b=io.BytesIO();im.save(b,format='JPEG',quality=85);print('SHOT',name,base64.b64encode(b.getvalue()).decode())
-          frames=[]
+           b=io.BytesIO();im.save(b,format='JPEG',quality=88);print('SHOT',name,base64.b64encode(b.getvalue()).decode())
+          ref=None
           for i,frame in enumerate(it):
+           if film=='guide' and not 90<=i<=185:continue
+           if film=='technique' and not (63<=i<=235 or 646<=i<=870 or 935<=i<=1190 or 1690<=i<=2030 or 2350<=i<=2455 or 2710<=i<=2870): continue
            img=Image.frombytes('RGB',(360,756),frame)
-           if i in ([104,135] if film=='guide' else [219,1710,2130,2390,4260]): put(img,str(i))
-           roi=img.crop((0,536,360,663))
-           a=np.asarray(roi.convert('L'),np.int16)
-           if i%3==0 and all(np.mean(np.abs(a-b)>27)>0.072 for b in refs.values()):
-            refs[i]=a;frames.append((i,roi))
-          print('STATES',list(refs))
-          for k in range(0,len(frames),18):
-           im=Image.new('RGB',(720,9*145))
-           for n,(idx,roi) in enumerate(frames[k:k+18]):
-            x=n%2*360;y=n//2*145;ImageDraw.Draw(im).text((x,y),str(idx));im.paste(roi,(x,y+16))
-           put(im,'tiles'+str(k))
+           if i in [104,148,663,675,694,711,742,804,956,970,1005,1150,1727,1740,1930,2398,2740,2754,2849]:put(img,str(i))
+           a=np.asarray(img.convert('L'),np.int16)
+           cells=[a[612:647,210:],a[540:552,50:200],a[555:569,50:235],a[635:670,62:250],a[20:50,65:210],a[658:690,0:360],a[575:616,200:]]
+           delta=[round(100*np.mean(np.abs(c-r)>36),1) for c,r in zip(cells,ref)] if ref is not None else [100]
+           if max(delta)>4 or i in [100,101,102,103,104]:
+            print('D',i,delta);ref=cells
+          
           PY

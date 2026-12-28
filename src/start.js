@@ -2742,7 +2742,7 @@ async function openWork(key){
    if(my!==visit)return
    if(!!saved!==!!row)throw Error('作品の記録が一致しません')
    if(saved&&![1,2].includes(saved.v))throw Error('作品の保存形式に対応していません')
-   if(saved){next=adopt(await unpack(saved.sel,toCanvas));m=row}
+   if(saved){next=adopt(await unpack(saved.sel,toCanvas,true));m=row}
    else if(!prepared.has(key)){alert('この作品は削除されたか、別のブラウザで作られました。');pageUI.go('');return}
   }
  }catch(e){

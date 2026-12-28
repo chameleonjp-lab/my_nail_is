@@ -2,7 +2,7 @@
 // opening the list never has to read every painted layer.
 const NAME='nail-studio',LISTS=['works','designs']
 const isPlain=v=>Object.getPrototypeOf(v)===Object.prototype||Object.getPrototypeOf(v)===null
-const packed=new WeakMap()
+const packed=new WeakMap(),originalPixels=new WeakMap()
 // Relief and light maps are mostly flat, so they shrink to a fraction in size.
 const types={Uint8Array,Uint8ClampedArray,Uint16Array,Float32Array}
 // Feed the typed array directly. A temporary Blob stream can be cancelled
@@ -42,7 +42,9 @@ export function pack(value,image){
     for(const key of Object.keys(v))if(key!=='mask')props[key]=await walk(v[key])
     // Some WebKit stores accept binary arrays but reject Blob/File at commit.
     // Keep the same encoded PNG and rebuild the Blob when opening a work.
-    const pixels=await schedule(async()=>bytes(await image(v)))
+    // Reopening a canvas in WebKit and encoding it again can change pixels
+    // along a translucent edge. Painting always creates a new canvas.
+    const pixels=originalPixels.get(v)??await schedule(async()=>bytes(await image(v)))
     return {$canvas:pixels,w:v.width,h:v.height,props}
    })())
    const job=packed.get(v)
@@ -57,7 +59,7 @@ export function pack(value,image){
  }
  return walk(value)
 }
-export function unpack(value,canvas){
+export function unpack(value,canvas,keepPixels=false){
  const seen=new Map(),schedule=imageQueue()
  async function walk(v){
   if(!v||typeof v!=='object'||ArrayBuffer.isView(v))return v
@@ -68,6 +70,7 @@ export function unpack(value,canvas){
    if(v.$canvas){
     const el=await schedule(()=>canvas(picture(v.$canvas,'image/png'),v.w,v.h))
     for(const [key,item] of Object.entries(v.props))if(item!==undefined)el[key]=await walk(item)
+    if(keepPixels&&v.$canvas instanceof Uint8Array)originalPixels.set(el,v.$canvas)
     return el
    }
    const out={}

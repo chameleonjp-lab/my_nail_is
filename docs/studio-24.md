@@ -59,6 +59,7 @@ node tests/selection-screen.mjs
 node tests/palette-screen.mjs
 node tests/preview-screen.mjs
 node tests/examples-screen.mjs
+node tests/layers-screen.mjs
 node tests/reopen-screen.mjs
 node tests/collection-screen.mjs --webkit
 node tests/lifetime-screen.mjs --webkit

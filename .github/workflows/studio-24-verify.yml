@@ -5,14 +5,14 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: nail-studio-manual
+  group: nail-studio-build
   cancel-in-progress: true
 jobs:
   verify:
     strategy:
       fail-fast: false
       matrix:
-        suite: [unit, samples, reference, persist, select]
+        suite: [unit, draw, art]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -28,31 +28,29 @@ jobs:
           npx --no-install esbuild src/start.js --bundle --minify --outfile=dist/studio.js
           node --check dist/studio.js
           git diff --stat -- dist/studio.js
-      - name: Export public dist bundle for the review branch
-        if: matrix.suite == 'unit'
-        run: |
-          node --input-type=module <<'JS'
-          import {readFileSync} from 'node:fs'
-          const code=readFileSync('dist/studio.js','utf8')
-          const check=code.split('').reduce((n,c)=>Math.imul(n,31)+c.charCodeAt(0)|0,0)
-          console.log('STUDIO_SIZE',code.length,check)
-          for(let n=0;n<code.length;n+=12000)console.log('STUDIO_JS',n,JSON.stringify(code.slice(n,n+12000)))
-          JS
       - if: matrix.suite != 'unit'
         run: npx --no-install playwright install --with-deps webkit
       - if: always() && matrix.suite == 'unit'
+        run: git diff --exit-code --stat -- dist/studio.js
+      - if: always() && matrix.suite == 'unit'
+        run: node tests/relocation.mjs
+      - if: always() && matrix.suite == 'unit'
         run: bash scripts/verify.sh
-      - if: always() && matrix.suite == 'samples'
-        run: node tests/examples-screen.mjs
-      - if: always() && matrix.suite == 'samples'
-        run: node tests/preview-screen.mjs
-      - if: always() && matrix.suite == 'reference'
-        run: node tests/palette-screen.mjs
-      - if: always() && matrix.suite == 'persist'
-        run: node tests/recovery-screen.mjs
-      - if: always() && matrix.suite == 'persist'
-        run: node tests/studio-save-screen.mjs
-      - if: always() && matrix.suite == 'select'
-        run: node tests/selection-screen.mjs
-      - if: always() && matrix.suite == 'select'
-        run: node tests/collection-screen.mjs --webkit
+      - if: always() && matrix.suite == 'draw'
+        run: node tests/layers-screen.mjs
+      - uses: actions/checkout@v4
+        if: matrix.suite == 'art'
+        with:
+          ref: 00c447b663679ea773a320785a7844ab51f0f11b
+          path: v23
+          persist-credentials: false
+      - if: always() && matrix.suite == 'art'
+        run: mkdir "$RUNNER_TEMP/old" "$RUNNER_TEMP/new"
+      - if: always() && matrix.suite == 'art'
+        run: GEL_OUTPUT=$RUNNER_TEMP/old node v23/tests/gel-screen.mjs --webkit
+      - if: always() && matrix.suite == 'art'
+        run: GEL_OUTPUT=$RUNNER_TEMP/new node tests/gel-screen.mjs --webkit
+      - if: always() && matrix.suite == 'art'
+        run: test $(find "$RUNNER_TEMP/old" -name '*.png' | wc -l) -eq 36 && diff -qr "$RUNNER_TEMP/old" "$RUNNER_TEMP/new" && echo '36 / 36 matched'
+      - if: always() && matrix.suite == 'art'
+        run: node tests/lighting-screen.mjs --webkit

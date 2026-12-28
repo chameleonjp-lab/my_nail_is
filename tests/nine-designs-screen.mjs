@@ -165,10 +165,10 @@ async function scenario(page,index,{key,focus,name}){
    assert.equal(n.light.profile,'arc')
    await tab(4);await tap('#artShelf .free')
    await expand('#materialFinish')
-   await at('#shineShape').selectOption('line');await tap('#shineApply')
-   n.light.profile='line'
+   await input('#shineOffset','16');await tap('#shineApply')
+   n.light.offset=.16
    await output('#tones button:nth-child(6)',1200)
-   description='Light profile changed, striped background exported, clear boundary settings preserved'
+   description='Only the light position changed, striped background exported, clear boundary settings preserved'
    break
   case 'flower':{
    const flower=n.parts[0]

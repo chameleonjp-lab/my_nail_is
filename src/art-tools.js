@@ -167,10 +167,10 @@ export function finishDesk({work,save,commit,busy}){
   '<div id="grainControls">'+row('<select id="grainIndex" aria-label="粒の層"></select><label>主色 <input type="color" id="grainMain"></label><label>副色 <input type="color" id="grainAccent"></label>')+
    range('grainDiameter','粒の直径',6,120)+range('grainCount','粒の数',1,3000)+button('grainApply','この粒だけ変更')+'</div>'+
    '<div id="shineControls">'+row('<select id="shineShape" aria-label="光の形"><option value="original">元の光</option><option value="line">ライン</option><option value="center">中央</option><option value="veil">ベール</option><option value="arc">アーチ</option></select>')+
-   range('shineWidth','光の幅',40,400)+range('shinePower','光の強さ',0,200)+button('shineApply','光だけ変更')+'</div>')
+   range('shineOffset','光の位置',-40,40)+range('shineWidth','光の幅',40,400)+range('shinePower','光の強さ',0,200)+button('shineApply','光だけ変更')+'</div>')
  const layers=()=>work().layer?.optics?.powders||[]
  let last,chosen=0
- const meta=[['grainDiameter',100,' mm'],['grainCount',1,'粒'],['shineWidth',1,'%'],['shinePower',1,'%']]
+ const meta=[['grainDiameter',100,' mm'],['grainCount',1,'粒'],['shineOffset',1,'%'],['shineWidth',1,'%'],['shinePower',1,'%']]
  for(const [id,f,unit] of meta){
   const el=$(id);el.oninput=()=>el.nextElementSibling.textContent=(+el.value/f)+unit
  }
@@ -181,6 +181,7 @@ export function finishDesk({work,save,commit,busy}){
    $('grainCount').value=p.count;$('grainDiameter').value=Math.round(100*p.diameter)
   }
   $('shineShape').value=band?.profile||'original'
+  $('shineOffset').value=Math.round(100*(band?.offset??0))
   $('shineWidth').value=Math.round(100*(band?.width??1.5))
   $('shinePower').value=Math.round(100*(band?.strength??1))
   for(const [id] of meta)$(id).oninput()
@@ -200,7 +201,15 @@ export function finishDesk({work,save,commit,busy}){
   if(q.color===color&&q.color2===color2&&q.diameter===diameter&&q.count===count)return
   apply('changePowder',{tool:q.tool,color,color2,index:chosen,powder:{diameter,count}})
  })
- bind('shineApply',()=>apply('band',{band:{profile:$('shineShape').value,width:+$('shineWidth').value/100,strength:+$('shinePower').value/100}}))
+ $('shineShape').onchange=()=>{
+  if($('shineShape').value==='original'){$('shineOffset').value=0;$('shineOffset').oninput()}
+ }
+ bind('shineApply',()=>{
+  const before=work().layer?.optics?.band
+  const read=(id,prior)=>+$(id).value===Math.round(100*prior)?prior:+$(id).value/100
+  apply('band',{band:{profile:$('shineShape').value,offset:+$('shineOffset').value/100,
+   width:read('shineWidth',before?.width),strength:read('shinePower',before?.strength)}})
+ })
  for(const id of ['shineWidth','shinePower'])$(id).addEventListener('input',()=>{if($('shineShape').value==='original')$('shineShape').value='line'})
  return show=>{
   if(!show){last=null;box.hidden=true;return}

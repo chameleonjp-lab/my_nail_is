@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {pack,unpack} from '../src/works.mjs'
 import {MeshPhysicalMaterial,Texture,ShaderLib} from 'three'
 import {optical,applyOptics,syncOptics,lighting} from '../src/optics.js'
 const base=optical(null,'coat',{kind:'magnet',color:'#e51193'})
@@ -90,6 +91,37 @@ assert.deepEqual(optical(wet,'reset'),base)
 assert.deepEqual(set(locked,{profile:'original'}),fix)
 assert.deepEqual(set(locked,{...band,width:0,strength:10}).band,{profile:'line',width:.4,strength:2})
 assert.equal(set(locked,band),locked)
+// The clear French sample must allow sideways motion on a cured nail
+// without repainting the base, changing strength or rerunning the magnet.
+const glassBase=optical(null,'coat',{kind:'magnet',color:'#9dd4bf'})
+const glass=optical(optical(glassBase,'magnet',{x:245,y:410,angle:58,distance:2}),'cure')
+const settings={profile:'arc',width:1.62,strength:.97}
+const rest=set(glass,settings),left=set(rest,{...settings,offset:-.16}),right=set(rest,{...settings,offset:.16})
+assert.equal(right.ink,rest.ink)
+assert.equal(right.field,rest.field)
+assert.equal(right.wet,0)
+assert.equal(set(right,right.band),right)
+assert.deepEqual(set(right,{...settings,offset:0}),rest)
+assert.deepEqual(set(rest,{...settings,offset:2}).band,{...settings,offset:.4})
+assert.deepEqual(set(rest,{...settings,offset:-2}).band,{...settings,offset:-.4})
+assert.deepEqual(await unpack(await pack(right)),right)
+assert.deepEqual(set(set(glass,{profile:'original',offset:.2}),{profile:'original'}),glass)
+function horizontalCentre(state){
+ syncOptics(m,state)
+ assert.equal(sh.uniforms.nailBandOffset.value,state.band.offset||0)
+ let sum=0,weight=0
+ for(let y=340;y<540;y+=6)for(let x=25;x<490;x+=3){
+  const glow=Math.max(0,m.userData.opticalCPU(x,y,65,94,98,e)[0]-75)
+  weight+=glow;sum+=x*glow
+ }
+ assert(weight>0)
+ return sum/weight
+}
+const centre=horizontalCentre(rest)
+assert(horizontalCentre(left)<centre-25)
+assert(horizontalCentre(right)>centre+25)
+assert.equal(horizontalCentre(rest),centre)
+assert(sh.fragmentShader.includes('opAxis.x*nailBandOffset'))
 const energy=(profile,width,strength)=>{
  const next=set(fix,{profile,width,strength})
  assert.equal(next.field,fix.field)

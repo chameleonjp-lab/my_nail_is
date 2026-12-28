@@ -72,6 +72,30 @@ async function session(size,job){
 const phone=[390,664],small=[320,500],side=[750,330]
 const looks=o=>o.ask("JSON.stringify([...sel.R,...sel.L].map(s=>[s.j,s.col,s.E,!!s.layer,(s.parts||[]).map(p=>p.kind)]))")
 const parts={
+ gestures:[[[402,874],async o=>{
+  await o.make();await o.tab(3)
+  await o.draw([.3,.3],[.7,.3]);await o.draw([.3,.6],[.7,.6])
+  const cdp=await o.p.context().newCDPSession(o.p)
+  const box=await o.p.locator('#stage').boundingBox()
+  const send=(type,count,spread=42)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:Array.from({length:count},(_,i)=>({id:i+1,x:box.x+box.width/2+(i-.5)*spread,y:box.y+box.height*.52}))})
+  const check=async(label,n,m)=>{
+   const state=await o.ask('[history.length,future.length]')
+   o.check('06 '+label,state[0]===n&&state[1]===m,state)
+  }
+  await check('準備',2,0)
+  for(const [d,cancel] of [[3,false],[14,false],[5,true]]){
+   await send('touchStart',2);await send('touchMove',2,42+d)
+   await send(cancel?'touchCancel':'touchEnd',0);await o.wait(280)
+   await check('拡大と中断 '+d,2,0)
+  }
+  await send('touchStart',2);await o.p.evaluate(()=>window.dispatchEvent(new Event('blur')))
+  await send('touchEnd',0);await o.wait(280)
+  await check('他画面へ切り替え',2,0)
+  for(const n of [2,3]){
+   await send('touchStart',n);await send('touchEnd',0);await o.wait(350)
+   await check(n+'本指タップ',n-1,3-n)
+  }
+ }]],
  precision:[[[402,874],async o=>{
   await o.make();await o.tab(3);await o.kid('tools',3)
   await o.tap('#workbench summary');await o.tap('#showLoupe')

@@ -32,7 +32,7 @@ layer.wet.rgba[2]=95
 layer.heightMap=new Uint16Array(256*448);layer.heightMap[3]=355
 layer.reserve=mask
 ink.set([9,28,47,129]);field.set([201,143,99,72])
-layer.optics={ink,field,wet:1,powders:[{seed:71,direction:'left',mask,tool:'glitter'},{cut:mask}]}
+layer.optics={ink,field,wet:1,band:{profile:'arc',width:1.62,strength:.97,offset:.16},powders:[{seed:71,direction:'left',mask,tool:'glitter'},{cut:mask}]}
 layer.adhesive={x:55,y:510,rx:2}
 const source={art:4,layer,cap:true,j:6,E:9,file:Float32Array.of(1,4,7),pinch:{left:10,right:25},tipSize:{width:14,length:20},band:{ink:'tip',dots:true,tilt:5,curve:[5,8,14,20,21,24,25],stripe:[32,35,36,42,46,47,48]},
  gradient:{angle:33,stops:[{color:'#abc123'}],flow:{x:21,y:39,twist:35}},
@@ -63,6 +63,8 @@ for(let i=0;i<=100;i++){
  close(depthAt(out.band,i/100),depthAt(source.band,1-i/100))
  close(lowerAt(out.band,i/100),lowerAt(source.band,1-i/100))
 }
+assert.equal(a.optics.band.offset,-.16)
+assert.equal(layer.optics.band.offset,.16)
 assert.equal(a.optics.powders[0].direction,'right')
 assert.equal(a.optics.powders[0].mirrorX,true)
 assert.equal(a.optics.powders[0].seed,71)

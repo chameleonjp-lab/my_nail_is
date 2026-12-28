@@ -37,16 +37,24 @@ export function atelier(api){
  // What went wrong is also shown beside the nail, where the eyes are.
  const fail=t=>{msg(t);api.note(t)}
  const powder=powderDesk({free:()=>!id(),tool,nail,params,commit:store,sync:api.sync,fail})
- const bandRead=()=>({profile:$('bandProfile').value,width:val('bandWidth')/100,strength:val('bandStrength')/100})
+ $('bandWidth').parentElement.insertAdjacentHTML('beforebegin','<div class="line"><label for="bandOffset">帯の位置</label><input id="bandOffset" type="range" min="-40" max="40" value="0"><output for="bandOffset"></output></div>')
+ function bandRead(){
+  // A 5% slider may round the sample's precise width or power. Preserve
+  // both when the user only slides the band sideways.
+  const read=(key,prior)=>val(key)===Math.round(100*prior/5)*5?prior:val(key)/100
+  return {profile:$('bandProfile').value,offset:val('bandOffset')/100,
+   width:read('bandWidth',shownBand?.width),strength:read('bandStrength',shownBand?.strength)}
+ }
  let bandKey,shownBand
  function bandLabels(){
-  for(const key of ['bandWidth','bandStrength'])$(key).nextElementSibling.textContent=val(key)+'%'
+  for(const key of ['bandOffset','bandWidth','bandStrength'])$(key).nextElementSibling.textContent=val(key)+'%'
  }
  function showBand(){
   const band=nail().layer?.optics?.band
   if(bandKey!==api.key()||shownBand!==band){
    bandKey=api.key();shownBand=band
    $('bandProfile').value=band?.profile||'original'
+   $('bandOffset').value=Math.round(100*(band?.offset??0))
    $('bandWidth').value=Math.round(100*(band?.width??1.5))
    $('bandStrength').value=Math.round(100*(band?.strength??1))
   }
@@ -56,9 +64,13 @@ export function atelier(api){
   if($('bandProfile').value==='original')$('bandProfile').value='line'
   bandLabels()
  }
+ $('bandOffset').oninput=bandLabels
+ $('bandProfile').onchange=()=>{
+  if($('bandProfile').value==='original'){$('bandOffset').value=0;bandLabels()}
+ }
  function applyBand(reset){
   if(id()||tool()!=='magnet')return
-  if(reset){$('bandProfile').value='original';$('bandWidth').value=150;$('bandStrength').value=100;bandLabels()}
+  if(reset){$('bandProfile').value='original';$('bandOffset').value=0;$('bandWidth').value=150;$('bandStrength').value=100;bandLabels()}
   const next=operate(nail().layer,'band',{band:bandRead()})
   if(!next){fail(nail().layer?.optics?.band||$('bandProfile').value==='original'?'すでに同じ設定です。':'まず磁石を爪に当ててください。');return}
   delete next.progress

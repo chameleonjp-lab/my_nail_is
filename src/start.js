@@ -175,11 +175,12 @@ async function load(s){
  let root=model.scene,skin=root.getObjectByName(s+'_Skin'),nails=spec.map(p=>root.getObjectByName(s+'_Nail_'+p.name));
  let mixer=new T.AnimationMixer(root),act=mixer.clipAction(model.animations[0]);act.play();
  skin.material.roughness=.71;skin.material.color.setRGB(1,.94,.95);skin.material.envMapIntensity=.37;
- let h=hands[s]={root,skin,nails,spec,mixer,caps:[],s};space.add(root);root.visible=false;
+ let h={root,skin,nails,spec,mixer,caps:[],s};root.visible=false;
  h.photo=photoRig(root,spec,s)
  spec.forEach(p=>{let far;reach.set(p,x=>(far??=outline(skin.geometry.attributes.position,skin.geometry.attributes.skinIndex,(h.baseGeom||skin.geometry).index.array,p))(x))})
  nails.forEach((n,i)=>{n.userData.f=i;n.material.roughness=.33;addWire(n)});
- addWire(skin);return h})
+ addWire(skin);space.add(root);hands[s]=h;return h
+ }).catch(error=>{delete cache[s];throw error})
  const hand=await cache[s]
  // The photo of a saved work supplies its own nails. Never restore the
  // editor's textures just because a list thumbnail needs a hand model.
@@ -603,15 +604,31 @@ let seq=0;
 function loadingEditor(busy){
  const main=document.querySelector('main')
  main.setAttribute('aria-busy',String(busy))
- for(const node of [...main.children,$('workTitle'),$('more'),$('moreToggle')])node.inert=busy
+ for(const node of [...main.children,$('workTitle'),$('more'),$('moreToggle'),$('openShoot')])node.inert=busy
+ if(busy)$('load').lastChild.textContent='モデルを準備中'
  $('load').hidden=!busy
 }
-async function changeSide(s){
- let my=++seq;loadingEditor(true)
- try{await load(s);if(my!==seq)return;side=s;wake();
+function loadFailed(error){
+ console.warn(error)
+ $('load').lastChild.textContent='読み込めませんでした。戻って開き直してください。'
+}
+async function changeSide(s,onLoaded){
+ const my=++seq,at=visit
+ loadingEditor(true)
+ try{await load(s)}
+ catch(error){
+  if(my!==seq||at!==visit)return
+  if(onLoaded&&getHand()){
+   loadingEditor(false)
+   note('手を切り替えられませんでした。もう一度お試しください。')
+  }else loadFailed(error)
+  return false
+ }
+ if(my!==seq||at!==visit)return
+ try{onLoaded?.();side=s;wake();
   // The bare hand stays covered while a saved work is still being read.
   show();if(opening!==visit)loadingEditor(false);return true}
- catch(error){if(my!==seq)return;console.error(error);$('load').textContent='読み込めませんでした。再読み込みしてください。'}
+ catch(error){loadFailed(error);return false}
 }
 let nailGroup=null
 const nailOf=key=>sel[key[0]][+key[1]],groupActive=()=>nailGroup&&mode===0&&room==='make'
@@ -790,7 +807,16 @@ function chooseFinger(k){
  show(far||mode!==was)
 }
 click('tabs',openTab)
-click('lr',k=>{const target=k?'L':'R';if(nailGroup){const next=nailGroup.find(t=>t[0]===target);if(next)id=+next[1];else nailGroup=null}merging='';if(mode===1&&current().tipSize)mode=0;bend=want=0;Object.values(hands).forEach(h=>h.mixer.setTime(0));changeSide(k?'L':'R')});click('wear',i=>update({cap:!!i}));click('finishes',art=>update({art}));
+click('lr',k=>{
+ const target=k?'L':'R'
+ // Keep the selection and pose intact until the other model is available.
+ return changeSide(target,()=>{
+  if(nailGroup){const next=nailGroup.find(t=>t[0]===target);if(next)id=+next[1];else nailGroup=null}
+  merging='';if(mode===1&&current().tipSize)mode=0
+  bend=want=0;Object.values(hands).forEach(h=>h.mixer.setTime(0))
+ })
+})
+click('wear',i=>update({cap:!!i}));click('finishes',art=>update({art}));
 click('lengthChoices',i=>update({E:[7,15,25,40][i]}))
 $('len').oninput=e=>update({E:+e.target.value},'length');$('len').onchange=()=>merging='';
 // Save the other fit in the same format as a saved design. Never nest backups.
@@ -2648,6 +2674,8 @@ function saveWork(){
  return writing
 }
 async function flushWork(){
+ // The previous cursor is authoritative until all selected hands are ready.
+ if(opening===visit)return true
  let ok=await saveWork()
  if(!ok||unsaved||!savedVersion||room!=='make')return ok
  const point=editorPoint(),m=meta
@@ -2756,7 +2784,14 @@ async function putDesign(next,{side:hand='R',id:nail=1,all:group=false,mode:m=0}
  if(!await changeSide(hand))return false
  if(at===visit&&getHand()){
   if(typeof restoreNailGroup==='function')restoreNailGroup(point?.group||null)
-  if(nailGroup){sync();await Promise.all([...new Set(nailGroup.map(k=>k[0]))].map(load));if(at!==visit)return;sync()}
+  if(nailGroup){
+   const request=seq
+   sync()
+   try{await Promise.all([...new Set(nailGroup.map(k=>k[0]))].map(load))}
+   catch(error){if(at===visit&&request===seq)loadFailed(error);return false}
+   if(at!==visit||request!==seq)return false
+   sync()
+  }
   if(point){zoom=point.zoom;size()}
  }
  if(at===visit&&hand==='L'&&!hands.R)load('R').catch(console.error)

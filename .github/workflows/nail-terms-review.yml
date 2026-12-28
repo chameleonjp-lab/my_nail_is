@@ -8,6 +8,7 @@ jobs:
   media:
     runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
         film: [guide, technique]
     steps:
@@ -22,7 +23,7 @@ jobs:
           from PIL import Image
           film='${{matrix.film}}'
           path='dist/'+film+'.mp4'
-          it=ff.read_frames(path,size=(300,530))
+          it=ff.read_frames(path,output_params=['-s','300x530'])
           print(next(it))
           times=[float(x) for x in re.findall(r"\[([\d.]+),'",open('src/film-controls.js').read().split(film+'Film:[')[1].split('\n ]')[0])]
           at=[int(20*t)+14 for t in times]

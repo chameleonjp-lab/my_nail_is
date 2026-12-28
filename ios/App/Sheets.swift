@@ -74,6 +74,10 @@ struct StudioInfo: View {
                 Section("保存できないとき") {
                     Text("端末の空き容量をご確認ください。写真の追加を許可していない場合は、撮影画面の「共有」からファイルにも保存できます。写真に書き出すと、後から編集するための情報は含まれません。")
                 }
+                Section("お問い合わせ") {
+                    Text("不具合を報告する前に、個人情報や作品の写真が入っていないかご確認ください。GitHubへの投稿は一般に公開されます。")
+                    Link("開発者に不具合を報告する", destination: URL(string: "https://github.com/chameleonjp-lab/nail_art/issues/new")!)
+                }
                 Section("ライセンス") {
                     NavigationLink("Three.js") {
                         ScrollView { Text(license).font(.footnote).textSelection(.enabled).padding() }

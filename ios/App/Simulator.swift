@@ -3,6 +3,12 @@ import WebKit
 import UIKit
 
 @MainActor enum SimulatorCheck {
+    static func diagnostic(_ event: String) {
+        let args = ProcessInfo.processInfo.arguments
+        guard let index = args.firstIndex(of: "-StudioTest"), index+1 < args.count, ["create","reopen"].contains(args[index+1]) else { return }
+        let path = URL.documentsDirectory.appendingPathComponent("progress-" + args[index+1] + ".txt")
+        try? event.write(to: path, atomically: true, encoding: .utf8)
+    }
     static func run(in web: WKWebView) {
         let args = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(of: "-StudioTest"), i + 1 < args.count else { return }
@@ -13,6 +19,7 @@ import UIKit
             try? message.write(to: result, atomically: true, encoding: .utf8)
         }
         write("Testing \(mode)")
+        diagnostic("didFinish")
         do {
             guard StudioFiles.range("bytes=-3", count: 7) == 4..<7,
                   StudioFiles.range("bytes=1-20", count: 7) == 1..<7,
@@ -38,6 +45,7 @@ import UIKit
             if mode == "reopen" { try book.put(chip, keep: false) }
         } catch { return write("FAIL native \(error)") }
 
+        diagnostic("native data checks passed")
         let script = #"""
         const $ = id => document.getElementById(id)
         const wait = async (label, fn) => {
@@ -94,11 +102,23 @@ import UIKit
         const png=await new Promise(r=>{ const f=new FileReader; f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(blob) })
         return {png,mode,draw:canvas.getContext('webgl2')?'WebGL2':'CPU',name:$('workName').textContent}
         """#
+        var finished = false
+        Task { @MainActor in
+            for _ in 0..<20 {
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
+                if finished { break }
+                if let value = try? await web.evaluateJavaScript("['page',document.body.dataset.page,location.hash,'status',document.querySelector('#worksWarn')?.textContent, document.querySelector('#saved')?.textContent,document.querySelector('#shotStatus')?.textContent].join(' ')") as? String, !finished {
+                    diagnostic(value)
+                }
+            }
+        }
         web.callAsyncJavaScript(script, arguments: ["mode":mode], in: nil, in: .page) { outcome in
+            finished = true
             switch outcome {
             case .success(let object):
                 guard let dict = object as? [String:Any], let png = dict["png"] as? String,
                       let data = StudioController.checkedPNG(png) else { return write("FAIL image handoff") }
+                if mode == "reopen" { web.evaluateJavaScript("document.getElementById('endShoot').click()") }
                 write("PASS \(mode) \(dict["name"] ?? "") \(dict["draw"] ?? "") both hands 1200x1500 PNG \(data.count) bytes")
             case .failure(let error): write("FAIL \(mode) \((error as NSError).userInfo)")
             }

@@ -20,6 +20,8 @@ jobs:
           persist-credentials: false
       - name: Verify bundled assets
         run: node ios/check-web.mjs
-      - name: Build for iPhone and run offline in Simulator
-        if: hashFiles('ios/test-simulator.sh') != ''
-        run: bash ios/test-simulator.sh
+      - name: Compile for iPhone without signing
+        run: bash ios/test-simulator.sh release
+      - name: Edit, export and reopen in iOS Simulator
+        timeout-minutes: 8
+        run: bash ios/test-simulator.sh simulate

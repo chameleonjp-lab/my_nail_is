@@ -89,6 +89,9 @@ final class StudioController: UIViewController, WKNavigationDelegate, WKUIDelega
             web.leadingAnchor.constraint(equalTo: safe.leadingAnchor), web.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
             web.topAnchor.constraint(equalTo: safe.topAnchor), web.bottomAnchor.constraint(equalTo: safe.bottomAnchor)
         ])
+        #if DEBUG && targetEnvironment(simulator)
+        SimulatorCheck.diagnostic("loading resources")
+        #endif
         web.load(URLRequest(url: StudioFiles.entry))
     }
 
@@ -128,6 +131,9 @@ final class StudioController: UIViewController, WKNavigationDelegate, WKUIDelega
     }
 
     private func showRetry() {
+        #if DEBUG && targetEnvironment(simulator)
+        SimulatorCheck.diagnostic("showRetry")
+        #endif
         guard recovery == nil else { return }
         let button = UIButton(type: .system)
         button.configuration = .bordered()

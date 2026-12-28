@@ -24,19 +24,20 @@ du -sh "$release"
 echo 'PASS unsigned iPhone release. No certificate, upload or App Store submission.'
 fi
 if [ "${1:-all}" == "release" ]; then exit 0; fi
+# Compile before boot to keep the simulator and Swift compiler from competing for RAM.
+"${build[@]}" -configuration Debug -destination 'generic/platform=iOS Simulator' ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES build
 device=$(xcrun simctl list -j devices available | python3 -c '
 import json,sys
 all_devices = json.load(sys.stdin)["devices"]
-phones = [d for k,group in all_devices.items() if ".iOS-" in k for d in group if d["name"].startswith("iPhone")]
+phones = [d for k,group in sorted(all_devices.items(),reverse=True) if ".iOS-" in k for d in group if d["name"].startswith("iPhone")]
 if not phones: raise SystemExit("No iPhone simulator installed")
 d = next((d for d in phones if d["name"]=="iPhone 17 Pro"), phones[-1])
 print(d["name"],file=sys.stderr)
 print(d["udid"])
 ')
-xcrun simctl boot "$device" || xcrun simctl bootstatus "$device"
+xcrun simctl boot "$device" || xcrun simctl bootstatus "$device" -b
 xcrun simctl list devices | grep -E 'iOS |Booted'
 
-"${build[@]}" -configuration Debug -destination "platform=iOS Simulator,id=$device" build
 xcrun simctl bootstatus "$device" -b
 app="$PWD/DerivedData/Build/Products/Debug-iphonesimulator/NailStudio.app"
 xcrun simctl status_bar "$device" override --time "9:41" --batteryState charged --batteryLevel 100 || true
@@ -46,7 +47,7 @@ dir=$(xcrun simctl get_app_container "$device" "$id" data)
 for phase in create reopen; do
   status="$dir/Documents/test-$phase.txt"
   xcrun simctl launch --terminate-running-process "$device" "$id" -StudioTest "$phase"
-  for i in {1..105}; do
+  for i in {1..175}; do
     if [ -f "$status" ] && grep -Eq '^(PASS|FAIL)' "$status"; then break; fi
     if [ -f "$status" ] && (( i % 10 == 0 )); then cat "$status"; echo; fi
     sleep 1

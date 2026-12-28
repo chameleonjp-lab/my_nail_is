@@ -1,4 +1,4 @@
-import {weaveGrid} from './weave.mjs'
+import {weaveGrid,cellColour,paintCell} from './weave.mjs'
 import {inZone,ornaments} from './band.mjs'
 import {types} from './jewels.js'
 import {intersections,nearest,anchorPart} from './lattice.mjs'
@@ -31,6 +31,10 @@ export function latticePanel({box,list,read,apply,finish,aspect}){
      <button type="button" id="lattice-use-a">色A</button>
      <button type="button" id="lattice-use-b">色B</button>
      <button type="button" id="lattice-use-clear">塗りを消す</button>
+    </div>
+    <div id="lattice-single" class="pm-row">
+     <button type="button" id="lattice-use-free" aria-pressed="false">この色で1区画ずつ</button>
+     <input id="lattice-free" type="color" value="#b45274" aria-label="1区画に使う色">
     </div>
     <div id="lattice-parts">
      <label class="pm-row">立体パーツ<select id="lattice-part"></select></label>
@@ -70,7 +74,8 @@ export function latticePanel({box,list,read,apply,finish,aspect}){
  for(const k of ['a','b']){
   get(k).oninput=e=>change(w=>({...w,cells:{...defaults(w),[k]:e.target.value}}),'cell-'+k)
  }
- for(const k of ['a','b','clear'])get('use-'+k).onclick=()=>{brush=k;refresh()}
+ for(const k of ['a','b','clear','free'])get('use-'+k).onclick=()=>{brush=k;refresh()}
+ get('free').oninput=()=>{brush='free';refresh()}
  for(const k of ['paint','stone'])get(k).onclick=()=>{tool=k;refresh()}
  function link(target){
   const k=single()
@@ -97,11 +102,11 @@ export function latticePanel({box,list,read,apply,finish,aspect}){
    get('hint').textContent='格子が見える範囲をタップしてください。';return
   }
   if(tool==='stone'){link({u,v});return}
-  const pos=g.at(u,v),id=Math.floor(pos.x)+':'+Math.floor(pos.y)
-  const cells=defaults(w),marks={...cells.marks}
-  if(brush==='clear'&&cells.mode!=='alternate')delete marks[id]
-  else marks[id]=brush
-  change(w=>({...w,cells:{...cells,marks}}))
+  const old=defaults(w),cells=paintCell(old,g,u,v,brush==='free'?get('free').value:brush)
+  if(cells===old)return
+  change(w=>({...w,cells}))
+  const pos=g.at(u,v),colour=cellColour(cells,Math.floor(pos.x),Math.floor(pos.y))
+  get('hint').textContent=colour?'選んだ区画を '+colour+' にしました。':'選んだ区画の色を消しました。'
  }
  function draw(s,ratio){
   const w=448,h=Math.round(w/ratio)
@@ -140,8 +145,8 @@ export function latticePanel({box,list,read,apply,finish,aspect}){
   get('paint').disabled=mode==='off'
   const paint=tool==='paint'
   pressed('stone',!paint);pressed('paint',paint)
-  get('swatches').hidden=!paint;get('parts').hidden=paint
-  for(const k of ['a','b','clear'])pressed('use-'+k,k===brush)
+  get('swatches').hidden=get('single').hidden=!paint;get('parts').hidden=paint
+  for(const k of ['a','b','clear','free'])pressed('use-'+k,k===brush)
   const options=(s.parts||[]).flatMap((p,i)=>p.over!=null?[]:[[i,(i+1)+'　'+types[p.kind]+(p.lattice?'・連動中':'')]])
   const keys=JSON.stringify(options)
   if(part.dataset.options!==keys){
@@ -156,7 +161,7 @@ export function latticePanel({box,list,read,apply,finish,aspect}){
   get('pin').disabled=!points.length||!chosen
   get('unpin').disabled=!chosen?.lattice
   get('hint').textContent=!grid?'縦と横の線幅を0より大きくし、線が交わる傾きにしてください。':
-   paint?'図の区画をタップ。色は格子に合わせて動きます。':
+   paint?(brush==='free'?'図をタップしてその区画だけ塗ります。色A・Bを変えてもこの色は残ります。':'図の区画をタップ。色は格子に合わせて動きます。'):
    !chosen?'先に「立体パーツ」で飾りを置いてください。':
    !points.length?'柄の範囲内に交点がありません。線の間隔や範囲を変えてください。':
    '赤い枠が選んだ飾りです。白い交点をタップすると連動します。飾りを手で動かすと連動が外れます。'

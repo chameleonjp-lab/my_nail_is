@@ -92,57 +92,191 @@ export async function toCanvas(blob,w,h){
  finally{img.removeAttribute('src');URL.revokeObjectURL(url)}
 }
 const wait=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})
-export function library(idb=globalThis.indexedDB){
- let base
- // Private windows may refuse storage. The studio still works until it is closed.
+// Every change submitted by the editing UI carries the revision it read.
+// Older single-client callers still use write/patch; the UI uses commit.
+const token=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2)
+const matches=(old,expected)=>!!old&&!!expected&&old.updated===expected.updated&&old.rev===expected.rev&&old.name===expected.name
+const stale=()=>Error('別の画面で作品が変更されました。一覧を読み直してください。')
+export function variantName(name,id,kind='別案'){
+ const end='・'+kind+' '+id.replace(/-/g,'').slice(-5)
+ // Do not split a surrogate pair when truncating a 30-character work name.
+ return (name||'作品').slice(0,30-end.length).replace(/[\uD800-\uDBFF]$/,'')+end
+}
+function sameStored(a,b,seen=new Map()){
+ if(a===b)return true
+ if(!a||!b||typeof a!=='object'||typeof b!=='object')return false
+ if(seen.get(a)===b)return true
+ seen.set(a,b)
+ if(ArrayBuffer.isView(a)||ArrayBuffer.isView(b)){
+  if(a.constructor!==b.constructor||a.length!==b.length)return false
+  for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false
+  return true
+ }
+ if(a instanceof Blob||b instanceof Blob)return false
+ const keys=Object.keys(a)
+ return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&sameStored(a[k],b[k],seen))
+}
+export function differingNails(a,b){
+ const out=[]
+ if(a&&b)for(const side of ['R','L'])for(let i=0;i<5;i++)if(!sameStored(a[side]?.[i],b[side]?.[i]))out.push(side+i)
+ return out
+}
+export function library(idb){
+ let base,held=Promise.resolve()
  const memory={works:new Map(),designs:new Map()}
- const open=()=>base??=new Promise(ok=>{
-  let r
-  try{r=idb.open(NAME,1)}catch{ok(null);return}
+ const connect=()=>new Promise(ok=>{
+  let r,settled=false
+  try{r=(idb??globalThis.indexedDB).open(NAME,1)}catch{ok(null);return}
   r.onupgradeneeded=()=>LISTS.forEach(n=>r.result.createObjectStore(n,{keyPath:'id'}))
-  r.onsuccess=()=>ok(r.result);r.onerror=r.onblocked=()=>ok(null)
+  r.onsuccess=()=>{
+   if(settled){r.result.close();return}
+   r.result.onversionchange=()=>{r.result.close();base=undefined}
+   ok(r.result)
+  }
+  r.onerror=r.onblocked=()=>{settled=true;ok(null)}
  })
- async function use(names,mode,run){
-  const db=await open()
-  if(!db)return run(name=>({
-   get:id=>memory[name].get(id),all:()=>[...memory[name].values()],
-   put:v=>{memory[name].set(v.id,v)},drop:id=>{memory[name].delete(id)}}))
+ const open=()=>base??=connect()
+ // On a synchronous clone error, explicitly abort both writes. IDB otherwise
+ // commits the first request alone. Temporary storage uses copy-on-write.
+ async function operate(db,names,mode,run){
+  if(!db){
+   const mem=mode==='readwrite'?{works:new Map(memory.works),designs:new Map(memory.designs)}:memory
+   const result=await run(name=>({
+    has:id=>mem[name].has(id),get:id=>mem[name].get(id),all:()=>[...mem[name].values()],
+    put:v=>{mem[name].set(v.id,v)},drop:id=>{mem[name].delete(id)}}))
+   if(mem!==memory)Object.assign(memory,mem)
+   return result
+  }
   const t=db.transaction(names,mode)
   const done=new Promise((ok,no)=>{t.oncomplete=ok;t.onerror=t.onabort=()=>no(t.error||Error('保存が中断されました'))})
   done.catch(()=>{})
-  const out=await run(name=>{
-   const s=t.objectStore(name)
-   return {get:id=>wait(s.get(id)),all:()=>wait(s.getAll()),put:v=>wait(s.put(v)),drop:id=>wait(s.delete(id))}
-  })
-  await done
-  return out
+  try{
+   const out=await run(name=>{
+    const s=t.objectStore(name)
+    return {has:async id=>!!await wait(s.count(id)),get:id=>wait(s.get(id)),all:()=>wait(s.getAll()),put:v=>wait(s.put(v)),drop:id=>wait(s.delete(id))}
+   })
+   await done
+   return out
+  }catch(error){try{t.abort()}catch{}throw error}
+ }
+ const queue=run=>{
+  const task=held.then(run)
+  held=task.catch(()=>{})
+  return task
+ }
+ const use=(names,mode,run)=>queue(async()=>operate(await open(),names,mode,run))
+ const unique=async(s,id)=>{
+  if(!id||String(id).startsWith('legacy:')||await s('works').get(id)||await s('designs').get(id))throw stale()
+ }
+ const putNew=async(s,rows)=>{
+  for(const {meta,sel,version=2,legacy} of rows){
+   await unique(s,meta.id)
+   if(legacy){
+    const id='legacy:'+meta.id
+    if(await s('designs').has(id))throw stale()
+    await s('designs').put({...legacy,id})
+   }
+   await s('works').put({...meta,format:version,rev:token()})
+   await s('designs').put({id:meta.id,v:version,sel})
+  }
  }
  return {
   lasting:async()=>!!await open(),
+  // Only switch out of temporary mode after every unsaved design made it.
+  retry:()=>queue(async()=>{
+   if(await open())return true
+   const db=await connect()
+   if(!db)return false
+   try{
+    await operate(db,LISTS,'readwrite',async s=>{
+     for(const w of memory.works.values()){
+      await unique(s,w.id)
+      await s('works').put(w)
+      await s('designs').put(memory.designs.get(w.id))
+      const original=memory.designs.get('legacy:'+w.id)
+      if(original)await s('designs').put(original)
+     }
+    })
+   }catch(error){db.close();throw error}
+   base=Promise.resolve(db)
+   memory.works.clear();memory.designs.clear()
+   return true
+  }),
   list:async()=>(await use(['works'],'readonly',s=>s('works').all()))
    .map(m=>m.thumb instanceof Uint8Array?{...m,thumb:picture(m.thumb,'image/jpeg')}:m).sort((a,b)=>b.updated-a.updated),
-  // One consistent read, without making a Blob for every thumbnail on
-  // every return to the editor. Keep the stored bytes for the next write.
   readWork:id=>use(LISTS,'readonly',s=>Promise.all([s('designs').get(id),s('works').get(id)])),
+  hasLegacy:id=>use(['designs'],'readonly',s=>s('designs').has('legacy:'+id)),
   read:id=>use(['designs'],'readonly',s=>s('designs').get(id)),
   write:async(meta,sel)=>{
    const row=await serialMeta(meta)
-   return use(LISTS,'readwrite',async s=>{await s('works').put(row);await s('designs').put({id:row.id,v:1,sel})})
+   return use(LISTS,'readwrite',async s=>{
+    // This compatibility writer must never replace a migrated row or original.
+    if(String(row.id).startsWith('legacy:')||(await s('designs').get(row.id))?.v>1)throw stale()
+    await s('works').put(row)
+    await s('designs').put({id:row.id,v:1,sel})
+   })
   },
-  // With a time, the change is dropped when the work has been saved again since.
-  patch:async(id,change,time)=>{
+  commit:async(meta,sel,expected)=>{
+   const next=await serialMeta({...meta})
+   return use(LISTS,'readwrite',async s=>{
+    const old=await s('works').get(next.id)
+    const same=expected?matches(old,expected):!old
+    // A metadata revision can also come from a favorite or a duplicate.
+    // Only a successful design write certifies that migration has run.
+    const prior=(!same||old?.format!==2)?await s('designs').get(next.id):null
+    if(String(next.id).startsWith('legacy:')||prior?.v>2)throw stale()
+    const forked=!same||!old&&!!prior
+    let diff=[]
+    if(forked){
+     next.parentId=next.id;next.id=token();await unique(s,next.id)
+     next.created=Date.now();next.name=variantName(next.name,next.id)
+     delete next.thumb;delete next.pictured
+     diff=differingNails(prior?.sel,sel)
+    }else if(prior?.v===1&&old){
+     // Keep the original until explicitly removed, even if migration fails.
+     const id='legacy:'+old.id
+     if(!await s('designs').get(id))await s('designs').put({...prior,id})
+    }
+    next.format=2;next.rev=token()
+    next.updated=Math.max(Date.now(),(old?.updated||0)+1)
+    await s('works').put(next)
+    await s('designs').put({id:next.id,v:2,sel})
+    if(!forked&&prior?.v===1){
+     const restored=await s('designs').get(next.id)
+     if(!restored||differingNails(restored.sel,sel).length)throw Error('旧作品を確認できませんでした。')
+    }
+    return {meta:next,forked,diff}
+   })
+  },
+  importMany:rows=>use(LISTS,'readwrite',s=>putNew(s,rows)),
+  // A late thumbnail or view state must never revive a stale design.
+  patch:async(id,change,time,expected)=>{
    const fields=await serialMeta(change)
    return use(['works'],'readwrite',async s=>{
     const old=await s('works').get(id)
-    if(old&&(!time||old.updated===time))await s('works').put({...old,...fields})
+    if(expected&&!matches(old,expected))throw stale()
+    if(!old||time!=null&&old.updated!==time)return false
+    if('name' in fields&&old.rev||'favorite' in fields)fields.rev=token()
+    await s('works').put({...old,...fields})
+    return true
    })
   },
-  copy:(id,next)=>use(LISTS,'readwrite',async s=>{
+  copy:(id,next,expected)=>use(LISTS,'readwrite',async s=>{
    const meta=await s('works').get(id),design=await s('designs').get(id)
    if(!meta||!design)throw Error('元の作品がありません')
-   await s('works').put({...meta,...next});await s('designs').put({...design,id:next.id})
+   if(expected&&!matches(meta,expected))throw stale()
+   await unique(s,next.id)
+   await s('works').put({...meta,...next,parentId:id,rev:token()})
+   await s('designs').put({...design,id:next.id})
   }),
-  remove:id=>use(LISTS,'readwrite',async s=>{await s('works').drop(id);await s('designs').drop(id)})
+  remove:(id,expected)=>use(LISTS,'readwrite',async s=>{
+   const meta=await s('works').get(id)
+   if(expected&&!matches(meta,expected))throw stale()
+   const row=await s('designs').get(id)
+   const legacy=await s('designs').get('legacy:'+id)
+   await s('works').drop(id);await s('designs').drop(id);await s('designs').drop('legacy:'+id)
+   if(row&&meta)return {meta,sel:row.sel,version:row.v,legacy}
+  })
  }
 }
 export function nextName(list){

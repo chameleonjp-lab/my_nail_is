@@ -69,7 +69,15 @@ try{
    choose('frames',5)
    for(const n of [6,1,2,3,4,7,1,tone])choose('tones',n)
   },tone)
-  await at('#saveShot[href]').waitFor()
+  await at('#saveShot[href]').waitFor().catch(async error=>{
+   console.log('PHOTO STATE',errors,await page.evaluate(()=>{
+    const link=document.getElementById('saveShot'),p=document.getElementById('photograph')
+    return {msg:document.getElementById('shotStatus').textContent,open:document.getElementById('shoot').open,
+     src:p.hasAttribute('src'),loaded:p.complete,size:p.naturalWidth,href:link.hasAttribute('href'),
+     box:link.getBoundingClientRect().toJSON(),hidden:document.hidden}
+   }))
+   throw error
+  })
   const dims=await at('#photograph').evaluate(async im=>{
    await im.decode()
    const c=document.createElement('canvas'),g=c.getContext('2d')
@@ -135,7 +143,9 @@ try{
    await page.reload({waitUntil:'domcontentloaded'})
    assert.equal(page.url(),path)
    await ready(set.name)
-   await focus(set)
+   const buttons=at('#fingers button')
+   assert.equal(await at('#fingers button.on').count(),1,'exactly one finger after reopening')
+   assert.equal(await buttons.nth(set.focus+(await buttons.count()===6?1:0)).getAttribute('aria-pressed'),'true','reopen on the edited finger before any tap')
    await tap('#tabs button:nth-child(2)')
    assert.equal(await strength(),change)
    assert.deepEqual(errors,[])

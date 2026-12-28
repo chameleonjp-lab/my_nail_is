@@ -14,7 +14,7 @@ export function round(c,x,y,w,h,r,color){
 }
 // The motifs are drawn at the same orientation in the tray and on the nail.
 export function design(c,s,x,y,r){
- c.save();c.translate(x,y);c.scale(r/100,r/100);c.rotate(s.angle*Math.PI/180)
+ c.save();c.translate(x,y);c.scale(r/100,r/100);c.rotate(s.angle*Math.PI/180);if(s.flipX)c.scale(-1,1)
  if(s.detail)trim(c,s.detail)
  else if(s.pattern===0){
   for(const [ox,oy,f] of [[-21,13,1],[46,-44,.57],[48,49,.36]]){
@@ -129,6 +129,7 @@ function single(s){
   c.globalCompositeOperation='destination-in';c.fillStyle='rgba(0,0,0,'+s.opacity/100+')';c.fillRect(0,0,512,896)
  }
  if(s.cut){c.globalCompositeOperation='destination-out';c.drawImage(s.cut,0,0,512,896)}
+ if(s.surfaceCut){c.globalCompositeOperation='destination-out';c.drawImage(s.surfaceCut,0,0,512,896)}
  c.globalCompositeOperation='source-over'
  return scratch
 }

@@ -1,9 +1,15 @@
+import {faceOf,transferDesign,verifySelection} from './partial-copy.mjs'
+import {flipDesign} from './mirror.mjs'
+import {editedNail,toFit,chords} from './edits.mjs'
+import {fingerGroup} from './finger-group.js'
 import {liftFor,pointShift} from './pointing.mjs'
 import {freeCoat} from './aftercare.mjs'
 import {spa} from './handspa.js'
 import {transfers} from './transfer.js'
 import {drill,handpiece} from './drill.js'
 import {atelier} from './atelier.js'
+import {strokeDesk,finishDesk} from './art-tools.js'
+import {strokeItem,attachStroke,captureChange,coveredSeals,revealSeals} from './layers.mjs'
 import {latticeEdit} from './lattice.mjs'
 import {frontPattern} from './pattern-cover.js'
 import {trueColour,applyOptics,coverPattern,optical} from './optics.js'
@@ -17,6 +23,8 @@ import {sculpt,radii,frenchLimit} from './treatment.mjs'
 import {trim} from './file.mjs'
 import {brushFilm,settle,absorb} from './gel.mjs'
 import {mixer} from './mix.js';
+import {colourGroups,replaceColours,swatchesOf} from './studio-colours.mjs'
+import {recolorStrokes as recolourPen,recolorPowder as recolourDust} from './layers.mjs'
 import {makeRenderer} from './cpu.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -29,7 +37,7 @@ import {ratioOf,sealLayer,sealedOptics,releaseSealCache,changedPaint,cutSeals,ov
 import {coats,coloured,sameCoat,shine,coatMesh} from './topcoat.js'
 import {rememberSheet,forgetSheet} from './aftercare.mjs'
 import {triangleAt} from './contact.mjs'
-import {record} from './record.js'
+import {record,describeDesign} from './record.js'
 import {guard} from './touch.js'
 import {copy as copyLayer} from './art.js'
 import {fitGel,renderStudio,releaseGelBuffer,releaseStudioBuffers} from './gel.js'
@@ -52,10 +60,12 @@ import {library,pack,unpack,toBlob,toCanvas,nextName} from './works.mjs'
 import {sampleDesign} from './samples.js'
 import {prepareCollection} from './collections.js'
 import {coach} from './coach.js'
-import {pages,LOOK} from './pages.js'
+import {variantName} from './works.mjs'
+import {cursorInfo} from './archives.mjs'
+import {pages,LOOK,newId} from './pages.js'
 import {patternPanel} from './pattern-panel.js'
 import {paintGradient,mirrorBand,matchPreset,foundation,clearTip,placeInk,ornaments,inZone,maskLight,cutout} from './band.mjs'
-import {cloneAll,changedNails,designFor} from './designs.mjs'
+import {cloneAll,changedNails} from './designs.mjs'
 import {copier} from './copy.js'
 const paths={aim:'M19 12a7 7 0 1 1-14 0a7 7 0 1 1 14 0M12 2V8M12 16V22M2 12H8M16 12H22',coat:'M4 9Q12 3 20 9M4 9V13Q12 7 20 13V9M6 16Q12 12 18 16V19Q12 15 6 19Z',save:'M12 3V14M7.5 10L12 14.5L16.5 10M4 15V20H20V15',down:'M5 9L12 16L19 9',up:'M5 15L12 8L19 15',back:'M15 5L8 12L15 19',help:'M9 9.5a3 3 0 1 1 4.6 2.5Q12 13 12 14.6M12 18h.01M21.5 12a9.5 9.5 0 1 1-19 0a9.5 9.5 0 1 1 19 0',more:'M5 12h.01M12 12h.01M19 12h.01',undo:'M9 5L4 10L9 15M4 10H14a5.5 5.5 0 0 1 0 11H10',redo:'M15 5L20 10L15 15M20 10H10a5.5 5.5 0 0 0 0 11H14',eye:'M2 12Q12 2 22 12Q12 22 2 12ZM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0',turn:'M20 5V11H14M19.5 11A8 8 0 1 0 20 14',copy:'M9 9H20V20H9ZM5 15H4V4H15V5',shape:'M7 20V10Q7 4 12 2Q17 4 17 10V20Q12 23 7 20ZM7 16Q12 13 17 16',bottle:'M9.5 2H14.5V9H9.5ZM7 21V13Q7 9 10 9H14Q17 9 17 13V21Z',brush:'M21 3L11 13M11 12Q6 12 6 16Q6 20 3 21Q11 22 13 17Q13 14 11 12',spark:'M11 4L13 11L20 13L13 15L11 22L9 15L2 13L9 11ZM19 2V7M16.5 4.5H21.5',sticker:'M4 4H20V13L13 20H4ZM20 13H13V20',gem:'M6 4H18L22 10L12 21L2 10ZM2 10H22M6 4L9 10L12 21L15 10L18 4',camera:'M3 7H7L9 4H15L17 7H21V20H3ZM16 13a4 4 0 1 1-8 0a4 4 0 1 1 8 0',book:'M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20',fit:'M3 9V4H8M16 4H21V9M21 15V20H16M8 20H3V15',reset:'M3 4V10H9M3.5 10A9 9 0 1 1 5 18',mesh:'M12 2L22 8V17L12 22L2 17V8ZM12 2V22M2 8L12 14L22 8M2 17L12 14L22 17M2 8L8 5L12 14L16 5L22 8',hand:'M7 13V5a1.6 1.6 0 0 1 3.2 0v6-8a1.6 1.6 0 0 1 3.2 0v8-6a1.6 1.6 0 0 1 3.2 0v7-4a1.6 1.6 0 0 1 3.2 0v7q0 7-7 7q-4 0-7-4l-3-5q-1-4 2-2l2.2 2',play:'M7 4L20 12L7 20Z',pause:'M8 5V19M16 5V19'};
 const icon=n=>'<svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="'+paths[n]+'"/></svg>';
@@ -225,7 +235,12 @@ function polish(s,an=false,ratio=1,baseOnly=false,spec){
  c.globalAlpha=an?1:cover[s.sheer||0];c.fillStyle=colors[s.col];c.fillRect(0,0,512,896);c.globalAlpha=1
  if(!an||!demo){
   if(s.art===2&&!s.second)c.globalAlpha=cover[s.sheer||0]
-  if(!s.band||s.band.fill==='keep'||![1,4].includes(s.art))pattern(c,s,ratio)
+  if(!s.band||s.band.fill==='keep'||![1,4].includes(s.art)){
+   c.save()
+   if(s.patternFlip){c.translate(512,0);c.scale(-1,1)}
+   pattern(c,s,ratio)
+   c.restore()
+  }
   c.globalAlpha=1
   if(s.gradient)paintGradient(c,s.gradient)
   if(s.finish===2){let g=c.createLinearGradient(0,0,512,240);['#26074933','#ffccfb55','#fff9dba0','#58c4ff49','#92369845'].forEach((v,i)=>g.addColorStop(i/4,v));c.fillStyle=g;c.fillRect(0,0,512,896)}
@@ -419,7 +434,7 @@ function size(){
  // Assigning the same canvas size again discards the drawing buffer.
  if(!dpr||el.width!==Math.floor(w*dpr)||el.height!==Math.floor(h*dpr))renderer.setSize(w,h,false);
  const p=getHand()&&tipSpec(getHand().spec[id],outer()),span=p?(p.L+(mode===2?(demo===0?current().E:4):outer().E))*.001:.025
- const whole=wholeHand(view),touchRoom=mode===3&&!whole&&matchMedia('(any-pointer: coarse)').matches&&guideUI?.job()?.type!=='handcare'?liftFor(h):0
+ const whole=wholeHand(view),touchRoom=mode===3&&!whole&&matchMedia('(any-pointer: coarse)').matches&&guideUI?.job()?.type!=='handcare'?liftFor(h,+$('aimDistance').value):0
  // The guide of the first work covers more of the lower edge than the buttons do.
  const edge=(w<=800?119:154)/2,box=$('coach'),foot=Math.max(edge+touchRoom,box&&!box.hidden?box.offsetHeight+14:0)
  const safe=Math.max(.38,(h-edge-foot)/h)
@@ -464,7 +479,10 @@ function sync(){
  const practice=!!guideUI.session(),learning=mode===2||inLesson()
  on('tabs',learning?-1:tab);$('tabs').hidden=learning
  $('film').hidden=mode!==3;$('studio').hidden=mode!==3;$('style').hidden=mode===3||learning;$('practiceHand').hidden=mode!==0||!inLesson()
- const mixed=key=>all&&mode===0&&sel[side].some(s=>plain(s,key)!==plain(sel[side][0],key)),pickOf=(key,k)=>mixed(key)?-1:k
+ const scope=editKeys()
+ scopeUI({keys:scope,back:under,focus:mode!==0,hide:learning})
+ const mixed=key=>scope.length>1&&scope.some(k=>plain(nailOf(k),key)!==plain(nailOf(scope[0]),key)),pickOf=(key,k)=>mixed(key)?-1:k
+ $('mixed').textContent='指ごとに違います（混在）。選ぶと対象の'+scope.length+'本をそろえます。'
  $('fabric').classList.toggle('on',striped);$('fabric').setAttribute('aria-pressed',striped)
  $('mixed').hidden=!(tab===FINISH?['coat']:tab?['col','art','finish','sheer','reflection']:['j','E','rise','pinch']).some(mixed)
  on('reflection',pickOf('reflection',shown(a,'reflection')??1))
@@ -475,11 +493,12 @@ function sync(){
  for(const [name,active] of [['wire',wire],['loose',mode===1],['scope',fullHand]]){$(name).classList.toggle('on',active);$(name).setAttribute('aria-pressed',active)}
  $('openShoot').hidden=mode===2||practice
  $('loose').hidden=mode>1||learning||loose;$('scope').hidden=mode!==3||practice||loose
- $('openCopy').hidden=learning||all
+ $('openCopy').hidden=learning||all||!!groupActive()
  $('history').hidden=learning&&!practice
  $('sides').hidden=practice||learning||!tab||mode===2;on('sides',Number(under));$('plainBack').hidden=!under||!adorned(a.back)
  $('pose').hidden=mode!==0;$('lesson').hidden=mode!==2;
  $('tipFit').hidden=tab!==0||learning
+ transferFit.textContent=loose?'今の柄を手に合わせる':'今の柄をチップに写す'
  $('tipControls').hidden=!loose;on('fitTabs',Number(loose))
  if(loose){
   for(const key of ['Width','Length','Round']){
@@ -491,11 +510,12 @@ function sync(){
  }
  $('wear').hidden=tab!==0||loose;$('config').hidden=tab!==0||!a.cap||loose;$('naturalNote').hidden=tab!==0||a.cap
  $('patternPanel').hidden=under||learning
- if(tab===1&&!under&&!learning)patternsUI.refresh([workId,side,mode,all,id].join('-'),mode===0)
+ if(tab===1&&!under&&!learning)patternsUI.refresh([workId,side,mode,all,id,scope.join('')].join('-'),mode===0&&!groupActive())
  $('paint').hidden=tab!==1;$('finishing').hidden=tab!==FINISH;if(tab===FINISH)finishing.refresh()
  on('sheer',pickOf('sheer',a.cap||under?shown(a,'sheer')||0:[0,1,2,3][holder(a)?.sheer??3]));buttons('sheer')[3].hidden=under||a.cap
  const preset=[1,4].includes(shown(a,'art')),band=holder(a)?.band
  $('secondRow').hidden=!shown(a,'art')||mixed('art')||(preset&&band?.fill==='clear')
+ $('secondLabel').textContent=['模様の色','先端の色','グラデの色','花の色','斜めの先端色','根元の色','縦グラデの色','中央の色'][shown(a,'art')]||'模様の色'
  $('second').value=preset&&band?.fill==='color'?band.color:shown(a,'second')||defaultSecond(shown(a,'art'))
  $('rise').value=a.rise||0;$('riseOut').textContent=((a.rise||0)/100).toFixed(2)+' mm';$('curve').value=a.pinch?.left||0;$('curveOut').textContent=(a.pinch?.left||0)+'%'
  $('len').value=a.E;
@@ -507,7 +527,11 @@ function sync(){
  if(loose)$('note').textContent=names[id]+'のチップ　'+a.tipSize.width+' × '+a.tipSize.length+' mm'
  const whole=mode===0,group=groupable()
  list('fingers',group?['全指',...names]:names,chooseFinger);
- on('fingers',group?(all?0:id+1):id);
+ on('fingers',group?(all?0:id+1):id)
+ if(groupActive()){
+  $('note').textContent='選んだ'+scope.length+'本をまとめて変更します'
+  buttons('fingers').forEach((b,i)=>{const active=scope.includes(side+(i-1));b.classList.toggle('on',active);b.setAttribute('aria-pressed',active)})
+ }
  if(!group)buttons('fingers').forEach((b,i)=>{if(busyNail(side+i)){b.classList.add('hasWork');b.title='施術中'}});
  {
   const last=(current().cap?current():current().natural||current()).lastService||current().lastService
@@ -527,7 +551,9 @@ function cleanDemo(){
 // The hidden copy on the hand only needs rebuilding when leaving this view.
 let editedCap,practised=false
 function show(reset=true,{leaving=false}={}){
+ if(leaving||room!=='make')nailGroup=null
  if(!leaving&&mode===0&&current().tipSize)mode=1
+ if(mode===0&&nailGroup&&!nailGroup.includes(side+id))nailGroup=null
  if(current().tipSize)fullHand=false
  dropOffer()
  if(under&&(!tab||mode===2||inLesson()||!current().cap))under=false
@@ -536,7 +562,7 @@ function show(reset=true,{leaving=false}={}){
  machine.close()
  seals.close()
  if(editedCap){if(!leaving)updateCap(...editedCap);editedCap=null}
- pts.clear();down=null;prev=0
+ pts.clear();down=null;prev=0;gesture.reset()
  let h=getHand();if(!h)return;
  $('film').textContent='';stroke=null
  // A practice course is confirmed as a whole, so it keeps its own list of steps.
@@ -564,48 +590,65 @@ async function changeSide(s){
   $('load').hidden=opening!==visit;show()}
  catch(error){if(my!==seq)return;console.error(error);$('load').textContent='読み込めませんでした。再読み込みしてください。'}
 }
-const aimed=()=>[0,1,2,3,4].filter(k=>(all&&mode===0||id===k)&&!busyNail(side+k)&&(!under||sel[side][k].cap))
-const body=['j','E','cap','file','pinch','smile','rise','peak']
+let nailGroup=null
+const nailOf=key=>sel[key[0]][+key[1]],groupActive=()=>nailGroup&&mode===0&&room==='make'
+const titleOf=key=>(key[0]==='R'?'右':'左')+names[+key[1]]
+function captureNailGroup(){return nailGroup?.slice()||null}
+function restoreNailGroup(saved){
+ nailGroup=null
+ if(!Array.isArray(saved)||saved.length<2||saved.length>10||!saved.every(k=>typeof k==='string'&&/^[RL][0-4]$/.test(k)&&!nailOf(k).tipSize))return
+ if(!saved.includes(side+id)||new Set(saved).size!==saved.length)return
+ nailGroup=saved.slice();all=false
+}
+const editKeys=()=>groupActive()?nailGroup:all&&mode===0?sel[side].map((_,i)=>side+i):[side+id]
+const writable=()=>editKeys().filter(k=>!busyNail(k)&&(!under||nailOf(k).cap))
+const aimed=()=>writable().map(key=>groupActive()?key:+key[1])
+const targetKey=k=>typeof k==='number'?side+k:k
+const scopeUI=fingerGroup({$,names,colour:key=>{
+ const s=nailOf(key)
+ return {color:colors[shown(s,'col')]||'#fde1d9',cap:s.cap}
+},async pick(keys,open){
+ const at=visit
+ if(!keys.length)return false
+ if(keys.length>1&&keys.some(k=>nailOf(k).tipSize)){ $('scopeNote').textContent='爪だけの作品は1枚ずつ選びます';return false }
+ await Promise.all([...new Set(keys.map(k=>k[0]))].map(load))
+ if(!open()||at!==visit)return false
+ const first=keys.includes(side+id)?side+id:keys.find(k=>k[0]===side)||keys[0]
+ id=+first[1];all=false;merging=''
+ nailGroup=keys.length>1?keys.slice():null
+ if(side!==first[0])await changeSide(first[0])
+ else show(false)
+ return true
+}})
 function update(ch,merge=''){
- const targets=aimed()
- const linked=new Map()
- if('E' in ch||'j' in ch){
-  for(const k of targets){
-   const s=sel[side][k]
-   if(!s.cap||!s.parts?.some(p=>p.lattice))continue
-   const candidate={...s,...ch,file:null,pinch:null,smile:null}
-   const {patch,error}=linkedChange(getHand(),k,candidate,{},true)
-   if(error){sync();note(names[k]+'　'+error);return}
-   if(patch.parts)linked.set(k,patch.parts)
+ if(!getHand())return
+ const keys=writable(),edits=[]
+ if(groupActive()&&keys.length!==nailGroup.length){note('対象に裏面がない爪があります。指を選び直してください');return}
+ const levelled=keys.length>1&&Object.keys(ch).some(key=>keys.some(k=>plain(nailOf(k),key)!==plain(nailOf(keys[0]),key)))
+ for(const key of keys){
+  const s=nailOf(key),next=editedNail(s,ch,under,matchPreset)
+  if(s===next)continue
+  const h=hands[key[0]],k=+key[1]
+  if(!h){note('手の準備中です。少し待ってからお試しください');return}
+  if(!under&&(next.j!==s.j||next.E!==s.E||'art' in ch||'second' in ch)){
+   const face=holder(next)
+   if(face?.parts?.some(p=>p.lattice)){
+    const {error,patch}=linkedChange(h,k,face,{},true)
+    if(error){sync();note(titleOf(key)+'　'+error);return}
+    if(patch?.parts){
+     if(next.cap)next.parts=patch.parts
+     else next.natural={...face,parts:patch.parts}
+    }
+   }
   }
+  edits.push([h,k,next])
  }
- // A preset may replace the curve that clips a linked grid.
- if(!under&&('art' in ch||'second' in ch)){
-  for(const k of targets){
-   const face=holder(sel[side][k]),band=matchPreset(face,ch)
-   if(!band||!face.parts?.some(p=>p.lattice))continue
-   const {error}=linkedChange(getHand(),k,face,{band})
-   if(error){sync();note(names[k]+'　'+error);return}
-  }
+ if(!edits.length){sync();return}
+ saveState(merge)
+ for(const [h,k,next] of edits){
+  sel[h.s][k]=next
+  updateCap(h,k)
  }
- // Nails that differed on purpose are made equal here, so offer the way back.
- const levelled=targets.length>1&&Object.keys(ch).some(key=>targets.some(k=>plain(sel[side][k],key)!==plain(sel[side][targets[0]],key)))
- if(targets.some(k=>matchPreset(holder(sel[side][k]),ch)||Object.keys(ch).some(key=>(body.includes(key)?sel[side][k]:holder(sel[side][k]))?.[key]!==ch[key])))saveState(merge)
- if('j' in ch||'E' in ch){ch.file=null;ch.pinch=null;ch.smile=null}
- const h=getHand();if(!h)return;
- for(let k=0;k<5;k++)if((all&&mode===0)||id===k){if(busyNail(side+k)){note(names[k]+'は練習の途中なので変えていません');continue}if(under&&!sel[side][k].cap)continue;
-  const s=sel[side][k],pick=f=>Object.fromEntries(Object.entries(ch).filter(([key])=>f(key))),look=pick(key=>!body.includes(key))
-  Object.assign(s,pick(key=>body.includes(key)))
-  if(linked.has(k))s.parts=linked.get(k)
-  if(Object.keys(look).length){
-   // The first colour on a natural nail covers it. How sheer it is can be set next.
-   if(!s.cap&&'col' in look&&(s.natural?.sheer??3)===3)look.sheer=0
-   const face=under?s.back??={}:s.cap?s:work(s)
-   const band=matchPreset(face,look)
-   if(band)look.band=band
-   Object.assign(face,look)
-  }
-  updateCap(h,k)}
  if((mode===1||mode===3)){unmount();mountSolo();let r=pivot.quaternion.clone();aim(view,false);pivot.quaternion.copy(r)}
  if(mode===0){
   // A change on the underside should not happen out of sight.
@@ -640,24 +683,26 @@ function fitLinks(h,k,s){
  }
 }
 const patternsUI=patternPanel({
- aspect:k=>patternAspect(getHand(),k,holder(sel[side][k])||{}),
- names,targets:aimed,read:k=>holder(sel[side][k])||{},finish:()=>merging='',
+ aspect:k=>{const key=targetKey(k);return patternAspect(hands[key[0]]||getHand(),+key[1],holder(nailOf(key))||{})},
+ names,targets:aimed,read:k=>holder(nailOf(targetKey(k)))||{},finish:()=>merging='',
  apply(changes,key){
   if(under||tab!==1||mode>1||inLesson()||!getHand())return
   const edits=[]
   for(const [k,change] of changes){
-   if(busyNail(side+k))continue
-   const face=holder(sel[side][k])||{}
-   const {patch,error}=linkedChange(getHand(),k,face,change)
-   if(error){sync();note(names[k]+'　'+error);return}
-   if(Object.entries(patch).some(([prop,v])=>JSON.stringify(face[prop]??null)!==JSON.stringify(v)))edits.push([k,patch])
+   const dest=targetKey(k),h=hands[dest[0]],i=+dest[1]
+   if(busyNail(dest))continue
+   if(!h){note('手の準備中です');return}
+   const face=holder(nailOf(dest))||{}
+   const {patch,error}=linkedChange(h,i,face,change)
+   if(error){sync();note(titleOf(dest)+'　'+error);return}
+   if(Object.entries(patch).some(([prop,v])=>JSON.stringify(face[prop]??null)!==JSON.stringify(v)))edits.push([h,i,patch])
   }
   if(!edits.length)return
   saveState(key)
-  for(const [k,patch] of edits){
-   const nail=sel[side][k]
+  for(const [h,k,patch] of edits){
+   const nail=sel[h.s][k]
    Object.assign(nail.cap?nail:work(nail),patch)
-   updateCap(getHand(),k)
+   updateCap(h,k)
   }
   if(mode===1){unmount();mountSolo()}
   const q=pivot.quaternion.clone()
@@ -689,51 +734,76 @@ function openMode(m){
  if(m===0&&inLesson())all=false
  show();panel.scrollTop=0
 }
+const drawerPositions=new Map()
+const drawerKey=()=>tab+':'+(document.querySelector('main').classList.contains('full')?'compact':'open')
+function storeDrawer(){
+ if(room==='make')drawerPositions.set(drawerKey(),[panel.scrollTop,panel.scrollLeft])
+}
+function restoreDrawer(){
+ const pos=room==='make'&&drawerPositions.get(drawerKey())
+ if(pos){panel.scrollTop=pos[0];panel.scrollLeft=pos[1]}
+}
 function openTab(k){
  if(!getHand())return
  if(!broad(k)&&busyNail(side+id)){note(names[id]+'は練習の途中です');return}
+ storeDrawer()
  tab=k;note('')
  if(!k&&under){under=false;if(mode===0)aim(0)}
  if(broad(k)){if(mode>1)openMode(0);else{sync();panel.scrollTop=0}}
  else if(mode!==3)openMode(3)
  else{if(view||turn){turn=false;aim(0)}useTools(k);sync();panel.scrollTop=0}
+ if(!broad(k)&&nailGroup)note(names[id]+'の1本だけ編集します。上の指選択で変更できます')
  panel.querySelectorAll('.on').forEach(bring)
+ restoreDrawer()
  if(k===2&&!hinted&&!guide.active()&&matchMedia('(any-pointer: coarse)').matches){hinted=true;remember('hinted',1);note('指の少し上の丸い印に、筆が当たります')}
 }
 const groupable=()=>mode===0&&!inLesson()
 function chooseFinger(k){
+ nailGroup=null;merging=''
  const group=groupable(),next=k-Number(group),practising=guideUI.session(),far=mode===3&&view===4,was=mode
  all=group&&k===0;if(!all)id=next
  if(practising&&!busyNail(side+id))mode=0
  show(far||mode!==was)
 }
 click('tabs',openTab)
-click('lr',k=>{if(mode===1&&current().tipSize)mode=0;bend=want=0;Object.values(hands).forEach(h=>h.mixer.setTime(0));changeSide(k?'L':'R')});click('wear',i=>update({cap:!!i}));click('finishes',art=>update({art}));
+click('lr',k=>{const target=k?'L':'R';if(nailGroup){const next=nailGroup.find(t=>t[0]===target);if(next)id=+next[1];else nailGroup=null}merging='';if(mode===1&&current().tipSize)mode=0;bend=want=0;Object.values(hands).forEach(h=>h.mixer.setTime(0));changeSide(k?'L':'R')});click('wear',i=>update({cap:!!i}));click('finishes',art=>update({art}));
 click('lengthChoices',i=>update({E:[7,15,25,40][i]}))
 $('len').oninput=e=>update({E:+e.target.value},'length');$('len').onchange=()=>merging='';
 // Save the other fit in the same format as a saved design. Never nest backups.
-function fitMode(loose){
+function fitMode(loose,carry=false){
  if(!!current().tipSize===loose)return
- const fitted=sel[side].map(({otherFit,...s},k)=>{
-  const saved=portable({R:[s],L:[]}).R[0]
-  const p=getHand().spec[k]
-  const next=otherFit?adopt({R:[otherFit],L:[]}).R[0]:{
-   ...s,cap:true,file:null,pinch:null,round:0,tipSize:{width:+p.W.toFixed(1),length:+(p.L+s.E).toFixed(1),round:40}
+ const fitted=sel[side].map((s,k)=>toFit(s,getHand().spec[k],loose,
+  item=>portable({R:[item],L:[]}).R[0],saved=>adopt({R:[saved],L:[]}).R[0]))
+ if(carry){
+  const checks=[]
+  for(const [k,t] of fitted.entries()){
+   const from=sel[side][k],spec=getHand().spec[k],a=tipSpec(spec,from),b=tipSpec(spec,t)
+   const next=transferDesign(from,t,a,b,['color','pattern','ink','seals','parts','finish'])
+   const oldLength=from.tipSize?.length??(spec.L+from.E)
+   const len=t.tipSize?.length??(spec.L+t.E)
+   const clipped=edgeParts(faceOf(next).parts||[],{width:b.W,length:len})
+   const resize=Math.abs(a.W/oldLength-b.W/len)>.01
+   checks.push(names[k]+'　幅 '+a.W.toFixed(1)+' → '+b.W.toFixed(1)+' mm'+(resize?'（柄の比率が変わります）':'')+(clipped.length?'　縁の飾り '+clipped.join('、')+' 番':''))
+   fitted[k]=next
   }
-  return {...next,otherFit:saved}
- })
+  if(!confirm('今の片手5本の柄と飾りを写し、切り替え先の表を入れ替えます。\n'+checks.join('\n')+'\n元の作品と切り替え先の寸法・裏は残ります。続けますか？'))return
+ }
  for(const [k,s] of fitted.entries()){
   if(!s.parts?.some(p=>p.lattice))continue
   const {error,patch}=linkedChange(getHand(),k,s,{},true)
   if(error){sync();note(names[k]+'　'+error);return}
   Object.assign(s,patch)
  }
- saveState();sel[side]=fitted
+ nailGroup=null;saveState();sel[side]=fitted
  for(let i=0;i<5;i++)updateCap(getHand(),i)
  mode=loose?1:0;all=false;show();panel.scrollTop=0
 }
 $('fitLoose').onclick=()=>fitMode(true)
 $('fitHand').onclick=()=>fitMode(false)
+const transferFit=document.createElement('button')
+transferFit.id='fitAcross'
+$('fitTabs').after(transferFit)
+transferFit.onclick=()=>fitMode(!current().tipSize,true)
 function resizeTips(sizes){
  const candidates=[]
  for(const [k,d] of sizes){
@@ -800,33 +870,28 @@ $('pose').onclick=()=>{if(view===4)aim();want=want?0:1;sync()};
 $('reset').onclick=e=>{
  if(!getHand())return
  if(!$('reset').dataset.sure){e.stopPropagation();sureReset(true);return}
- saveState();tab=0;closeMenus();wire=false;striped=false;flipped=under=false;grip=1;mode=view=bend=want=demo=0;id=1;all=true;sel={R:fresh(),L:fresh()};Object.values(hands).forEach(h=>{h.mixer.setTime(0);h.nails.forEach((n,i)=>updateCap(h,i));h.root.traverse(n=>{if(n.userData.w)n.visible=false})});changeSide('R').then(()=>{if(history.length)note('最初の状態に戻しました。「戻す」で取り消せます')})};
+ saveState();nailGroup=null;tab=0;closeMenus();wire=false;striped=false;flipped=under=false;grip=1;mode=view=bend=want=demo=0;id=1;all=true;sel={R:fresh(),L:fresh()};Object.values(hands).forEach(h=>{h.mixer.setTime(0);h.nails.forEach((n,i)=>updateCap(h,i));h.root.traverse(n=>{if(n.userData.w)n.visible=false})});changeSide('R').then(()=>{if(history.length)note('最初の状態に戻しました。「戻す」で取り消せます')})};
 function sureReset(yes){$('reset').dataset.sure=yes?'1':'';$('reset').lastChild.textContent=yes?'もう一度押すと、10本とも最初に戻します':'最初に戻す'}
 $('center').onclick=()=>{if(mode===3){turn=false;refreshTools();guideUI.inspect(0)}aim()};function mag(f){zoom=T.MathUtils.clamp(zoom*f,.51,6);size()}
 $('zplus').onclick=()=>mag(1.24);$('zminus').onclick=()=>mag(1/1.24);
 // A short tap with two fingers takes the last change back, with three it returns.
-const fingers=new Map();let taps=null
-stage.addEventListener('pointerdown',e=>{
- if(e.pointerType!=='touch')return
- if(!fingers.size)taps={at:e.timeStamp,n:0,still:true}
- fingers.set(e.pointerId,[e.clientX,e.clientY]);taps.n++
- if(e.timeStamp-taps.at>170)taps.still=false
-},true)
-stage.addEventListener('pointermove',e=>{const q=fingers.get(e.pointerId);if(q&&taps&&Math.hypot(e.clientX-q[0],e.clientY-q[1])>9)taps.still=false},true)
-for(const ev of ['pointerup','pointercancel'])stage.addEventListener(ev,e=>{
- if(!fingers.delete(e.pointerId)||fingers.size)return
- const t=taps;taps=null
- if(ev==='pointerup'&&t?.still&&t.n>1&&t.n<4&&e.timeStamp-t.at<340&&mode===3&&!guideUI.session()&&!machine.active()){
-  const b=$(t.n===2?'undo':'redo')
-  if(!b.disabled){b.click();note(t.n===2?'1つ戻しました':'1つ進めました')}
+const gesture=chords()
+stage.addEventListener('pointerdown',e=>gesture.start(e),true)
+stage.addEventListener('pointermove',e=>gesture.move(e),true)
+for(const ev of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(ev,e=>{
+ const n=gesture.end(e,ev==='pointerup')
+ if(n&&mode===3&&!guideUI.session()&&!machine.active()){
+  const b=$(n===2?'undo':'redo')
+  if(!b.disabled){b.click();note(n===2?'1つ戻しました':'1つ進めました')}
  }
-})
+},true)
 const pts=new Map();let down,prev=0;
 function distance(){const [a,b]=pts.values();return Math.hypot(a.x-b.x,a.y-b.y)}
 stage.onpointerdown=e=>{stage.setPointerCapture(e.pointerId);pts.set(e.pointerId,e);down=pts.size===1?e:null;if(pts.size===2)prev=distance()}
 stage.onpointermove=e=>{
  let a=pts.get(e.pointerId);if(!a)return;pts.set(e.pointerId,e);
  if(pts.size===2){
+  if(a.x!==e.x||a.y!==e.y)gesture.camera()
   let d=distance()
   if(mode===3){
    let span=(camera.top-camera.bottom)/stage.clientHeight
@@ -874,7 +939,7 @@ stage.onpointerup=e=>{
  pts.delete(e.pointerId);
  if(down&&(mode===0||wholeHand(view))&&getHand()&&!guideUI.session()){
   const k=nailAt(e.x,e.y)
-  if(k>=0){if(mode===3)chooseFinger(k),aim(0);else{id=k;all=false;sync()}note(names[id]+'を選択')}
+  if(k>=0){nailGroup=null;merging='';if(mode===3)chooseFinger(k),aim(0);else{id=k;all=false;sync()}note(names[id]+'を選択')}
  }down=null
 }
 stage.addEventListener('wheel',e=>{e.preventDefault();mag(Math.exp(-e.deltaY*.0016))},{passive:false})
@@ -888,9 +953,9 @@ function applicator(type){
  return demoApplicator(type,colors[current().col])
 }
 let fullHand=false
-function mountSolo(){
- let h=getHand()
- shell=cap(h.spec[id],outer(),false,null,under&&mode===3)
+function mountSolo(sample){
+ const h=getHand(),design=outer()
+ shell=cap(h.spec[id],sample?(under?{...design,back:{...design.back,...sample}}:{...design,...sample}):design,false,null,under&&mode===3)
  solo=under&&shell.userData.lining||shell
  if(mode===3&&outer().tipSize){h.root.visible=false;space.add(shell);shell.userData.moving=solo.userData.moving=true}
  else if(mode===3){
@@ -903,6 +968,7 @@ function unmount(){dispose(shell);solo=shell=null;quiet()}
 // Turn to the other side of the nail. The tools then work on that side.
 let told=false
 function setUnder(to){
+ if(to&&groupActive()&&nailGroup.some(k=>!nailOf(k).cap)){note('裏側は付け爪だけを選んでください');return}
  if(to&&!current().cap){note('裏側は付け爪で飾れます',['付け爪に替える',()=>{update({cap:true});setUnder(true)}]);return}
  if(stroke)cancelTouch()
  const turned=under!==to;under=to;merging=''
@@ -916,8 +982,8 @@ function setUnder(to){
 }
 click('sides',k=>setUnder(!!k))
 $('plainBack').onclick=()=>{
- const targets=[0,1,2,3,4].filter(k=>(all||id===k)&&adorned(sel[side][k].back));if(!targets.length)return
- saveState();targets.forEach(k=>{delete sel[side][k].back;updateCap(getHand(),k)})
+ const targets=writable().filter(k=>adorned(nailOf(k).back));if(!targets.length)return
+ saveState();targets.forEach(k=>{delete nailOf(k).back;updateCap(hands[k[0]],+k[1])})
  if(mode===1){unmount();mountSolo()}
  sync();undoNote('裏側の飾りを外しました')
 }
@@ -944,7 +1010,36 @@ const mixNow=mixer(()=>[mode===3?(partsMode?rackUI.color():ink):colors[shown(cur
   if(col<0){col=colors.push(value)-1;labels.push(value)}
   ownColors.add(col);listColors();update({col})
  }
+},{
+ active:()=>room==='make',
+ canReplace:()=>room==='make'&&!stroke&&!seals.started()&&tab===1,
+ get:()=>room==='make'?meta?.swatches:[],
+ set:value=>{if(room==='make'&&meta){meta.swatches=swatchesOf(value);touched()}},
+ groups:()=>colourGroups(sel,colors,names),
+ replace:(groups,from,to)=>{
+  if(stroke||seals.started()||room!=='make'||tab!==1)return false
+  const next=replaceColours(sel,groups,from,to,value=>{
+   let i=colors.indexOf(value)
+   if(i<0){i=colors.push(value)-1;labels.push(value)}
+   ownColors.add(i);return i
+  },{strokes:recolourPen,powders:recolourDust})
+  if(sel===next)return false
+  saveState();const changes=changedNails(sel,next);sel=next
+  for(const [h,k] of changes)if(hands[h])updateCap(hands[h],k)
+  if(mode===1){unmount();mountSolo()}
+  listColors();sync();undoNote('色を置き換えました')
+  return true
+ }
 })
+const resetColourPanel=mixNow.reset
+mixNow.reset=()=>{drawerPositions.clear();resetColourPanel()}
+$('chooseSecond').onclick=()=>mixNow($('second'))
+// Reuse the same library for any colour field, including dynamically created
+// gradient stops. Native picking remains available from the mixer's 目標 swatch.
+panel.addEventListener('click',e=>{
+ if(room!=='make'||!e.target.matches('input[type="color"]:enabled')||stroke)return
+ e.preventDefault();mixNow(e.target)
+},true)
 $('jMix').onclick=$('ink').onclick=$('mixBase').onclick=mixNow
 click('reflection',reflection=>update({reflection:reflection===1?undefined:reflection}))
 click('surface',finish=>update({finish}))
@@ -1028,7 +1123,19 @@ function keepSeals(s,list){
  s.seals=list
 }
 function putSeals(list){keepSeals(work(),list);commitLayer(work().layer,true)}
-const paintOver=(hole,force)=>{if(work().seals?.length&&hole)keepSeals(work(),cutSeals(work().seals,ratio(),cutout(hole,work().band),force))}
+function commitDrawing(next,item,paint=true){
+ const face=work(),old=face.layer
+ if(next!==old&&next&&!guideUI.session()){
+  if(item)attachStroke(next,old,item)
+  else if(!next.strokes&&(old?.strokes||face.seals?.length))captureChange(old,next)
+ }
+ if(face.seals?.length){
+  const top=next?.strokes?.items.at(-1)
+  const append=paint&&top&&top!==old?.strokes?.items.at(-1)?top:null
+  if(append||!next||old?.strokes&&!paint)keepSeals(face,coveredSeals(face.seals,next,face.band,append))
+ }
+ commitLayer(next)
+}
 const veil=o=>sealedOptics(maskLight(o,work().band,optical),work().seals,ratio())
 const seals=transfers({
  solo:()=>solo,work,save:saveState,render:()=>render=true,ratio,undoNote,put:putSeals,
@@ -1055,6 +1162,33 @@ function useTools(k){
 const piece=()=>seals.active()?seals:rackUI
 $('jRemove').onclick=()=>piece().take();$('jCopy').onclick=()=>piece().double()
 $('hoverOnly').onclick=()=>{align=!align;alignPlaced=false;anchor=!align;turn=false;syncWorkbench()}
+const quickBar=$('brushShortcuts')
+let previousBrush=1
+function quickTools(){
+ quickBar.hidden=room!=='make'||tab!==2||mode!==3||!$('keepBrush').checked||machine.active()
+ if(quickBar.hidden)return
+ if([0,1].includes(tool))previousBrush=tool
+ $('hotInk').style.setProperty('--brush-ink',ink)
+ $('hotBrush').textContent=toolNames[previousBrush]
+ $('hotBrush').setAttribute('aria-pressed',tool===previousBrush)
+ $('hotErase').setAttribute('aria-pressed',tool===5)
+}
+$('hotInk').onclick=mixNow
+$('hotBrush').onclick=()=>buttons('tools')[previousBrush].click()
+$('hotErase').onclick=()=>buttons('tools')[5].click()
+$('hotUndo').onclick=()=>$('undo').click()
+$('keepBrush').checked=recall('brush-shortcuts')==='1'
+$('keepBrush').onchange=()=>{remember('brush-shortcuts',Number($('keepBrush').checked));quickTools()}
+$('showLoupe').checked=recall('show-loupe')==='1'
+$('showLoupe').onchange=()=>{remember('show-loupe',Number($('showLoupe').checked));render=true}
+$('aimDistance').value=recall('aim-distance')||0
+function distanceText(){
+ const delta=+$('aimDistance').value
+ $('aimDistanceText').textContent=delta?(delta>0?'+':'')+delta+' px':'標準'
+}
+distanceText()
+$('aimDistance').oninput=()=>{distanceText();remember('aim-distance',$('aimDistance').value);size()}
+$('resetAim').onclick=()=>{$('aimDistance').value=0;$('aimDistance').oninput()}
 function syncWorkbench(){
  const st=guideUI.job()
  const canPlace=mode===3&&(!st||st.type==='art')&&!guideUI.session()?.u.blocked
@@ -1072,12 +1206,14 @@ function syncWorkbench(){
  on('grip',grip===1?0:1);on('demoGrip',grip===1?0:1);$('demoGrip').hidden=mode!==2||demo===0;refreshFacing()
  if(partsMode)rackUI.refresh();else if(seals.active()&&seals.quick())seals.refresh();else $('partBar').hidden=true
  if(mode===3)refreshTools()
+ else quickTools()
  aimBar()
  stripMode()
  render=true
 }
 function refreshTools(){
  machine.sync()
+ quickTools()
  $('ink').firstElementChild.style.background=ink
  $('file').title=current().cap?'先端を削る':'付け爪で使えます'
  on('inks',inks.findIndex(c=>c[1]===ink))
@@ -1093,7 +1229,9 @@ function refreshTools(){
  if(lifted!==offFinger())arrange()
  $('dToggle').classList.toggle('on',machine.active())
  on('tools',turn||machine.active()?-1:placeOf(tool))
- $('ways').hidden=!!guideUI.session()||artMode||tool>5
+ $('ways').hidden=!!guideUI.session()||artMode||tool===6
+ lineShelf.refresh(mode===3&&!artMode&&!partsMode&&!seals.active()&&!machine.active()&&!guideUI.session()&&tool!==6)
+ adjustFinish(mode===3&&artMode&&!desk.browsing()&&!guideUI.session())
  $('widthLine').hidden=tool===FILL&&!artMode;$('pick').classList.toggle('on',picking);$('pick').setAttribute('aria-pressed',picking);$('pick').hidden=!!guideUI.session()||artMode
  if(partsMode)rackUI.refresh();else if(seals.active()&&seals.quick())seals.repaint()
  aimBar();trial();render=true
@@ -1341,7 +1479,7 @@ const finishing=finisher()
 function finisher(){
  // The kind that was used last comes back with its depth and colour.
  let wish={kind:1,deep:0,color:'#e9c46a'}
- const of=k=>holder(sel[side][k]),count=what=>aimed().reduce((n,k)=>n+(what==='art'?Number(!!of(k)?.layer):of(k)?.[what]?.length||0),0)
+ const of=k=>holder(nailOf(targetKey(k))),count=what=>aimed().reduce((n,k)=>n+(what==='art'?Number(!!of(k)?.layer):of(k)?.[what]?.length||0),0)
  const put=change=>{wish={...wish,...change};update({coat:{...wish}},'color' in change?'coat':'')}
  click('coatKinds',k=>k?put({kind:k,...(k===6&&wish.kind!==6?{color:'#c8426b'}:k===3&&wish.kind!==3?{color:'#e9c46a'}:{})}):update({coat:null}))
  click('coatDeep',deep=>put({deep}))
@@ -1368,20 +1506,20 @@ function finisher(){
    const s=of(k),all=what==='all'
    if(all||what==='parts')s.parts=[]
    if(all||what==='seals')if(s.seals)keepSeals(s,[])
-   if(all||what==='art'){delete s.artBase;freeCoat(s,null);s.layer=null}
+   if(all||what==='art'){delete s.artBase;freeCoat(s,null);s.layer=null;if(s.seals?.length)s.seals=revealSeals(s.seals)}
    if(all){
     s.coat=null;s.art=0;delete s.second;delete s.weave;delete s.band;delete s.gradient;delete s.reflection
     if(!under){s.finish=0;if(s.naturalBase)s.sheer=3}else delete s.finish
-    if(under&&!adorned(s))delete sel[side][k].back
+    if(under&&!adorned(s))delete nailOf(targetKey(k)).back
    }
-   updateCap(h,k)
+   const dest=targetKey(k);updateCap(hands[dest[0]],+dest[1])
   }
   if(mode===1){unmount();mountSolo()}
   sync();undoNote(words[what])
  }
  for(const [key,what] of [['offParts','parts'],['offSeals','seals'],['offArt','art'],['offAll','all']])$(key).onclick=()=>off(what)
  return {refresh(){
-  const c=shown(current(),'coat'),group=all&&mode===0,mixed=group&&sel[side].some(s=>!sameCoat(shown(s,'coat'),shown(sel[side][0],'coat')))
+  const c=shown(current(),'coat'),group=editKeys().length>1,mixed=group&&editKeys().some(k=>!sameCoat(shown(nailOf(k),'coat'),c))
   if(c)wish={...c}
   on('coatKinds',mixed?-1:c?c.kind:0);on('coatDeep',c?c.deep:-1)
   $('coatMore').hidden=!c||mixed;$('coatTint').hidden=!c||!coloured(c.kind);$('coatColor').value=wish.color
@@ -1390,11 +1528,17 @@ function finisher(){
   $('offSeals').textContent='シールをはがす'+(s?'（'+s+'枚）':'');$('offSeals').disabled=!s
   $('offArt').textContent='描いた絵を消す'+(a&&group?'（'+a+'本）':'');$('offArt').disabled=!a
   $('offAll').disabled=!aimed().some(k=>{const s=of(k);return s&&(under?adorned(s):s.cap?s.art||s.finish||s.reflection!=null||adorned({...s,back:0,col:null,finish:null,sheer:null}):painted(s))})
-  $('offWhere').textContent=(group?'5本':names[id])+'の'+(under?'裏':'表')+'から外します。1個ずつ外すときは「シール」「パーツ」で選びます。'
-  $('recordList').replaceChildren(...record(sel,{names,forms,labels,patterns}))
+  $('offWhere').textContent=(group?editKeys().length+'本':names[id])+'の'+(under?'裏':'表')+'から外します。1個ずつ外すときは「シール」「パーツ」で選びます。'
+  $('recordList').replaceChildren(...record(sel,{names,forms,labels,patterns,colors},{L:hands.L?.spec,R:hands.R?.spec}))
  }}
 }
-$('clearArt').onclick=()=>{$('film').textContent='';saveState();delete work().artBase;commitLayer(null)}
+const lineShelf=strokeDesk({work,save:saveState,commit:commitLayer,note,busy:()=>!!stroke})
+const adjustFinish=finishDesk({work,save:saveState,commit:next=>commitDrawing(next,null,false),busy:()=>!!stroke})
+$('clearArt').onclick=()=>{
+ if(stroke||!work().layer)return
+ $('film').textContent='';saveState();delete work().artBase
+ commitDrawing(null)
+}
 for(let key of ['force','angle']){
  const el=$(key);el.oninput=()=>{$(key+'Val').textContent=el.value+(key==='force'?'%':'°');render=true};el.oninput()
 }
@@ -1424,14 +1568,24 @@ function filmLayer(field,old,color,passes,reuse,behind=false){
  if(old&&behind)ctx.drawImage(old,0,0)
  return layer
 }
-$('coat').onclick=()=>{
+const filmAlpha=()=>lastFilm.getContext('2d').getImageData(0,0,256,448).data.filter((_,i)=>i%4===3)
+function fillCoat(all=false){
  if(stroke)return
+ const where=all?'':ways().where,base=work().layer
+ if(where==='on'&&!base){note('絵がありません。先に範囲を外して描いてください。');return}
+ const behind=where==='under'&&!!base,depth=85*$('flow').value/100
+ const field=where==='on'?Float32Array.from(drawnOn(base),v=>v*depth):new Float32Array(count).fill(depth)
+ if(!field.some(Boolean)){note('塗れる範囲がありません');return}
+ const next=filmLayer(field,base,ink,0,null,behind)
+ if(base?.optics)next.optics=behind?base.optics:optical(base.optics,'paint',{kind:'clear',mask:field.map(v=>v?255:0)})
+ const item=strokeItem({name:all||!where?'全体塗り':'範囲塗り',color:ink,gel:field,behind,mask:filmAlpha()})
+ if(!item)return
  saveState()
- const depth=85*$('flow').value/100
  $('film').textContent='均一 約'+Math.round(depth)+' µm'
- const next=filmLayer(new Float32Array(count).fill(depth),work().layer,ink,0)
- paintOver(lastFilm);commitLayer(next)
+ commitDrawing(next,item)
 }
+$('coat').onclick=()=>fillCoat()
+$('coatAll').onclick=()=>fillCoat(true)
 $('file').onclick=()=>{
  if(under){note('形は表と裏で同じなので、ヤスリは表から使います',['表に替える',()=>{setUnder(false);$('file').click()}]);return}
  if(!current().cap){note('ヤスリは付け爪で使えます',guideUI.session()?null:['付け爪に替える',()=>update({cap:true})]);return}
@@ -1445,7 +1599,7 @@ function ways(){
 for(const k of ['mirror','steady','where','tidy','taper']){
  const el=$(k),was=recall(k),box=el.type==='checkbox'
  if(was!=null){if(box)el.checked=was==='1';else if([...el.options].some(o=>o.value===was))el.value=was}
- el.onchange=()=>{remember(k,box?Number(el.checked):el.value);trial(true);render=true}
+ el.onchange=()=>{remember(k,box?Number(el.checked):el.value);if(k==='where')lineShelf.refresh(!$('ways').hidden);trial(true);render=true}
 }
 // Which places of the nail may take paint, when only the drawing itself is painted.
 function drawnOn(layer){
@@ -1462,7 +1616,7 @@ const middle=()=>{
 function setUp(str){
  const w=str.ways=ways()
  str.copies=+w.mirror?around(+w.mirror,middle()):[p=>p]
- str.gate=w.where==='on'&&work().layer?drawnOn(work().layer):null
+ str.gate=w.where==='on'?(work().layer?drawnOn(work().layer):new Uint8Array(count)):null
  str.behind=w.where==='under'&&!!work().layer&&![5,SMUDGE].includes(tool)
  if(tool===4&&!str.behind&&work().layer?.optics?.ink.some((v,i)=>i%4===3&&v===1))str.powderMask=new Uint8Array(count)
  str.path=[];str.long=0
@@ -1595,7 +1749,30 @@ function fillAt(str,x,y){
  flatten(str);return n>0
 }
 // The colour under the finger, as it is seen on the nail.
+const lightPick=document.createElement('canvas')
+lightPick.width=lightPick.height=3
+function paintLoupe(){
+ const c=$('nailLoupe')
+ c.hidden=!$('showLoupe').checked||mode!==3||!stroke||!stroke.insideStage||turn||room!=='make'
+ if(c.hidden)return
+ c.style.left=cursor.u>.5?'4%':'auto';c.style.right=cursor.u>.5?'auto':'4%'
+ const p=renderer.domElement,g=c.getContext('2d'),span=p.width/Math.max(1,stage.clientWidth)*38
+ g.fillStyle='#fff';g.fillRect(0,0,210,210)
+ g.drawImage(p,cursor.u*p.width-span/2,cursor.v*p.height-span/2,span,span,0,0,210,210)
+ g.beginPath();g.arc(105,105,9,0,2*Math.PI);g.lineWidth=5;g.strokeStyle='white';g.stroke()
+ g.lineWidth=2;g.strokeStyle='#672739';g.stroke()
+}
 function colourAt(x,y){
+ if($('sampleSource').value==='light'){
+  const p=renderer.domElement,c=lightPick.getContext('2d',{willReadFrequently:true}),visible=handle?.visible
+  try{
+   if(handle)handle.visible=false
+   renderStudio(renderer,scene,camera,striped)
+   c.drawImage(p,Math.max(0,Math.min(p.width-3,Math.round(cursor.u*p.width)-1)),Math.max(0,Math.min(p.height-3,Math.round(cursor.v*p.height)-1)),3,3,0,0,3,3)
+   const data=c.getImageData(0,0,3,3).data
+   return '#'+[0,1,2].map(i=>data[16+i].toString(16).padStart(2,'0')).join('')
+  }finally{if(handle)handle.visible=visible;render=true}
+ }
  const px=solo.material.map.image.getContext('2d').getImageData(Math.max(0,Math.min(509,Math.round(x)-1)),Math.max(0,Math.min(893,Math.round(y)-1)),3,3).data,sum=[0,0,0]
  for(let i=0;i<36;i++)if(i%4<3)sum[i%4]+=px[i]/9
  return '#'+sum.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('')
@@ -1678,7 +1855,22 @@ function trace(e){
   return
  }
  if(tool===FILL){if(!str.mark&&fillAt(str,x,y)){str.mark=true;showStroke(str)}return}
- if(tool===SMUDGE){if(smudge(str,x,y,film)){str.mark=true;showStroke(str)}return}
+ if(tool===SMUDGE){
+  if(smudge(str,x,y,film)){
+   if(str.gate){
+    // Restore protected pixels after each blend dab.
+    const ctx=str.layer.getContext('2d'),p=ctx.getImageData(0,0,512,896)
+    const old=str.unchanged??=work().layer.getContext('2d').getImageData(0,0,512,896).data
+    for(let k=0;k<count;k++)if(!str.gate[k]){
+     const j=8*((k>>8)*512+k%256)
+     for(let d=0;d<8;d++){p.data[j+d]=old[j+d];p.data[j+2048+d]=old[j+2048+d]}
+    }
+    ctx.putImageData(p,0,0)
+   }
+   str.mark=true;showStroke(str)
+  }
+  return
+ }
  if(str.neat){
   // The end of a straightened line still follows the hand.
   if(str.neat.kind==='line'){str.neat.points[1]=xy;redraw(str,str.neat.points);showStroke(str)}
@@ -1764,7 +1956,7 @@ function finishStroke(){
    flatten(str)
    if(tool>1)showStroke(str)
   }
-  const hole=strokeHole(stroke)
+  // Each saved layer is clipped to the actual contact.
   if(tool<2)stroke.layer=filmLayer(stroke.field,work().layer,ink,Math.round(24/Math.sqrt(+$('eta').value)),null,str.behind)
   else if(work().layer?.heightMap){
    let h=stroke.layer.heightMap=work().layer.heightMap.slice()
@@ -1789,13 +1981,31 @@ function finishStroke(){
    const mask=tool<2?stroke.field.map(v=>v>0?255:0):stroke.pixels?.data.filter((_,i)=>i%4===3)
    stroke.layer.optics=optical(work().layer.optics,'paint',{kind:tool===4?'glitter':'clear',mask,color:ink})
   }
-  saveState();if(!stroke.behind&&tool!==SMUDGE&&!str.powderMask)paintOver(...hole);commitLayer(stroke.layer)
+  let mark
+  if(!str.powderMask&&tool!==SMUDGE){
+   const gel=tool<2
+   mark=strokeItem({name:toolNames[placeOf(tool)],color:ink,pixels:gel?null:str.pixels?.data,
+    gel:gel?str.field:null,mask:gel?filmAlpha():null,
+    behind:!!str.behind,erase:tool===5,glitter:tool===4,opacity:gel?1:+$('flow').value/100})
+   if(!mark){stroke=null;unmount();mountSolo();makeTool();render=true;return}
+  }
+  if(tool===SMUDGE&&str.gate){
+   const px=str.layer.getContext('2d').getImageData(0,0,512,896).data
+   if(px.every((v,i)=>v===str.unchanged[i])){stroke=null;render=true;return}
+  }
+  saveState();commitDrawing(stroke.layer,mark,tool!==SMUDGE&&!str.powderMask)
  }
  stroke=null
 }
 const actionNow=()=>seals.active()?'sheet':partsMode?'parts':align?'aim':artMode?'art':guideUI.gesture()
 function start(e,action,shift,careful){
  quiet()
+ if(action==='draw'&&tool!==6&&!machine.active()&&!guideUI.session()){
+  if(ways().where==='on'&&(!work().layer||!drawnOn(work().layer).some(Boolean))){
+   note('塗れる絵がありません。先に範囲を外して描いてください。');return
+  }
+  if((tool===SMUDGE||tool===5)&&!work().layer){note('先に色を塗ってください');return}
+ }
  stroke={action,pointer:e,distance:0,speed:10,id:e.pointerId,careful,...shift}
  // A sticker or an ornament is taken hold of where the finger is. A new one rises
  // above the finger as soon as it is dragged, so that it stays in sight.
@@ -1814,7 +2024,7 @@ stage.addEventListener('pointerdown',e=>{
  if(mode!==3||turn||!solo||guideUI.gesture()==='camera'||artMode&&!desk.drawable())return
  if(stroke){
   // While aiming, a second finger that only taps puts the brush or the part down.
-  if(e.pointerType==='touch'&&sighting()&&stroke.pointer.pointerType==='touch'&&!second&&!taps?.still){
+  if(e.pointerType==='touch'&&sighting()&&stroke.pointer.pointerType==='touch'&&!second&&!gesture.current?.still){
    second={id:e.pointerId,at:e.timeStamp,x:e.clientX,y:e.clientY,e};e.stopImmediatePropagation();return
   }
   // The second contact changes a tentative stroke into a camera gesture.
@@ -1830,7 +2040,7 @@ stage.addEventListener('pointerdown',e=>{
  if(careful&&!armed&&(action==='draw'||action==='art')){startSight(e);return}
  const locked=(anchor||armed)&&!['parts','sheet','pick'].includes(action)
  if(locked)anchor=armed=false
- start(e,action,pointShift(e.pointerType,stage.getBoundingClientRect(),locked,cursor,e.clientX,e.clientY),careful)
+ start(e,action,pointShift(e.pointerType,stage.getBoundingClientRect(),locked,cursor,e.clientX,e.clientY,+$('aimDistance').value),careful)
  aimBar()
 },true)
 stage.addEventListener('pointermove',e=>{
@@ -2085,7 +2295,7 @@ function run(now){
  if(mode===2&&playing&&working&&!$('book').open){clock=Math.min(1,clock+dt/lessons[demo][1]);step();if(clock===1){playing=false;controls()}}
  if(mode===0&&getHand()&&bend!==want){bend+=Math.sign(want-bend)*Math.min(Math.abs(want-bend),dt*1.25);getHand().mixer.setTime(bend*1.11);render=true}
  if(machine.tick(dt,handle))render=true
- if(render&&$('load').hidden&&stage.clientWidth){positionTool();renderStudio(renderer,scene,camera,striped);spaLayer?.draw();render=false}
+ if(render&&$('load').hidden&&stage.clientWidth){positionTool();renderStudio(renderer,scene,camera,striped);spaLayer?.draw();paintLoupe();render=false}
  wake()
 }
 guideUI=controller({
@@ -2112,7 +2322,10 @@ desk=atelier({
  conflict:partError,active:()=>mode===3&&artMode,work,job:guideUI.job,solo:()=>solo,key:()=>side+id+(under?'裏':''),live:s=>stroke===s,
  save:saveState,render:()=>render=true,sync:syncWorkbench,note,undoNote,veil,
  previewInk,over:(c,old,next)=>{if(work().seals?.length)overStroke(c,work().seals,ratio(),cutout(changedPaint(old,next),work().band))},
- commit:(layer,whole)=>{if(!whole&&layer&&work().seals?.length)paintOver(changedPaint(work().layer,layer));commitLayer(layer)},
+ commit:(layer,whole)=>commitDrawing(layer,null,!whole),
+ fork:()=>forkForArt(),
+ showSample:p=>{quiet();unmount();mountSolo(p);makeTool();render=true},
+ applySample:p=>{if(p.seals)work().seals=p.seals;commitLayer(p.layer)},
  remount:()=>{unmount();mountSolo();makeTool();render=true},
  light:(a,flash)=>{const t=a*Math.PI/180;light.position.set(-3*Math.cos(t)-4*Math.sin(t),4*Math.cos(t)-3*Math.sin(t),6);light.intensity=flash?2.08:1.62;render=true},
  cure:()=>{$('stage').classList.add('activeLight');setTimeout(()=>$('stage').classList.remove('activeLight'),550)},
@@ -2126,7 +2339,9 @@ function stripMode(){
  if((main.dataset.strip||'')!==name)main.dataset.strip=name
 }
 function foldPanel(shut){
+ storeDrawer()
  document.querySelector('main').classList.toggle('full',shut);stripMode();panel.scrollTop=panel.scrollLeft=0
+ restoreDrawer()
  const chosen=[...panel.querySelectorAll('.on')].filter(b=>b.clientWidth);(shut?chosen.slice(0,1):chosen).forEach(bring)
  $('panelToggle').setAttribute('aria-expanded',!shut)
  $('panelToggle').innerHTML=icon(shut?'up':'down')+(shut?'道具':'閉じる')
@@ -2155,18 +2370,27 @@ document.addEventListener('keydown',e=>{
 copier({
  $,names,source:()=>({side,id}),busy:busyNail,
  ready:()=>{if(stroke||seals.started()){note('シールを貼り終えてから写してください');return false}putDownMachine();return true},
- apply:async targets=>{
-  const from=current(),here={side,id,visit}
+ apply:async(targets,groups,mirror,exact,active)=>{
+  const origin=current(),here={side,id,visit}
   await Promise.all([...new Set(targets.map(t=>t.side))].map(load))
-  if(here.visit!==visit||here.side!==side||here.id!==id)return
-  const copies=[]
+  if(!active()||here.visit!==visit||here.side!==side||here.id!==id||current()!==origin)return '写す元を選び直してください'
+  const from=mirror?flipDesign(origin):origin,copies=[],alerts=[]
+  const originSize=tipSpec(getHand().spec[id],from)
   for(const t of targets){
-   const target=sel[t.side][t.id],next=designFor(from,tipSpec(getHand().spec[id],from),tipSpec(hands[t.side].spec[t.id],target))
-   for(const key of ['tipSize','otherFit']){delete next[key];if(target[key])next[key]=target[key]}
-   const error=fitLinks(hands[t.side],t.id,next)
-   if(error){note(names[t.id]+'　'+error);return}
+   const target=sel[t.side][t.id],h=hands[t.side],label=titleOf(t.side+t.id)
+   const reason=verifySelection(from,target,groups)
+   if(reason)return label+'　'+reason
+   const spec=tipSpec(h.spec[t.id],target)
+   const next=transferDesign(from,target,originSize,spec,groups,exact)
+   const error=fitLinks(h,t.id,next)
+   if(error)return label+'　'+error
+   if(groups.some(k=>['all','shape','parts'].includes(k))){
+    const parts=faceOf(next).parts||[],outside=edgeParts(parts,next.tipSize||{width:spec.W,length:spec.L+(next.cap?next.E:.6)})
+    if(outside.length)alerts.push(label+'の飾り '+outside.join('、')+' 番')
+   }
    copies.push([t,next])
   }
+  if(alerts.length&&!confirm('縁にかかる可能性があります。\n'+alerts.join('\n')+'\nこのまま写しますか？'))return '対象の指や飾りの大きさを変更できます'
   saveState()
   for(const [t,next] of copies){
    sel[t.side][t.id]=next
@@ -2174,10 +2398,15 @@ copier({
   }
   Object.values(hands).forEach(h=>{h.root.visible=h===getHand()&&mode!==1})
   if(mode===3){turn=!outer().tipSize;if(!turn)getHand().root.visible=false;aim(turn?4:0);refreshTools()}else sync()
-  note(targets.length+'本に写しました')
+  undoNote(targets.length+'本に写しました')
+  return ''
  }
 })
+const sheetRows=design=>describeDesign(design,{names,forms,labels,patterns,colors},{L:hands.L?.spec,R:hands.R?.spec})
 const photograph=showcase({get renderer(){return renderer},scene,names,load,title:()=>room==='make'?meta.name:'',
+ key:()=>room==='make'?workId:'',rows:()=>sheetRows(sel),
+ note:()=>room==='make'?meta?.sheetMemo:'',
+ memo:s=>{if(room==='make'&&meta&&s!==(meta.sheetMemo||'')){meta.sheetMemo=s;touched()}},
  ready:()=>{
   if(seals.started()){note('シールの貼り付けを完了するか、取り消してから撮影してください');return false}
   putDownMachine();if(mode===1&&!outer().tipSize)openMode(0)
@@ -2196,36 +2425,61 @@ const lib=library(),prepared=new Map()
 let previewSource=null,workId=null,meta=null,saveTimer=0,waiting=0,unsaved=false,saving=Promise.resolve(true),visit=0,opening=-1
 const lesson={sel:{R:fresh(),L:fresh()},side:'R',id:1}
 const guide=coach({$,host:$('stage'),at:()=>room==='make',drawn:()=>!!outer().layer,fit:size})
-function saveNote(text){$('saved').textContent=text;$('workName').textContent=meta?.name||'新しい作品'}
+function editorPoint(){
+ return {side,id,all,under,mode,tab,tool,zoom,grip,ink,flipped,fullHand,widths:[...widths],
+  group:typeof captureNailGroup==='function'?captureNailGroup():null}
+}
+function saveNote(text){
+ if(!persistent&&text==='保存中…')text='閉じると消えます'
+ $('saved').textContent=text
+ $('saved').dataset.status=text==='保存済み'?'saved':text==='保存できません'||text.includes('消えます')?'warning':''
+ $('workName').textContent=meta?.name||'新しい作品'
+ $('workTitle').setAttribute('aria-label',($('workName').textContent)+'　'+(text==='保存済み'?'このブラウザに':'')+text+'　保存・名前・別案')
+ if($('directRescue'))$('directRescue').hidden=$('saved').dataset.status!=='warning'
+}
+const statusText=()=>!persistent?'閉じると消えます':savedVersion?'保存済み':'このまま残す'
+async function workSnapshot(){
+ const data=portable(sel),cursor=editorPoint(),hues=[...new Set([...data.R,...data.L].flatMap(s=>[s.hex,s.natural?.hex,s.back?.hex]).filter(Boolean))]
+ const m={...meta,cursor,side:cursor.side,hues}
+ return {meta:m,sel:await pack(data,toBlob)}
+}
 function touched(){
  if(room!=='make'||!workId)return
- // Someone who never pauses still gets a saved work every five seconds.
  if(!unsaved)waiting=performance.now()
  unsaved=true;saveNote('保存中…');clearTimeout(saveTimer);saveTimer=setTimeout(saveWork,Math.max(0,Math.min(900,waiting+5000-performance.now())))
 }
+let persistent=true,savedVersion=null,leavingCheck,branchBusy=false
 function saveWork(){
  clearTimeout(saveTimer)
- if(!unsaved||!workId)return saving
+ if(!unsaved||!workId||room!=='make')return saving
  unsaved=false
- const m=meta,data=portable(sel),hand=side
- // An earlier commit can finish after a new one has already been queued.
- // Only the last write can confirm the currently visible edit.
+ const m=meta,data=portable(sel),point=editorPoint()
  const writing=saving.then(async()=>{
   try{
    if(!m.name)m.name=nextName(await lib.list())
    const packed=await pack(data,toBlob)
-   Object.assign(m,{updated:Date.now(),side:hand})
-   await lib.write({...m},packed)
-   // Keep only the latest committed layers through the return to the list.
-   // Re-decoding all ten PNGs while leaving the page can race WebKit teardown.
-   if(saving===writing&&m===meta&&!unsaved){
-    previewSource={id:m.id,updated:m.updated,data}
-    saveNote('保存済み')
+   const hues=[...new Set([...data.R,...data.L].flatMap(s=>[s.hex,s.label,s.natural?.hex,s.natural?.label,s.back?.hex,s.back?.label]).filter(Boolean))]
+   const row={...m,cursor:point,side:point.side,hues}
+   const result=await lib.commit(row,packed,savedVersion)
+   if(m!==meta)return true
+   const old=m.id
+   Object.assign(m,{...result.meta,name:m.name===row.name?result.meta.name:m.name,swatches:m.swatches,sheetMemo:m.sheetMemo})
+   savedVersion=result.meta
+   if(result.forked){
+    workId=m.id
+    if(location.hash==='#make/'+old)window.history.replaceState(window.history.state,'','#make/'+workId)
+    const diff=result.diff.map(key=>(key[0]==='L'?'左':'右')+names[Number(key[1])])
+    alert('別の画面の変更を守るため、今の作品は「'+m.name+'」に残しました。'+(diff.length?'異なる爪は'+diff.join('、')+'です。':''))
    }
-   if(!m.asked){m.asked=true;navigator.storage?.persist?.().catch(()=>{})}
+   if(saving===writing&&!unsaved){
+    previewSource={id:m.id,updated:m.updated,data}
+    persistent=await lib.lasting()
+    if(saving===writing&&!unsaved)saveNote(statusText())
+   }
+   if(!m.asked&&persistent){m.asked=true;try{navigator.storage?.persist?.().catch(()=>{})}catch{}}
    return true
   }catch(e){
-   console.error(e)
+   console.warn(e)
    if(saving===writing&&m===meta){unsaved=true;saveNote('保存できません')}
    return false
   }
@@ -2233,15 +2487,99 @@ function saveWork(){
  saving=writing
  return writing
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden)saveWork()})
+async function flushWork(){
+ let ok=await saveWork()
+ if(!ok||unsaved||!savedVersion||room!=='make')return ok
+ const point=editorPoint(),m=meta
+ if(JSON.stringify(point)!==JSON.stringify(m.cursor)){
+  try{if(await lib.patch(m.id,{cursor:point},m.updated))m.cursor=point}
+  catch(e){console.warn(e);unsaved=true;saveNote('保存できません');return false}
+ }
+ return true
+}
+async function retainWork(){
+ if(room!=='make')return false
+ if(!persistent)try{persistent=await lib.retry()}catch(e){console.warn(e)}
+ touched()
+ return await saveWork()&&persistent
+}
+// Ask before navigation changes the visible page or drops the undo stack.
+function approveLeave(){
+ if(leavingCheck)return leavingCheck
+ if(room!=='make')return true
+ if(stroke)cancelTouch()
+ const lock=[document.querySelector('main'),document.querySelector('header')].filter(Boolean)
+ lock.forEach(el=>el.inert=true)
+ leavingCheck=(async()=>{
+  let ok=await flushWork()
+  while(!ok){
+   const choice=await pageUI.recover()
+   if(choice==='stay')return false
+   if(choice==='discard'){unsaved=false;clearTimeout(saveTimer);saving=Promise.resolve(true);return true}
+   ok=await retainWork()
+  }
+  return true
+ })().finally(()=>{lock.forEach(el=>el.inert=false);leavingCheck=null})
+ return leavingCheck
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&room==='make')flushWork()})
+window.addEventListener('pagehide',()=>{if(room==='make')flushWork()})
+// A variant starts with a clean history and an independent stored copy, but
+// keeps the camera, selected finger and tool. Never enter on a failed write.
+async function forkDesign(){
+ if(branchBusy||room!=='make'||stroke||seals.started())return false
+ branchBusy=true
+ const main=document.querySelector('main'),before=visit
+ main.inert=true
+ try{
+  if(!savedVersion&&!unsaved)touched()
+  if(!await flushWork()||before!==visit||unsaved)return false
+  const source=meta.id,now=Date.now(),fresh=meta.pictured===meta.updated
+  const key=newId(),row={id:key,name:variantName(meta.name,key),created:now,updated:now,cursor:editorPoint(),pictured:fresh?now:0}
+  await lib.copy(source,row,savedVersion)
+  const [,copy]=await lib.readWork(key)
+  if(!copy||before!==visit)return false
+  workId=key;meta=copy;savedVersion={...copy};previewSource=null
+  window.history.replaceState(window.history.state,'','#make/'+key)
+  history=[];future=[];merging='';refreshHistory();saveNote(statusText())
+  note('「'+copy.name+'」を開きました。元の作品は残っています。')
+  return true
+ }catch(error){console.warn(error);note('別案を作れませんでした。元の作品で続けます。');return false}
+ finally{main.inert=false;branchBusy=false}
+}
+const forkForArt=forkDesign
+async function compareWorks(key,hSide){
+ const at=visit,h=await load(hSide)
+ const one=async design=>{
+  if(at!==visit)throw Error('作品が変わりました')
+  const meshes=savedNails(h,design[hSide])
+  try{return thumbnail({renderer,scene},h,meshes,.56)}
+  finally{meshes.forEach(dispose);render=true}
+ }
+ const original=await savedDesign(key,hSide),a=await one(original)
+ try{return [a,await one(sel)]}catch(e){a.width=0;throw e}
+}
 // The preceding visit has released its shells. Build only the hand in use.
-async function putDesign(next,{side:hand='R',id:nail=1,all:group=false,mode:m=0}){
+async function putDesign(next,{side:hand='R',id:nail=1,all:group=false,mode:m=0},point){
  const at=visit
  sel=next;editedCap=null;under=false
  history=[];future=[];merging=''
  id=nail;all=group;mode=m;tab=0;bend=want=0;zoom=1
+ fullHand=!!point?.fullHand
+ if(point){
+  tab=point.tab;tool=point.tool;under=point.under&&!!next[hand][id].cap
+  if(tool===6&&under)tool=0
+  grip=point.grip;flipped=point.flipped
+  if(point.ink)ink=point.ink
+  point.widths.forEach((n,i)=>widths[i]=n)
+ }
  Object.values(hands).forEach(h=>h.mixer.setTime(0))
  await changeSide(hand)
+ if(at===visit&&getHand()){
+  if(typeof restoreNailGroup==='function')restoreNailGroup(point?.group||null)
+  if(nailGroup){sync();await Promise.all([...new Set(nailGroup.map(k=>k[0]))].map(load));if(at!==visit)return;sync()}
+  if(point){zoom=point.zoom;size()}
+ }
  if(at===visit&&hand==='L'&&!hands.R)load('R').catch(console.error)
 }
 async function leaveSpace(){
@@ -2249,6 +2587,7 @@ async function leaveSpace(){
  if(!from)return
  ++seq // A pending changeSide must not remount the editor after navigation.
  guide.stop();closeMenus();if(stroke)cancelTouch()
+ if(typeof mixNow!=='undefined')mixNow.reset?.()
  playing=false
  if(getHand()){mode=0;show(true,{leaving:true})}
  room=''
@@ -2264,8 +2603,7 @@ async function leaveSpace(){
  releaseSealCache()
  history=[];future=[];merging=''
  if(from==='lesson'){Object.assign(lesson,{sel,side,id});return}
- const name=meta.name||'新しい作品',ok=await saveWork()
- if(!ok)alert('「'+name+'」を保存できませんでした。端末の空き容量を確認してください。')
+ savedVersion=null;workId=null;meta=null
 }
 async function openWork(key){
  if(room==='make'&&workId===key)return
@@ -2276,6 +2614,8 @@ async function openWork(key){
  previewSource=null
  const o=prepared.get(key)||{}
  let next=o.sel,m=null
+ persistent=await lib.lasting()
+ if(my!==visit)return
  try{
   if(o.collection!=null){
    const set=await prepareCollection(o.collection,o.step,()=>my===visit)
@@ -2288,6 +2628,7 @@ async function openWork(key){
    if(my!==visit)return
    if(!!saved!==!!row)throw Error('作品の記録が一致しません')
    if(saved){next=adopt(await unpack(saved.sel,toCanvas));m=row}
+   else if(!prepared.has(key)){alert('この作品は削除されたか、別のブラウザで作られました。');pageUI.go('');return}
   }
  }catch(e){
   // Never continue on an empty hand here. Its first change would replace the work.
@@ -2297,14 +2638,16 @@ async function openWork(key){
  if(my!==visit)return
  prepared.delete(key)
  next??={R:fresh(),L:fresh()}
- ownColors.clear();[...next.R,...next.L].forEach(s=>{ownColors.add(s.col);if(s.back?.col!=null)ownColors.add(s.back.col)});listColors()
+ ownColors.clear();[...next.R,...next.L].forEach(s=>{ownColors.add(s.col);if(s.natural?.col!=null)ownColors.add(s.natural.col);if(s.back?.col!=null)ownColors.add(s.back.col)});listColors()
  room='make';workId=key;unsaved=false
- meta=m||{id:key,name:o.name||'',created:Date.now()}
- saveNote(m?'保存済み':'')
+ meta=m?{...m}:{id:key,name:o.name||'',created:Date.now()}
+ savedVersion=m
+ saveNote(statusText())
  opening=-1
- await putDesign(next,{side:o.side||m?.side,id:o.id,all:o.id==null})
+ const point=m?cursorInfo(m.cursor,m.side):null
+ await putDesign(next,point||{side:o.side,id:o.id,all:o.id==null},point)
  if(my!==visit)return
- if(o.sel||o.collection!=null)touched()
+ if(o.sel)touched()
  if(o.coach){foldPanel(false);guide.start()}
 }
 async function openLesson(part){
@@ -2368,6 +2711,7 @@ async function photographWork(m){
    const built={}
    photograph({
     current:()=>({digit:1,side:work.side||'R',close:false}),
+    key:()=>work.id,rows:()=>sheetRows(design),note:()=>work.sheetMemo,
     designs:h=>built[h.s]??=savedNails(h,design[h.s]),
     close:()=>Object.values(built).flat().forEach(dispose)
    },work.name)
@@ -2375,8 +2719,10 @@ async function photographWork(m){
  }finally{readingPhoto=false}
 }
 const pageUI=pages({$,lib,studio:{
+ beforeLeave:approveLeave,key:()=>room==='make'?workId:null,
+ retain:retainWork,snapshot:workSnapshot,branch:forkDesign,compare:compareWorks,verify:sel=>unpack(sel,toCanvas),
  prepare:(key,o)=>prepared.set(key,o),open:openWork,lesson:openLesson,picture:drawPicture,photograph:photographWork,
- leave:()=>{++visit;return leaveSpace()},work:()=>({id:workId,name:meta.name||'新しい作品'}),
+ leave:()=>{++visit;return leaveSpace()},work:()=>meta?({...meta,id:workId,name:meta.name||'新しい作品'}):null,
  rename:name=>{meta.name=name;touched()}
 }})
 guard({working:()=>['make','lesson'].includes(pageUI.page()),told:()=>note('もう一度戻ると、この画面を離れます')})

@@ -3,11 +3,13 @@ import {clone as cloneRig} from 'three/addons/utils/SkeletonUtils.js'
 import {softwareRenderer} from './cpu.js'
 import {renderStudio} from './gel.js'
 import {fitBed} from './bed.mjs'
+import {backgrounds,layoutSheet,photoName} from './sheet-layout.mjs'
+const BOARD=9
 
 export const styles=['指先をそろえる','軽く曲げる','扇形に開く','横からの艶','一本に寄る','両手で魅せる','10本すべて見せる','両手を軽く握る','裏側を見せる']
 // These poses hold both hands: one above the other, or side by side with the
 // palms open and the fingers curled so that all ten nails face the camera.
-export const pair=style=>style>4&&style<8
+export const pair=style=>style===BOARD||style>4&&style<8
 const CURLED=7,BELOW=8
 const tones=[['#ffffff','#ffffff'],['#fffcf6','#e7d6c9'],['#fff1ef','#cf9b9f'],['#f3effa','#a9b1cb'],['#53414e','#201920'],['#eee2d9','#93787b'],null]
 const CLEAR=tones.length-1,STRIPES=CLEAR-1
@@ -16,7 +18,7 @@ const rad=Math.PI/180
 // its three joints in degrees.
 const CROSSED=[[12.6,-34,35],[-65,-2.5,12],[-62,-11.5,0]]
 const point=()=>new T.Vector3()
-export const frame=style=>style===CURLED?[1500,1000]:[1200,1500]
+export const frame=style=>style===BOARD?[1800,1200]:style===CURLED?[1500,1000]:[1200,1500]
 const $=id=>document.getElementById(id)
 const surface=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c}
 
@@ -36,7 +38,29 @@ function copyPart(original){
  for(const child of original.children)if(!child.userData.w&&!child.userData.guide&&!child.userData.covered&&child.visible)n.add(copyPart(child))
  return n
 }
+// Board positions are based on the rotated envelopes, including stone height.
+// Clone bare nails only when a digit has no applied cap or natural polish.
+function board(h,designs,rotation){
+ const group=new T.Group(),bounds=new T.Box3(),tips=[]
+ let x=0
+ for(let j=0;j<designs.length;j++){
+  const mesh=designs[j]
+  let n
+  if(mesh)n=copyPart(mesh)
+  else{
+   const nail=h.photo.nails[j]
+   fitBed(nail,h.spec[j],false)
+   n=new T.Mesh(nail.geometry,nail.material)
+  }
+  n.position.set(0,0,0);n.rotation.set(0,rotation*rad,0)
+  const b=new T.Box3().setFromObject(n,true),width=b.getSize(point()).x
+  n.position.copy(b.getCenter(point())).negate();n.position.x+=x+width/2
+  group.add(n);tips.push(n);bounds.expandByObject(n,true);x+=width+.004
+ }
+ return {group,bounds,tips}
+}
 export function compose(h,designs,style,id,rotation=0){
+ if(style===BOARD)return board(h,designs,rotation)
  if(designs.some(m=>m?.userData.loose)){
   const group=new T.Group(),bounds=new T.Box3(),tips=[]
   let x=0
@@ -197,6 +221,7 @@ export function thumbnail(api,h,designs,scale=.3){
 }
 export function showcase(api){
  const dialog=$('shoot'),preview=$('photograph'),msg=$('shotStatus')
+ let output=0,serial=0,caption='',memoTimer
  let source=api,name='Nail-Studio',
  style=0,tone=0,side='R',digit=1,turn=0,seq=0,plate=null,url=null,shot=null
  function group(id,labels,handler){
@@ -208,27 +233,47 @@ export function showcase(api){
   })
   return active=>[...row.children].forEach((b,i)=>{const was=b.getAttribute('aria-pressed')==='true';b.setAttribute('aria-pressed',i===active);if(i===active&&!was&&row.scrollWidth>row.clientWidth+2)row.scrollLeft=b.offsetLeft-row.offsetLeft-40})
  }
+ const setOutput=group('shotMode',['手に載せる','爪だけ10本','デザイン表'],i=>{output=i;update()})
  const setPose=group('frames',styles,i=>{style=i;update()})
- const setTint=group('tones',['白','絹白','ローズ','藤色','墨色','縞','透過'],i=>{const redraw=tone===STRIPES||i===STRIPES;tone=i;update(redraw)})
+ const setTint=group('tones',backgrounds,i=>{const redraw=tone===STRIPES||i===STRIPES;tone=i;update(redraw)})
  const setSide=group('shotSide',['右手','左手'],i=>{side=i?'L':'R';update()})
  const setDigit=group('shotFinger',api.names,i=>{digit=i;update()})
  const setAngle=group('shotAngle',['左に傾ける','正面','右に傾ける'],i=>{turn=(i-1)*12;update()})
+ let stopDecode,activeCanvas
  function release(){
+  // WebKit need not settle decode() when a pending src is removed.
+  stopDecode?.()
   $('shareShot').hidden=true;preview.removeAttribute('src');$('saveShot').removeAttribute('href')
   if(url)URL.revokeObjectURL(url)
   url=shot=null
  }
  function clearPlate(){
-  if(plate)plate.width=0
+  if(plate&&plate!==activeCanvas)plate.width=0
   plate=null
  }
  // Only one PNG may be encoding at a time. Changes replace the pending
  // request, including across close/reopen, without retaining unused canvases.
  let encoding=false,queued=false
+ function encode(canvas){
+  return new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>reject(Error('PNG encoding did not complete')),15000)
+   try{canvas.toBlob(b=>{clearTimeout(timer);resolve(b)},'image/png')}
+   catch(e){clearTimeout(timer);reject(e)}
+  })
+ }
+ async function decode(){
+  if(!preview.decode)return
+  let timer
+  try{
+   await Promise.race([preview.decode(),new Promise((resolve,reject)=>{
+    stopDecode=resolve;timer=setTimeout(()=>reject(Error('Preview timeout')),10000)
+   })])
+  }finally{clearTimeout(timer);stopDecode=null}
+ }
  async function finish(id){
-  const [width,height]=frame(style),clear=tone===CLEAR,plain=!clear&&tone!==STRIPES
+  const {width,height}=plate,clear=output!==2&&tone===CLEAR,plain=output!==2&&!clear&&tone!==STRIPES
   const canvas=plain?surface(width,height):plate
-  encoding=true
+  encoding=true;activeCanvas=canvas
   try{
    if(plain){
     const c=canvas.getContext('2d'),g=c.createLinearGradient(0,0,width*.88,height)
@@ -237,14 +282,14 @@ export function showcase(api){
     c.shadowOffsetX=14;c.shadowOffsetY=24;c.shadowBlur=40;c.shadowColor=tone?'#42182b30':'#42182b1c'
     c.drawImage(plate,0,0)
    }
-   const b=await new Promise(done=>canvas.toBlob(done,'image/png'))
+   const b=await encode(canvas)
    if(id!==seq||!dialog.open)return
-   if(!b){msg.textContent='画像を保存できませんでした。';return}
+   if(!b)throw Error('画像を保存できませんでした。')
    // Do not expose a new save link over a previous frame. If a second
    // tap interrupts decoding, retire that URL only after decoding settles.
    const next=URL.createObjectURL(b)
    preview.src=next
-   try{await preview.decode?.()}
+   try{await decode()}
    catch(e){
     if(id===seq&&dialog.open){preview.removeAttribute('src');URL.revokeObjectURL(next);throw e}
    }finally{
@@ -252,32 +297,46 @@ export function showcase(api){
    }
    if(id!==seq||!dialog.open)return
    shot=b;url=next;preview.style.aspectRatio=width+'/'+height;preview.classList.toggle('clear',clear)
-   $('saveShot').href=url;$('saveShot').download=name+'-'+styles[style]+(clear?'-透過':'')+'.png'
+   $('saveShot').href=url;$('saveShot').download=photoName({title:name,id:source.key?.(),mode:output,style,label:styles[style],side,finger:api.names[digit],turn,tone,both:pair(style),stamp:Date.now(),serial:++serial})
    $('shareShot').hidden=!sharable()
-   msg.textContent=clear?'市松模様の所は透明です。ほかの写真や文字の上に重ねられます。':width.toLocaleString('ja')+' × '+height.toLocaleString('ja')+'　画像の長押しでも保存できます。'
+   msg.textContent=output===1?'上段は左、下段は右。左から親指順です。'+(clear?'市松部分は透明です。':''):clear?'市松模様の所は透明です。ほかの写真や文字の上に重ねられます。':width.toLocaleString('ja')+' × '+height.toLocaleString('ja')+'　画像の長押しでも保存できます。'
   }finally{
-   if(plain)canvas.width=0
-   encoding=false
+   if(canvas!==plate)canvas.width=0
+   activeCanvas=null;encoding=false
    if(queued&&dialog.open)update(false)
   }
  }
- async function update(redraw=true){
+ async function update(redraw=true,retry=0){
   const id=++seq
-  setPose(style);setSide(side==='R'?0:1);setDigit(digit);setAngle(1+turn/12);setTint(tone)
-  $('shotFinger').hidden=style!==4;$('shotSide').hidden=pair(style)
+  clearTimeout(memoTimer)
+  setOutput(output);setPose(style);setSide(side==='R'?0:1);setDigit(digit);setAngle(1+turn/12);setTint(tone)
+  $('shotFinger').hidden=!!output||style!==4;$('shotSide').hidden=!!output||pair(style)
+  $('frames').hidden=$('poseTitle').hidden=!!output
+  $('sheetOptions').hidden=output!==2
+  $('shotAngle').hidden=$('lightTitle').hidden=$('tones').hidden=$('tonesTitle').hidden=output===2
   msg.textContent='撮影中…';release()
   if(redraw)clearPlate()
   queued=encoding
   if(queued)return
   try{
    if(!plate){
-    const hands=await Promise.all((pair(style)?['L','R']:[side]).map(api.load))
+    const hands=await Promise.all((output||pair(style)?['L','R']:[side]).map(api.load))
     await new Promise(r=>requestAnimationFrame(r))
     if(id!==seq||!dialog.open)return
-    plate=capture(api,hands,source,style,digit,turn,1,tone===STRIPES)
+    if(output===2){
+     const sheet=surface(1,1)
+     try{
+      plate=layoutSheet(sheet,{title:caption,note:$('sheetMemo').value,rows:source.rows(),
+       photos:rotation=>capture(api,hands,source,BOARD,digit,rotation,.75,false)})
+     }catch(error){sheet.width=0;throw error}
+    }else plate=capture(api,hands,source,output===1?BOARD:style,digit,turn,1,tone===STRIPES)
    }
    await finish(id)
-  }catch(e){if(id===seq){msg.textContent='撮影できませんでした。ほかのポーズを選んでください。';console.error(e)}}
+  }catch(e){
+   if(id!==seq||!dialog.open)return
+   if(!retry){console.warn('撮影を再試行します',e);return update(true,1)}
+   msg.textContent='撮影できませんでした。もう一度背景かポーズを選んでください。';console.error(e)
+  }
  }
  // On a phone the share sheet can put the picture straight into the photo library.
  const file=()=>new File([shot],$('saveShot').download,{type:'image/png'})
@@ -290,17 +349,27 @@ export function showcase(api){
   if(dialog.open)return
   if(source!==api)source.close()
   source=from;name=(title||'Nail-Studio').replace(/[\\/:*?"<>|\s]+/g,'_')
+  caption=title||'Nail Studio'
+  $('sheetMemo').value=source.note?.()||''
   const current=from.current()
   digit=current.digit;side=current.side
   dialog.showModal();update()
  }
+ $('sheetMemo').oninput=()=>{
+  ++seq;release();queued=false
+  if(!encoding)clearPlate()
+  source.memo?.($('sheetMemo').value)
+  msg.textContent='メモを反映中…'
+  clearTimeout(memoTimer);memoTimer=setTimeout(()=>{if(dialog.open&&output===2)update()},650)
+ }
+ $('refreshSheet').onclick=()=>update()
  $('saveShot').addEventListener('click',()=>{msg.textContent='写真を書き出しました。端末の「ダウンロード」か「ファイル」を見てください。'})
  $('openShoot').onclick=()=>{if(api.ready())open(api,api.title())}
  $('endShoot').onclick=()=>dialog.close()
  dialog.onclose=()=>{
   // The close event is queued; it may belong to a previous opening.
   if(dialog.open)return
-  ++seq;queued=false;clearPlate();release();if(source!==api)source.close();source=api;api.resume()
+  clearTimeout(memoTimer);$('sheetMemo').value='';++seq;queued=false;clearPlate();release();if(source!==api)source.close();source=api;api.resume()
  }
  return open
 }

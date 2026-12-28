@@ -31,7 +31,9 @@ try{
   assert.deepEqual(errors,[])
  }
  const home=async count=>{
+  const viaLearn=(await at('#back span').innerText())==='学ぶ'
   await tap('#back')
+  if(viaLearn){await at('#learn:visible').waitFor();await tap('#back')}
   await at('#home:visible').waitFor()
   await page.waitForFunction(n=>document.querySelectorAll('#worksList .work').length===n,count)
  }

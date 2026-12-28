@@ -166,13 +166,18 @@ export function library(idb){
  }
  const use=(names,mode,run)=>queue(async()=>operate(await open(),names,mode,run))
  const unique=async(s,id)=>{
-  if(!id||await s('works').get(id)||await s('designs').get(id))throw stale()
+  if(!id||String(id).startsWith('legacy:')||await s('works').get(id)||await s('designs').get(id))throw stale()
  }
  const putNew=async(s,rows)=>{
-  for(const {meta,sel} of rows){
+  for(const {meta,sel,version=2,legacy} of rows){
    await unique(s,meta.id)
-   await s('works').put({...meta,rev:token()})
-   await s('designs').put({id:meta.id,v:2,sel})
+   if(legacy){
+    const id='legacy:'+meta.id
+    if(await s('designs').has(id))throw stale()
+    await s('designs').put({...legacy,id})
+   }
+   await s('works').put({...meta,format:version,rev:token()})
+   await s('designs').put({id:meta.id,v:version,sel})
   }
  }
  return {
@@ -202,14 +207,22 @@ export function library(idb){
   read:id=>use(['designs'],'readonly',s=>s('designs').get(id)),
   write:async(meta,sel)=>{
    const row=await serialMeta(meta)
-   return use(LISTS,'readwrite',async s=>{await s('works').put(row);await s('designs').put({id:row.id,v:1,sel})})
+   return use(LISTS,'readwrite',async s=>{
+    // This compatibility writer must never replace a migrated row or original.
+    if(String(row.id).startsWith('legacy:')||(await s('designs').get(row.id))?.v>1)throw stale()
+    await s('works').put(row)
+    await s('designs').put({id:row.id,v:1,sel})
+   })
   },
   commit:async(meta,sel,expected)=>{
    const next=await serialMeta({...meta})
    return use(LISTS,'readwrite',async s=>{
     const old=await s('works').get(next.id)
     const same=expected?matches(old,expected):!old
-    const prior=(!same||!old||!old.rev)?await s('designs').get(next.id):null
+    // A metadata revision can also come from a favorite or a duplicate.
+    // Only a successful design write certifies that migration has run.
+    const prior=(!same||old?.format!==2)?await s('designs').get(next.id):null
+    if(String(next.id).startsWith('legacy:')||prior?.v>2)throw stale()
     const forked=!same||!old&&!!prior
     let diff=[]
     if(forked){
@@ -222,7 +235,7 @@ export function library(idb){
      const id='legacy:'+old.id
      if(!await s('designs').get(id))await s('designs').put({...prior,id})
     }
-    next.rev=token()
+    next.format=2;next.rev=token()
     next.updated=Math.max(Date.now(),(old?.updated||0)+1)
     await s('works').put(next)
     await s('designs').put({id:next.id,v:2,sel})
@@ -258,8 +271,9 @@ export function library(idb){
    const meta=await s('works').get(id)
    if(expected&&!matches(meta,expected))throw stale()
    const row=await s('designs').get(id)
+   const legacy=await s('designs').get('legacy:'+id)
    await s('works').drop(id);await s('designs').drop(id);await s('designs').drop('legacy:'+id)
-   if(row&&meta)return {meta,sel:row.sel}
+   if(row&&meta)return {meta,sel:row.sel,version:row.v,legacy}
   })
  }
 }

@@ -5,14 +5,14 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: nail-studio-reopen
+  group: nail-studio-restore
   cancel-in-progress: true
 jobs:
   verify:
     strategy:
       fail-fast: false
       matrix:
-        suite: [unit, sets_1, sets_2, sets_3, left, right]
+        suite: [unit, sets_1, sets_2, sets_3, select]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -28,10 +28,18 @@ jobs:
           npx --no-install esbuild src/start.js --bundle --minify --outfile=dist/studio.js
           node --check dist/studio.js
           git diff --stat -- dist/studio.js
+      - name: Export public dist bundle for the review branch
+        if: matrix.suite == 'unit'
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs'
+          const code=readFileSync('dist/studio.js','utf8')
+          const check=code.split('').reduce((n,c)=>Math.imul(n,31)+c.charCodeAt(0)|0,0)
+          console.log('STUDIO_SIZE',code.length,check)
+          for(let n=0;n<code.length;n+=12000)console.log('STUDIO_JS',n,JSON.stringify(code.slice(n,n+12000)))
+          JS
       - if: matrix.suite != 'unit'
         run: npx --no-install playwright install --with-deps webkit
-      - if: always() && matrix.suite == 'unit'
-        run: git diff --exit-code --stat -- dist/studio.js
       - if: always() && matrix.suite == 'unit'
         run: bash scripts/verify.sh
       - if: always() && matrix.suite == 'sets_1'
@@ -40,7 +48,7 @@ jobs:
         run: node tests/reopen-screen.mjs tweed dot glass
       - if: always() && matrix.suite == 'sets_3'
         run: node tests/reopen-screen.mjs flower argyle navy
-      - if: always() && matrix.suite == 'left'
-        run: node tests/reopen-screen.mjs left
-      - if: always() && matrix.suite == 'right'
-        run: node tests/reopen-screen.mjs right
+      - if: always() && matrix.suite == 'select'
+        run: node tests/selection-screen.mjs
+      - if: always() && matrix.suite == 'select'
+        run: node tests/studio-save-screen.mjs

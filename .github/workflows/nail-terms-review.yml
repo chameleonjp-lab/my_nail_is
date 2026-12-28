@@ -11,6 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         film: [guide, technique]
+        part: [0,1,2]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,11 +29,13 @@ jobs:
           times=[float(x) for x in re.findall(r"\[([\d.]+),'",open('src/film-controls.js').read().split(film+'Film:[')[1].split('\n ]')[0])]
           at=[int(20*t)+14 for t in times]
           print(at)
+          part=${{matrix.part}}
+          canvas=Image.new('RGB',(4*195,2*343))
           for i,frame in enumerate(it):
-           if i in at:
-            b=io.BytesIO();Image.frombytes('RGB',(300,530),frame).save(b,format='JPEG',quality=80)
-            print('SHOT',i,base64.b64encode(b.getvalue()).decode())
+           if i in at and at.index(i)//7==part:
+            pos=at.index(i)%7
+            canvas.paste(Image.frombytes('RGB',(300,530),frame).resize((195,343)),(pos%4*195,pos//4*343))
           print('ALL',i+1)
-          for path in ['dist/'+film+'.webp','dist/arts.webp','dist/samples.webp']:
-           img=Image.open(path);img.thumbnail((650,650));b=io.BytesIO();img.convert('RGB').save(b,format='JPEG');print('SHOT',path,base64.b64encode(b.getvalue()).decode())
+          img=Image.open('dist/'+(film if not part else ['','arts','samples'][part])+'.webp');img.thumbnail((195,343));canvas.paste(img,(585,343))
+          b=io.BytesIO();canvas.save(b,format='JPEG',quality=74);print('IMG',base64.b64encode(b.getvalue()).decode())
           PY

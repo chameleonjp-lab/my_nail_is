@@ -1,0 +1,87 @@
+name: Studio branch verification
+on:
+  push:
+    branches: [codex/nail-studio-24-followup]
+permissions:
+  contents: read
+concurrency:
+  group: nail-qa-initial
+  cancel-in-progress: true
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [unit, publicsite, phone, old, save, current]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-audit --no-fund three@0.181.2 esbuild@0.28.2 @napi-rs/canvas@1.2.1 playwright@1.57.0
+      - name: Build
+        run: |
+          npx --no-install esbuild src/start.js --bundle --minify --outfile=dist/studio.js
+          node --check dist/studio.js
+          git diff --stat -- dist/studio.js
+      - if: matrix.suite != 'unit' && matrix.suite != 'phone'
+        run: npx --no-install playwright install --with-deps webkit
+      - if: matrix.suite == 'phone'
+        run: npx --no-install playwright install --with-deps chromium
+      - if: always() && matrix.suite == 'unit'
+        run: |
+          git diff --exit-code --stat -- dist/studio.js
+      - if: always() && matrix.suite == 'unit'
+        run: |
+          node tests/checkpoint.mjs && node tests/ornament.mjs
+      - if: always() && matrix.suite == 'unit'
+        run: |
+          bash scripts/verify.sh
+      - if: always() && matrix.suite == 'publicsite'
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs'
+          import {createHash} from 'node:crypto'
+          const hash=s=>createHash('sha256').update(s).digest('hex')
+          for(const path of ['index.html','style.css','studio.js']){
+           const html=readFileSync('dist/index.html','utf8'),url='https://chameleonjp.com/nail_art/'+(path==='index.html'?'':html.match(new RegExp(path+'[?]v=[^"]+'))[0])
+           const r=await fetch(url,{cache:'no-store'})
+           const a=hash(new Uint8Array(await r.arrayBuffer())),b=hash(readFileSync('dist/'+path))
+           console.log('PUBLIC',url,r.status,a,b,a===b)
+           if(a!==b)process.exitCode=1
+          }
+          JS
+      - if: always() && matrix.suite == 'publicsite'
+        run: |
+          STUDIO_PUBLIC=1 REPEAT=1 node tests/repeat-screen.mjs winter navy
+      - if: always() && matrix.suite == 'phone'
+        run: |
+          node tests/phone.mjs draw,art,touch,layout
+      - uses: actions/checkout@v4
+        if: matrix.suite == 'old'
+        with:
+          ref: 40674b3c86bf92d0651001cab86ce31c284fc1e2
+          path: prior
+          persist-credentials: false
+      - if: always() && matrix.suite == 'old'
+        run: |
+          cd prior && node tests/selection-screen.mjs && node tests/layers-screen.mjs && node tests/studio-save-screen.mjs
+      - if: always() && matrix.suite == 'save'
+        run: |
+          node tests/studio-save-screen.mjs
+      - if: always() && matrix.suite == 'save'
+        run: |
+          node tests/restore-screen.mjs --webkit
+      - if: always() && matrix.suite == 'current'
+        run: |
+          node tests/selection-screen.mjs
+      - if: always() && matrix.suite == 'current'
+        run: |
+          node tests/ornament-screen.mjs
+      - if: always() && matrix.suite == 'current'
+        run: |
+          node tests/photo-screen.mjs --webkit

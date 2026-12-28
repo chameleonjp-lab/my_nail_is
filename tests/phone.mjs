@@ -423,7 +423,11 @@ const parts={
   await o.kid('fingers',1);for(const k of [2,3,4,5,6,7]){await o.kid('coatKinds',k);const s=await look();o.check('7-4 コート '+k,s.coat===k-1&&s.film===(k>3)&&s.layer&&s.seals===1&&s.parts===1&&await o.ask(`sel.R.every(s=>s.coat?.kind===${k-1})`),s)}
   o.check('7-4 1回ずつ戻せる',await o.ask('history.length')===n+6);await o.kid('coatKinds',2);await o.kid('coatDeep',2);o.check('7-4 ぷっくり',(await look()).deep===1&&(await look()).film)
   const top=await o.ask("(()=>{const m=hands.R.caps[1],a=m.geometry.attributes.position,b=m.userData.over.geometry.attributes.position,i=49*27+24;return Math.hypot(a.getX(i)-b.getX(i),a.getY(i)-b.getY(i),a.getZ(i)-b.getZ(i))*1000})()");o.check('7-4 厚みがある',top>.4&&top<1,top)
-  await o.kid('coatKinds',5);await o.p.$eval('#coatBoth',e=>e.click());await o.p.waitForFunction(()=>document.getElementById('loadernote').textContent.includes('10本'));o.check('7-4 両手に塗る',await o.ask("['R','L'].every(h=>sel[h].every(s=>s.coat?.kind===4))"));await o.tap('#undo');o.check('7-4 両手を1回で戻す',await o.ask("sel.L.every(s=>!s.coat)&&sel.R.every(s=>s.coat?.kind===4)"));await o.tap('#undo')
+  await o.kid('coatKinds',5);await o.p.$eval('#coatBoth',e=>e.click());await o.p.waitForFunction(()=>document.getElementById('loadernote').textContent.includes('10本'));o.check('7-4 両手に塗る',await o.ask("['R','L'].every(h=>sel[h].every(s=>s.coat?.kind===4))"))
+  const afterBoth=await o.ask('history.length')
+  await o.p.$eval('#coatBoth',e=>e.click());await o.wait(300)
+  o.check('7-4 同じ仕上げは履歴を増やさない',await o.ask('history.length')===afterBoth)
+  await o.tap('#undo');o.check('7-4 両手を1回で戻す',await o.ask("sel.L.every(s=>!s.coat)&&sel.R.every(s=>s.coat?.kind===4)"));await o.tap('#undo')
   await o.p.waitForFunction(()=>document.getElementById('saved').textContent==='保存済み');await o.p.reload();await o.p.waitForFunction(()=>document.querySelector('#load').hidden&&document.body.dataset.page==='make');await o.wait(500);const kept=await look();o.check('7-4 開き直しても残る',kept.coat===1&&kept.deep===1&&kept.seals===1&&kept.parts===1&&kept.film,kept)
   await o.tab(7);await o.kid('fingers',3);await o.p.$eval('#offWhere',e=>e.scrollIntoView());o.check('7-5 何個あるか',(await o.p.textContent('#offSeals')).includes('1枚')&&(await o.p.textContent('#offParts')).includes('1個'));
   for(const [b,key] of [['offParts','parts'],['offSeals','seals'],['offArt','layer']]){await o.p.$eval('#'+b,e=>e.click());await o.wait(200);const s=await look();o.check('7-5 '+b,!s[key]&&s.coat===1&&await o.p.$eval('#'+b,e=>e.disabled),s)}

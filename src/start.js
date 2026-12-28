@@ -1504,24 +1504,28 @@ function finisher(){
  click('coatDeep',deep=>put({deep}))
  $('coatColor').oninput=e=>put({color:e.target.value});$('coatColor').onchange=()=>merging=''
  $('coatBoth').onclick=async()=>{
-  const other=side==='R'?'L':'R',here=side,coat=shown(current(),'coat'),at=visit
+  const other=side==='R'?'L':'R',here=side,coat=shown(current(),'coat'),at=visit,back=under,focus=id
+  if(!coat)return
   await load(other)
-  if(visit!==at||side!==here||mode===3)return
+  if(visit!==at||side!==here||mode===3||under!==back||id!==focus||shown(current(),'coat')!==coat)return
+  hands[other].root.visible=false
   const changed=[]
+  let total=0
   for(const h of ['R','L'])for(let k=0;k<5;k++){
    const s=sel[h][k]
-   if(under&&!s.cap||plain(s,'coat')===plain(current(),'coat'))continue
+   if(under&&!s.cap)continue
+   total++
+   if(plain(s,'coat')===plain(current(),'coat'))continue
    changed.push([h,k,s])
   }
-  if(!changed.length)return
+  if(!changed.length){note('両手'+total+'本はすでに同じ仕上げです');return}
   saveState()
   for(const [h,k,s] of changed){
    Object.assign(under?s.back??={}:s.cap?s:work(s),{coat});updateCap(hands[h],k)
   }
   const n=changed.length
-  hands[other].root.visible=false
   if(mode===1){unmount();mountSolo()}
-  sync();undoNote(n+'本に「'+coats[coat.kind]+'」を塗りました')
+  sync();undoNote('両手'+total+'本を「'+coats[coat.kind]+'」にそろえました（変更は'+n+'本）')
  }
  const words={parts:'パーツを外しました',seals:'シールをはがしました',art:'描いた絵を消しました',all:'飾りをすべて落としました'}
  function off(what){

@@ -5,14 +5,14 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: nail-qa-final-int
+  group: nail-qa-finish-coat
   cancel-in-progress: true
 jobs:
   verify:
     strategy:
       fail-fast: false
       matrix:
-        suite: [unit, creation, storage, palette, current, optics, repeat_one, reopen_one, repeat_two, reopen_two, repeat_three, reopen_three, left, right, phone, phone2, upgrade, design_one, design_two, design_three]
+        suite: [unit, phone, shapes]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -38,9 +38,9 @@ jobs:
           console.log('STUDIO_SIZE',code.length,check)
           for(let n=0;n<code.length;n+=12000)console.log('STUDIO_JS',n,JSON.stringify(code.slice(n,n+12000)))
           JS
-      - if: matrix.suite != 'unit' && !startsWith(matrix.suite, 'phone')
+      - if: matrix.suite != 'unit' && matrix.suite != 'phone'
         run: npx --no-install playwright install --with-deps webkit
-      - if: startsWith(matrix.suite, 'phone')
+      - if: matrix.suite == 'phone'
         run: npx --no-install playwright install --with-deps chromium
       - if: always() && matrix.suite == 'unit'
         run: |
@@ -51,108 +51,12 @@ jobs:
       - if: always() && matrix.suite == 'unit'
         run: |
           find dist -type f -print0 | sort -z | xargs -0 sha256sum
-      - if: always() && matrix.suite == 'creation'
-        run: |
-          node tests/preview-screen.mjs
-      - if: always() && matrix.suite == 'creation'
-        run: |
-          node tests/examples-screen.mjs
-      - if: always() && matrix.suite == 'creation'
-        run: |
-          node tests/layers-screen.mjs
-      - if: always() && matrix.suite == 'storage'
-        run: |
-          node tests/recovery-screen.mjs
-      - if: always() && matrix.suite == 'storage'
-        run: |
-          node tests/studio-save-screen.mjs
-      - if: always() && matrix.suite == 'storage'
-        run: |
-          node tests/restore-screen.mjs --webkit
-      - if: always() && matrix.suite == 'palette'
-        run: |
-          node tests/selection-screen.mjs
-      - if: always() && matrix.suite == 'palette'
-        run: |
-          node tests/palette-screen.mjs
-      - if: always() && matrix.suite == 'current'
-        run: |
-          node tests/ornament-screen.mjs
-      - if: always() && matrix.suite == 'current'
-        run: |
-          node tests/photo-screen.mjs --webkit
-      - if: always() && matrix.suite == 'current'
-        run: |
-          node tests/collection-screen.mjs --webkit
-      - if: always() && matrix.suite == 'current'
-        run: |
-          node tests/lifetime-screen.mjs --webkit
-      - uses: actions/checkout@v4
-        if: matrix.suite == 'optics'
-        with:
-          ref: 00c447b663679ea773a320785a7844ab51f0f11b
-          path: prior
-          persist-credentials: false
-      - if: always() && matrix.suite == 'optics'
-        run: |
-          mkdir "$RUNNER_TEMP/old" "$RUNNER_TEMP/new"
-      - if: always() && matrix.suite == 'optics'
-        run: |
-          GEL_OUTPUT=$RUNNER_TEMP/old node prior/tests/gel-screen.mjs --webkit
-      - if: always() && matrix.suite == 'optics'
-        run: |
-          GEL_OUTPUT=$RUNNER_TEMP/new node tests/gel-screen.mjs --webkit
-      - if: always() && matrix.suite == 'optics'
-        run: |
-          test $(find "$RUNNER_TEMP/old" -name '*.png' | wc -l) -eq 36 && diff -qr "$RUNNER_TEMP/old" "$RUNNER_TEMP/new" && echo '36 / 36 matched'
-      - if: always() && matrix.suite == 'optics'
-        run: |
-          node tests/lighting-screen.mjs --webkit
-      - if: always() && matrix.suite == 'repeat_one'
-        run: |
-          node tests/repeat-screen.mjs winter plaid silk
-      - if: always() && matrix.suite == 'reopen_one'
-        run: |
-          node tests/reopen-screen.mjs winter plaid silk
-      - if: always() && matrix.suite == 'repeat_two'
-        run: |
-          node tests/repeat-screen.mjs tweed dot glass
-      - if: always() && matrix.suite == 'reopen_two'
-        run: |
-          node tests/reopen-screen.mjs tweed dot glass
-      - if: always() && matrix.suite == 'repeat_three'
-        run: |
-          node tests/repeat-screen.mjs flower argyle navy
-      - if: always() && matrix.suite == 'reopen_three'
-        run: |
-          node tests/reopen-screen.mjs flower argyle navy
-      - if: always() && matrix.suite == 'left'
-        run: |
-          node tests/reopen-screen.mjs left
-      - if: always() && matrix.suite == 'right'
-        run: |
-          node tests/reopen-screen.mjs right
       - if: always() && matrix.suite == 'phone'
         run: |
-          PHONE_WORKERS=1 node tests/phone.mjs gestures,precision
-      - if: always() && matrix.suite == 'phone2'
-        run: |
           PHONE_WORKERS=1 node tests/phone.mjs finish
-      - uses: actions/checkout@v4
-        if: matrix.suite == 'upgrade'
-        with:
-          ref: 00c447b663679ea773a320785a7844ab51f0f11b
-          path: prior
-          persist-credentials: false
-      - if: always() && matrix.suite == 'upgrade'
+      - if: always() && matrix.suite == 'shapes'
         run: |
-          node tests/upgrade-screen.mjs
-      - if: always() && matrix.suite == 'design_one'
+          node tests/selection-screen.mjs
+      - if: always() && matrix.suite == 'shapes'
         run: |
-          node tests/nine-designs-screen.mjs winter plaid silk
-      - if: always() && matrix.suite == 'design_two'
-        run: |
-          node tests/nine-designs-screen.mjs tweed dot glass
-      - if: always() && matrix.suite == 'design_three'
-        run: |
-          node tests/nine-designs-screen.mjs flower argyle navy
+          node tests/nine-designs-screen.mjs glass

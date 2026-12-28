@@ -455,7 +455,12 @@ function size(){
  framing.position.y=(foot-edge)*d/(2*h)
  camera.left=-d*aspect/2;camera.right=-camera.left;camera.top=d*.5;camera.bottom=-camera.top;camera.updateProjectionMatrix();render=true
 }
-new ResizeObserver(size).observe(stage);
+// Do not change the observed box while the browser is delivering size
+// changes. A rotation or opening the parts drawer can resize it twice.
+let pendingResize=0
+new ResizeObserver(()=>{
+ if(!pendingResize)pendingResize=requestAnimationFrame(()=>{pendingResize=0;size()})
+}).observe(stage)
 // The complete hand is shown while choosing a shape or colour, and on request while drawing.
 const wholeHand=v=>mode===0&&v!==4||mode===3&&v===4
 function aim(v=0,reset=true){
@@ -2436,7 +2441,7 @@ async function previewOrigin({key,nail,stored},active){
  const mesh=cap(h.spec[+key[1]],source)
  try{return pieceFrame(mesh).after}finally{dispose(mesh);render=true}
 }
-async function previewPieces(source,index,keys,mirror,active){
+async function previewPieces(source,index,keys,mirror,percent,active){
  const at=visit,model=sel,focus=side+id
  await Promise.all([...new Set([source.key[0],...keys.map(k=>k[0])])].map(load))
  if(!active()||visit!==at||model!==sel)return
@@ -2451,7 +2456,7 @@ async function previewPieces(source,index,keys,mirror,active){
    try{
     for(const key of group){
      const k=+key[1],target=sel[hand][k]
-     const {next,part,error}=addOrnament(source.nail,index,target,from,h.spec[k],mirror)
+     const {next,part,error}=addOrnament(source.nail,index,target,from,h.spec[k],mirror,percent)
      if(error){errors.push(titleOf(key)+'　'+error);continue}
      const face=faceOf(next),mesh=cap(h.spec[k],face)
      temps.push({key,k,face,mesh})

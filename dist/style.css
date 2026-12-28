@@ -890,3 +890,5 @@ body:not([data-page=make]) #directRescue{display:none!important}
 .pieceFlags{gap:0}
 .pieceFlags label{display:flex;align-items:center;min-height:38px;gap:8px;font-size:.84rem}
 .pieceFlags input{width:20px;height:20px;accent-color:#8a3557;flex:none}
+.pieceFlags label:has(select){white-space:nowrap;margin-block:4px}
+#pieceNotice{font-size:.88rem;line-height:1.45}

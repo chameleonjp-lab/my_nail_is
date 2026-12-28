@@ -33,6 +33,8 @@ try{
     if(!fixture)return
     const row=r.result
     for(const hand of ['R','L'])row.sel[hand][3].parts=[{kind:2,size:1.2,u:.46,v:.75,color:'#c9d3e7',angle:0}]
+    row.sel.R[3].back.seals=[{kind:'water',pattern:0,x:.45,y:.6,size:1,angle:10,edge:0,opacity:95}]
+    row.sel.L[3].sheer=1
     designs.put(row)
    }
    t.oncomplete=()=>{
@@ -143,11 +145,13 @@ try{
  assert(await at('[data-target=R3]').isDisabled())
  await select('L2')
  await tap('#pieceMirror');await status()
+ await at('#pieceSize').selectOption('70');await status()
  assert(await at('#pieceApply').isEnabled())
  await tap('#pieceBackup')
  await tap('#pieceApply');await saved()
  const local=await read(target),copy=local.sel.L[2].parts[0]
  assert.equal(copy.kind,12)
+ assert(copy.size<edited.sel.R[3].parts[1].size)
  assert(Math.abs(copy.u+edited.sel.R[3].parts[1].u-1)<1e-9)
  assert.equal(copy.angle,-edited.sel.R[3].parts[1].angle)
  assert.deepEqual((await read('before:'+target)).sel,before.sel)

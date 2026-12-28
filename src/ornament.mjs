@@ -16,14 +16,14 @@ function measure(spec,s){
  const face=faceOf(s),p=tipSpec(spec,face)
  return {width:p.W,length:p.L+(s.cap?s.E:.6)}
 }
-export function addOrnament(source,index,target,from,to,mirror=false){
+export function addOrnament(source,index,target,from,to,mirror=false,percent=100){
  const parts=faceOf(source).parts,error=unavailable(parts,index)
  if(error)return {error}
  const a=measure(from,source),b=measure(to,target)
  const scale=Math.min(b.width/a.width,b.length/a.length)
  if(!Number.isFinite(scale)||scale<=0)return {error:'爪の寸法を確認してください'}
  const part=mirror?flipDesign({parts:[parts[index]]}).parts[0]:structuredClone(parts[index])
- part.size=Math.min(7,Math.max(.5,part.size*scale))
+ part.size=Math.max(.5,Math.min(7,part.size*scale)*percent/100)
  if(edgeParts([part],b).length)return {error:'飾りが爪の縁にかかります'}
  const next=cloneDesign(target),face=faceOf(next)
  if(!next.cap)next.natural=face

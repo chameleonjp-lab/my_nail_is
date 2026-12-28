@@ -42,7 +42,7 @@ export function piecePicker({$,names,types,swatch,titleOf,current,available,list
   trial?.release?.();trial=null
   if(originImage)originImage.width=0
   originImage=null
-  content.replaceChildren();message.textContent='';previous=null
+  content.replaceChildren();body.append(message);message.textContent='';previous=null
  }
  function step(label,goBack){
   reset();title.textContent=label;previous=goBack
@@ -137,6 +137,10 @@ export function piecePicker({$,names,types,swatch,titleOf,current,available,list
  function destinations(source,index,name,goBack){
   const active=step('追加する指',goBack)
   const chosen=new Set(),strip=make('div','','pieceStrip'),tools=make('div','','pieceFlags')
+  const size=make('select'),label=make('label','大きさ')
+  size.id='pieceSize'
+  for(const n of [100,85,70,55,40])size.add(new Option(n===100?'爪に合わせる':n+'%に縮小',n))
+  label.append(size);tools.append(label)
   const save=make('input'),mirror=make('input')
   save.type=mirror.type='checkbox';save.checked=true
   save.id='pieceBackup';mirror.id='pieceMirror'
@@ -165,7 +169,7 @@ export function piecePicker({$,names,types,swatch,titleOf,current,available,list
    }
   })
   const summary=make('b',(source.name?source.name+' ／ ':'')+titleOf(source.key)+' の'+name+'1個・表だけ')
-  content.append(summary,targets,strip,compare,tools,apply)
+  content.append(summary,targets,message,strip,compare,tools,apply)
   let request=0
   async function update(){
    const id=++request,valid=()=>active()&&id===request
@@ -178,7 +182,7 @@ export function piecePicker({$,names,types,swatch,titleOf,current,available,list
    if(!chosen.size)return
    message.textContent='大きさと重なりを確認しています…'
    try{
-    const result=await previewPieces(source,index,[...chosen],mirror.checked,valid)
+    const result=await previewPieces(source,index,[...chosen],mirror.checked,+size.value,valid)
     if(!valid()){result?.release?.();return}
     if(result?.error){message.textContent=result.error;return}
     trial=result
@@ -191,6 +195,6 @@ export function piecePicker({$,names,types,swatch,titleOf,current,available,list
     compare.hidden=false;apply.disabled=false
    }catch{if(valid())message.textContent='追加位置を確認できません。指を選び直してください。'}
   }
-  mirror.onchange=update;update()
+  size.onchange=mirror.onchange=update;update()
  }
 }

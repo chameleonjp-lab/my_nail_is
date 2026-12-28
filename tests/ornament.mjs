@@ -18,6 +18,9 @@ assert.deepEqual({source,target},keep)
 for(const link of [{lattice:{x:0}},{over:0},{mountAt:{angle:1}}])assert(unavailable([{...part,...link}],0))
 assert(unavailable([part,{...part,over:0}],0))
 assert(addOrnament({...source,parts:[{...part,u:.01}]},0,target,spec,spec).error)
+const edge={...source,parts:[{...part,u:.1}]}
+assert(addOrnament(edge,0,target,spec,spec).error)
+assert.equal(addOrnament(edge,0,target,spec,spec,false,70).part.size,2.1)
 const bare=addOrnament(source,0,{...target,cap:false},spec,spec).next
 assert.equal(bare.natural.parts.length,1)
 assert.equal(bare.parts.length,1)

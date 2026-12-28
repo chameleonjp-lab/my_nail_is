@@ -2797,7 +2797,7 @@ async function openWork(key){
    if(!!saved!==!!row)throw Error('作品の記録が一致しません')
    if(saved&&![1,2].includes(saved.v))throw Error('作品の保存形式に対応していません')
    if(saved){next=adopt(await unpack(saved.sel,toCanvas,true));m=row}
-   else if(!prepared.has(key)){alert('この作品は削除されたか、別のブラウザで作られました。');pageUI.go('');return}
+   else if(!prepared.has(key)){alert(!persistent?'保存先を開けません。作品一覧で再読み込みしてください。':'この作品は削除されたか、別のブラウザで作られました。');pageUI.go('');return}
   }
  }catch(e){
   // Never continue on an empty hand here. Its first change would replace the work.

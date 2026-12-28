@@ -26,6 +26,7 @@ const extra=`
 import {collections as sets,collectionHand as recipeHand} from './collections.js'
 import dims from '../dist/R.json'
 window.plate=async k=>{
+ setupStudio()
  if(!renderer.isWebGLRenderer)throw Error('WebGL 2 is required to photograph the sets')
  const W=1000,H=400,sheet=document.createElement('canvas'),c=sheet.getContext('2d')
  sheet.width=W;sheet.height=4*H

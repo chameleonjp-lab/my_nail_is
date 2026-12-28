@@ -78,6 +78,29 @@ export function releaseGelBuffer(renderer){
  const rt=buffers.get(renderer)
  if(rt){rt.dispose();buffers.delete(renderer)}
 }
+// Three reinitialises its GL caches on context restore. Detach the old
+// buffer/texture listeners now, including maps bound by the custom shaders.
+// Keep the CPU-side canvases, materials and editing state for re-upload.
+export function releaseStudioBuffers(renderer,scene,hands){
+ releaseGelBuffer(renderer)
+ const resources=new Set()
+ function collect(o){
+  if(o.geometry)resources.add(o.geometry)
+  if(o.skeleton?.boneTexture)resources.add(o.skeleton.boneTexture)
+  for(const m of [].concat(o.material||[])){
+   const uniforms=renderer.properties.get(m).uniforms
+   if(!uniforms)continue
+   for(const u of Object.values(uniforms)){
+    const t=u?.value
+    if(t?.isTexture&&!t.isRenderTargetTexture)resources.add(t)
+   }
+  }
+ }
+ scene.traverse(collect)
+ for(const h of Object.values(hands))h.photo.model.traverse(collect)
+ if(fabric)collect(fabric)
+ for(const item of resources)item.dispose()
+}
 function draw(renderer,scene,camera){
  if(!renderer.isWebGLRenderer)return renderer.render(scene,camera)
  let needed=false

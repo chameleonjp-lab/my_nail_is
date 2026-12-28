@@ -25,14 +25,14 @@ import {forms,en,names,surface,shape,formNotes} from './forms.mjs';
 import {wideTip,tipSpec,edgeParts,fitInk} from './tip-size.mjs'
 import {fitBed} from './bed.mjs'
 import {adorned,painted,underside,outline,dashes} from './under.mjs'
-import {ratioOf,sealLayer,sealedOptics,changedPaint,cutSeals,overStroke,motifs} from './stickers.js'
+import {ratioOf,sealLayer,sealedOptics,releaseSealCache,changedPaint,cutSeals,overStroke,motifs} from './stickers.js'
 import {coats,coloured,sameCoat,shine,coatMesh} from './topcoat.js'
 import {rememberSheet,forgetSheet} from './aftercare.mjs'
 import {triangleAt} from './contact.mjs'
 import {record} from './record.js'
 import {guard} from './touch.js'
 import {copy as copyLayer} from './art.js'
-import {fitGel,renderStudio,releaseGelBuffer} from './gel.js'
+import {fitGel,renderStudio,releaseGelBuffer,releaseStudioBuffers} from './gel.js'
 import {applyMicrorelief} from './microrelief.js'
 import {syncOptics,powderPixels} from './optics.js'
 import {follow,bend as arc,slim,tidy,around,flood,lengthOf} from './stroke.mjs'
@@ -100,14 +100,55 @@ let side='R',mode=0,tab=0,id=1,all=true,sel={R:fresh(),L:fresh()},wire=false,ben
 // The studio holds one work, or the practice hand of the learning page.
 let room='';const inLesson=()=>room==='lesson',busyNail=k=>inLesson()&&guideUI.has(k)
 let guideUI;const hands={},current=()=>guideUI?.session()?.draft??sel[side][id],getHand=()=>hands[side],stage=$('viewport');
-let scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,6),renderer=makeRenderer();
-stage.append(renderer.domElement);camera.position.z=2;renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+let scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,6),renderer;
+camera.position.z=2
+// The library, films and sample gallery need no GPU context. A thumbnail
+// regenerated on the home screen enters here through load(), too.
+let environment,contextLost=false,frameRequest=0
+function relight(){
+ if(!renderer.isWebGLRenderer)return
+ const env=new T.PMREMGenerator(renderer),studio=new RoomEnvironment()
+ try{
+  environment=env.fromScene(studio,.028)
+  scene.environment=environment.texture
+  scene.environmentIntensity=.52
+ }finally{studio.dispose();env.dispose()}
+}
+function setupStudio(){
+ if(renderer)return
+ renderer=makeRenderer()
+ stage.append(renderer.domElement)
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2))
+ renderer.domElement.addEventListener('webglcontextlost',e=>{
+  e.preventDefault()
+  contextLost=true
+  // Drop the targets while their old context is still lost. Disposing
+  // them after restore would delete handles belonging to another context.
+  releaseStudioBuffers(renderer,scene,hands)
+  environment?.dispose()
+  scene.environment=environment=null
+  if(room==='make')saveWork()
+ })
+ renderer.domElement.addEventListener('webglcontextrestored',()=>{
+  // Textures baked into render targets have no CPU copy to re-upload.
+  relight()
+  contextLost=false
+  size();render=true;wake()
+ })
+ relight()
+ size()
+}
+function wake(){
+ if(room&&!frameRequest&&!contextLost&&!document.hidden)frameRequest=requestAnimationFrame(run)
+}
 const light=new T.DirectionalLight(0xfff5ef,1.62);light.position.set(-3,4,6);scene.add(light,new T.HemisphereLight(0xfffaff,0xffdad4,1.48));
 const fill=new T.DirectionalLight(0xffebe7,.84);fill.position.set(4,1,-3);scene.add(fill);
-if(renderer.isWebGLRenderer){const env=new T.PMREMGenerator(renderer),room=new RoomEnvironment();scene.environment=env.fromScene(room,.028).texture;scene.environmentIntensity=.52;room.dispose();env.dispose();}
+
 let pivot=new T.Group(),space=new T.Group(),framing=new T.Group();scene.add(framing);framing.add(pivot);pivot.add(space);
 const loader=new GLTFLoader(),cache={},reach=new Map();
 async function load(s){
+ const at=visit
+ setupStudio()
  // The hand and its fitting data belong together: never mix one from an old cache.
  if(!cache[s])cache[s]=Promise.all([loader.loadAsync('./Salon_'+s+'.glb?v=16'),fetch('./'+s+'.json?v=16').then(r=>r.json())]).then(([model,spec])=>{
  let root=model.scene,skin=root.getObjectByName(s+'_Skin'),nails=spec.map(p=>root.getObjectByName(s+'_Nail_'+p.name));
@@ -116,9 +157,14 @@ async function load(s){
  let h=hands[s]={root,skin,nails,spec,mixer,caps:[],s};space.add(root);root.visible=false;
  h.photo=photoRig(root,spec,s)
  spec.forEach(p=>{let far;reach.set(p,x=>(far??=outline(skin.geometry.attributes.position,skin.geometry.attributes.skinIndex,(h.baseGeom||skin.geometry).index.array,p))(x))})
- nails.forEach((n,i)=>{n.userData.f=i;n.material.roughness=.33;addWire(n);updateCap(h,i)});
+ nails.forEach((n,i)=>{n.userData.f=i;n.material.roughness=.33;addWire(n)});
  addWire(skin);return h})
- return cache[s]
+ const hand=await cache[s]
+ // The photo of a saved work supplies its own nails. Never restore the
+ // editor's textures just because a list thumbnail needs a hand model.
+ // Undefined means not mounted yet. Null is an intentionally bare nail.
+ if(room&&at===visit)hand.nails.forEach((_,i)=>{if(hand.caps[i]===undefined)updateCap(hand,i)})
+ return hand
 }
 function addWire(n){
  let m=new T.MeshBasicMaterial({wireframe:true,transparent:true,opacity:n.isSkinnedMesh?.21:.44,color:0x472039,depthWrite:false});
@@ -127,7 +173,17 @@ function addWire(n){
  w.userData.w=true;w.visible=wire;w.renderOrder=3;n.add(w);
 }
 function dispose(obj){
- if(!obj)return;obj.removeFromParent();obj.traverse(n=>{if(n.geometry&&!n.userData.w)n.geometry.dispose();if(n.material){const map=n.material.map;map?.dispose();if(map?.userData.lacquer)map.image.width=0;n.material.dispose()}})
+ if(!obj)return
+ obj.removeFromParent()
+ obj.traverse(n=>{
+  if(n.geometry&&!n.userData.w)n.geometry.dispose()
+  if(n.userData.trialBase)n.userData.trialBase.width=0
+  if(!n.material)return
+  const map=n.material.map
+  map?.dispose()
+  if(map?.userData.lacquer)map.image.width=0
+  n.material.dispose()
+ })
 }
 function drawFlower(c,x,y,r,color,count=6,center=true){
  c.fillStyle=color;
@@ -356,7 +412,12 @@ function size(){
  const phoneEdit=mode===3&&view===0&&!guideUI?.session()&&matchMedia('(any-pointer: coarse) and (max-width: 599px)').matches
  $('stage').classList.toggle('zoomRoom',phoneEdit&&zoom>=1.23)
  let w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;
- let aspect=w/h;renderer.setSize(w,h,false);
+ if(!renderer||contextLost)return
+ let aspect=w/h
+ const el=renderer.domElement,dpr=renderer.getPixelRatio?.()
+ // A zoom or a camera change may call size() several times per gesture.
+ // Assigning the same canvas size again discards the drawing buffer.
+ if(!dpr||el.width!==Math.floor(w*dpr)||el.height!==Math.floor(h*dpr))renderer.setSize(w,h,false);
  const p=getHand()&&tipSpec(getHand().spec[id],outer()),span=p?(p.L+(mode===2?(demo===0?current().E:4):outer().E))*.001:.025
  const whole=wholeHand(view),touchRoom=mode===3&&!whole&&matchMedia('(any-pointer: coarse)').matches&&guideUI?.job()?.type!=='handcare'?liftFor(h):0
  // The guide of the first work covers more of the lower edge than the buttons do.
@@ -465,8 +526,8 @@ function cleanDemo(){
 }
 // The hidden copy on the hand only needs rebuilding when leaving this view.
 let editedCap,practised=false
-function show(reset=true){
- if(mode===0&&current().tipSize)mode=1
+function show(reset=true,{leaving=false}={}){
+ if(!leaving&&mode===0&&current().tipSize)mode=1
  if(current().tipSize)fullHand=false
  dropOffer()
  if(under&&(!tab||mode===2||inLesson()||!current().cap))under=false
@@ -474,7 +535,7 @@ function show(reset=true){
  spaLayer?.close();spaLayer=null;bath?.remove();bath=null;$('stage').classList.remove('caring')
  machine.close()
  seals.close()
- if(editedCap){updateCap(...editedCap);editedCap=null}
+ if(editedCap){if(!leaving)updateCap(...editedCap);editedCap=null}
  pts.clear();down=null;prev=0
  let h=getHand();if(!h)return;
  $('film').textContent='';stroke=null
@@ -482,6 +543,7 @@ function show(reset=true){
  if(practised||guideUI.session()){history=[];future=[];merging=''}
  practised=!!guideUI.session()
  release(handle);handle=null;turn=false;align=anchor=armed=picking=false;cursor={u:grip>0?.76:.24,v:.45};alignPlaced=false;artMode=false;partsMode=false;rackUI.reset();cleanDemo();unmount();
+ if(leaving){guideUI.enter();return}
  Object.values(hands).forEach(a=>{a.root.visible=(a===h&&(mode!==1));a.caps.forEach(n=>{if(n)n.visible=true})});
  if(mode!==0){bend=want=0;h.mixer.setTime(0);all=false}
  if((mode===1||mode===3)){mountSolo()}
@@ -497,10 +559,10 @@ const unstuck='貼りかけのシールは、貼る前に戻りました'
 let seq=0;
 async function changeSide(s){
  let my=++seq;$('load').hidden=false;
- try{await load(s);if(my!==seq)return;side=s;
+ try{await load(s);if(my!==seq)return;side=s;wake();
   // The bare hand stays covered while a saved work is still being read.
   $('load').hidden=opening!==visit;show()}
- catch(error){console.error(error);$('load').textContent='読み込めませんでした。再読み込みしてください。'}
+ catch(error){if(my!==seq)return;console.error(error);$('load').textContent='読み込めませんでした。再読み込みしてください。'}
 }
 const aimed=()=>[0,1,2,3,4].filter(k=>(all&&mode===0||id===k)&&!busyNail(side+k)&&(!under||sel[side][k].cap))
 const body=['j','E','cap','file','pinch','smile','rise','peak']
@@ -783,9 +845,9 @@ function cancelPointers(){
  if(stroke)cancelTouch()
  pts.clear();down=null;prev=0
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelPointers();stamp=performance.now();render=true})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelPointers();else wake();stamp=performance.now();render=true})
 window.addEventListener('blur',cancelPointers)
-renderer.domElement.addEventListener('webglcontextrestored',()=>{render=true});
+addEventListener('pageshow',()=>{render=true;wake()})
 stage.onlostpointercapture=stage.onpointercancel=e=>{pts.delete(e.pointerId);down=null};
 // The nail under the finger, or else the closest one within reach of it.
 function nailAt(x,y,reach=26){
@@ -837,7 +899,7 @@ function mountSolo(){
  }else space.add(shell)
  dress()
 }
-function unmount(){dispose(shell);solo=shell=null}
+function unmount(){dispose(shell);solo=shell=null;quiet()}
 // Turn to the other side of the nail. The tools then work on that side.
 let told=false
 function setUnder(to){
@@ -908,7 +970,7 @@ const rackUI=rack({$,list,buttons,on,aimBar,items:()=>work().parts||[],save:part
 },mesh:()=>solo,redraw:()=>render=true,note,undoNote,clash:parts=>partError(parts),ready:()=>partsMode&&mode===3&&!turn&&!stroke,under:()=>under,
  span:()=>{const s=outer(),p=tipSpec(getHand().spec[id],s);return [p.W,p.L+s.E]}})
 const machine=drill({
- $,on,click,sheet,cpu:!renderer.isWebGLRenderer,side:()=>side,id:()=>id,
+ $,on,click,sheet,get cpu(){return !renderer?.isWebGLRenderer},side:()=>side,id:()=>id,
  grip:()=>grip,facing:()=>flipped,customer:getHand,source:()=>hands.R,target:()=>getHand().nails[id],turn:()=>turn,
  enabled:()=>mode===3&&!guideUI.session()&&!artMode&&!partsMode&&!under,cap:()=>current().cap,nail:work,solo:()=>solo,
  save:saveState,commit:commitLayer,render:()=>render=true,sync:syncWorkbench,shed:shedFilm,
@@ -1285,9 +1347,9 @@ function finisher(){
  click('coatDeep',deep=>put({deep}))
  $('coatColor').oninput=e=>put({color:e.target.value});$('coatColor').onchange=()=>merging=''
  $('coatBoth').onclick=async()=>{
-  const other=side==='R'?'L':'R',here=side,coat=shown(current(),'coat')
+  const other=side==='R'?'L':'R',here=side,coat=shown(current(),'coat'),at=visit
   await load(other)
-  if(side!==here||mode===3)return
+  if(visit!==at||side!==here||mode===3)return
   saveState()
   let n=0
   for(const h of ['R','L'])for(let k=0;k<5;k++){
@@ -2017,12 +2079,14 @@ $('play').onclick=()=>{if(clock>=1)clock=0;playing=!playing;controls()};
 $('restart').onclick=()=>{clock=0;playing=true;controls();step()};
 $('progress').oninput=e=>{clock=+e.target.value/1000;playing=false;controls();step()};
 function run(now){
+ frameRequest=0
+ if(!room||contextLost||document.hidden)return
  const dt=Math.min(.27,(now-stamp)/1000);stamp=now;
  if(mode===2&&playing&&working&&!$('book').open){clock=Math.min(1,clock+dt/lessons[demo][1]);step();if(clock===1){playing=false;controls()}}
  if(mode===0&&getHand()&&bend!==want){bend+=Math.sign(want-bend)*Math.min(Math.abs(want-bend),dt*1.25);getHand().mixer.setTime(bend*1.11);render=true}
  if(machine.tick(dt,handle))render=true
- if(render&&stage.clientWidth){positionTool();renderStudio(renderer,scene,camera,striped);spaLayer?.draw();render=false}
- requestAnimationFrame(run)
+ if(render&&$('load').hidden&&stage.clientWidth){positionTool();renderStudio(renderer,scene,camera,striped);spaLayer?.draw();render=false}
+ wake()
 }
 guideUI=controller({
  spa:(st,u,notify)=>{
@@ -2092,9 +2156,9 @@ copier({
  $,names,source:()=>({side,id}),busy:busyNail,
  ready:()=>{if(stroke||seals.started()){note('シールを貼り終えてから写してください');return false}putDownMachine();return true},
  apply:async targets=>{
-  const from=current(),here={side,id}
+  const from=current(),here={side,id,visit}
   await Promise.all([...new Set(targets.map(t=>t.side))].map(load))
-  if(here.side!==side||here.id!==id)return
+  if(here.visit!==visit||here.side!==side||here.id!==id)return
   const copies=[]
   for(const t of targets){
    const target=sel[t.side][t.id],next=designFor(from,tipSpec(getHand().spec[id],from),tipSpec(hands[t.side].spec[t.id],target))
@@ -2113,7 +2177,7 @@ copier({
   note(targets.length+'本に写しました')
  }
 })
-const photograph=showcase({renderer,scene,names,load,title:()=>room==='make'?meta.name:'',
+const photograph=showcase({get renderer(){return renderer},scene,names,load,title:()=>room==='make'?meta.name:'',
  ready:()=>{
   if(seals.started()){note('シールの貼り付けを完了するか、取り消してから撮影してください');return false}
   putDownMachine();if(mode===1&&!outer().tipSize)openMode(0)
@@ -2144,7 +2208,9 @@ function saveWork(){
  if(!unsaved||!workId)return saving
  unsaved=false
  const m=meta,data=portable(sel),hand=side
- return saving=saving.then(async()=>{
+ // An earlier commit can finish after a new one has already been queued.
+ // Only the last write can confirm the currently visible edit.
+ const writing=saving.then(async()=>{
   try{
    if(!m.name)m.name=nextName(await lib.list())
    const packed=await pack(data,toBlob)
@@ -2152,38 +2218,51 @@ function saveWork(){
    await lib.write({...m},packed)
    // Keep only the latest committed layers through the return to the list.
    // Re-decoding all ten PNGs while leaving the page can race WebKit teardown.
-   previewSource={id:m.id,updated:m.updated,data}
-   if(m===meta&&!unsaved)saveNote('保存済み')
+   if(saving===writing&&m===meta&&!unsaved){
+    previewSource={id:m.id,updated:m.updated,data}
+    saveNote('保存済み')
+   }
    if(!m.asked){m.asked=true;navigator.storage?.persist?.().catch(()=>{})}
    return true
   }catch(e){
    console.error(e)
-   if(m===meta){unsaved=true;saveNote('保存できません')}
+   if(saving===writing&&m===meta){unsaved=true;saveNote('保存できません')}
    return false
   }
  })
+ saving=writing
+ return writing
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveWork()})
-// Swap all ten nails at once. Tools are put down on the old design first.
+// The preceding visit has released its shells. Build only the hand in use.
 async function putDesign(next,{side:hand='R',id:nail=1,all:group=false,mode:m=0}){
- if(getHand()){mode=0;show()}
- const changed=changedNails(sel,next)
+ const at=visit
  sel=next;editedCap=null;under=false
- for(const [s,k] of changed)if(hands[s])updateCap(hands[s],k)
  history=[];future=[];merging=''
  id=nail;all=group;mode=m;tab=0;bend=want=0;zoom=1
  Object.values(hands).forEach(h=>h.mixer.setTime(0))
  await changeSide(hand)
- if(hand==='L'&&!hands.R)load('R').catch(console.error)
+ if(at===visit&&hand==='L'&&!hands.R)load('R').catch(console.error)
 }
 async function leaveSpace(){
  const from=room
  if(!from)return
- releaseGelBuffer(renderer)
+ ++seq // A pending changeSide must not remount the editor after navigation.
  guide.stop();closeMenus();if(stroke)cancelTouch()
  playing=false
- if(getHand()){mode=0;show()}
+ if(getHand()){mode=0;show(true,{leaving:true})}
  room=''
+ // Release only derived resources. Paint layers are still needed by the
+ // asynchronous save, the next thumbnail or an unfinished lesson.
+ for(const h of Object.values(hands)){
+  h.root.visible=false
+  h.caps.forEach(dispose)
+  h.caps.length=0
+ }
+ renderer?.renderLists?.dispose()
+ releaseGelBuffer(renderer)
+ releaseSealCache()
+ history=[];future=[];merging=''
  if(from==='lesson'){Object.assign(lesson,{sel,side,id});return}
  const name=meta.name||'新しい作品',ok=await saveWork()
  if(!ok)alert('「'+name+'」を保存できませんでした。端末の空き容量を確認してください。')
@@ -2205,8 +2284,10 @@ async function openWork(key){
   }
   else if(o.sample!=null)next=adopt(sampleDesign(o.sample))
   if(!next){
-   const saved=await lib.read(key)
-   if(saved){next=adopt(await unpack(saved.sel,toCanvas));m=(await lib.list()).find(w=>w.id===key)}
+   const [saved,row]=await lib.readWork(key)
+   if(my!==visit)return
+   if(!!saved!==!!row)throw Error('作品の記録が一致しません')
+   if(saved){next=adopt(await unpack(saved.sel,toCanvas));m=row}
   }
  }catch(e){
   // Never continue on an empty hand here. Its first change would replace the work.
@@ -2222,6 +2303,7 @@ async function openWork(key){
  saveNote(m?'保存済み':'')
  opening=-1
  await putDesign(next,{side:o.side||m?.side,id:o.id,all:o.id==null})
+ if(my!==visit)return
  if(o.sel||o.collection!=null)touched()
  if(o.coach){foldPanel(false);guide.start()}
 }
@@ -2246,29 +2328,51 @@ $('serviceDlg').addEventListener('close',()=>{if(inLesson()&&mode===3&&!guideUI.
 function savedNails(h,nails){
  return nails.map((s,i)=>!s.cap&&!painted(s.natural)?null:cap(h.spec[i],work(s)))
 }
-async function savedDesign(key){
+async function savedDesign(key,hand){
  const saved=await lib.read(key)
  if(!saved)throw Error('作品がありません')
- return adopt(await unpack(saved.sel,toCanvas))
+ // Thumbnails use only one hand. A full photograph can still show both.
+ const data=hand?{R:[],L:[],[hand]:saved.sel[hand]}:saved.sel
+ return adopt(await unpack(data,toCanvas))
 }
 async function drawPicture(m){
+ const my=visit,hand=m.side||'R'
  const recent=previewSource?.id===m.id&&previewSource.updated===m.updated
- const design=recent?adopt(previewSource.data):await savedDesign(m.id)
+ const design=recent?adopt(previewSource.data):await savedDesign(m.id,hand)
  if(recent)previewSource=null
- const hand=m.side||'R',h=await load(hand),meshes=savedNails(h,design[hand])
- let canvas
+ if(my!==visit)return
+ const h=await load(hand)
+ if(my!==visit)return
+ const meshes=savedNails(h,design[hand])
+ let canvas,thumb
  try{canvas=thumbnail({renderer,scene},h,meshes)}finally{meshes.forEach(dispose);render=true}
- const thumb=await new Promise(ok=>canvas.toBlob(ok,'image/jpeg',.86))
- canvas.width=0
+ try{thumb=await new Promise(ok=>canvas.toBlob(ok,'image/jpeg',.86))}finally{canvas.width=0}
  if(thumb)await lib.patch(m.id,{thumb,pictured:m.updated,look:LOOK},m.updated)
 }
+// A slow library read must not open a different work after navigation.
+// A burst of requests decodes one set at a time, keeping only the last tap.
+let requestedPhoto=null,readingPhoto=false
 async function photographWork(m){
- const design=await savedDesign(m.id),built={}
- photograph({
-  current:()=>({digit:1,side:m.side||'R',close:false}),
-  designs:h=>built[h.s]??=savedNails(h,design[h.s]),
-  close:()=>Object.values(built).flat().forEach(dispose)
- },m.name)
+ requestedPhoto={work:m,at:visit}
+ if(readingPhoto)return
+ readingPhoto=true
+ try{
+  while(requestedPhoto){
+   const {work,at}=requestedPhoto
+   requestedPhoto=null
+   if(at!==visit)continue
+   let design
+   try{design=await savedDesign(work.id)}
+   catch(e){if(at===visit&&!requestedPhoto)throw e;continue}
+   if(at!==visit||requestedPhoto)continue
+   const built={}
+   photograph({
+    current:()=>({digit:1,side:work.side||'R',close:false}),
+    designs:h=>built[h.s]??=savedNails(h,design[h.s]),
+    close:()=>Object.values(built).flat().forEach(dispose)
+   },work.name)
+  }
+ }finally{readingPhoto=false}
 }
 const pageUI=pages({$,lib,studio:{
  prepare:(key,o)=>prepared.set(key,o),open:openWork,lesson:openLesson,picture:drawPicture,photograph:photographWork,
@@ -2276,7 +2380,7 @@ const pageUI=pages({$,lib,studio:{
  rename:name=>{meta.name=name;touched()}
 }})
 guard({working:()=>['make','lesson'].includes(pageUI.page()),told:()=>note('もう一度戻ると、この画面を離れます')})
-requestAnimationFrame(run);pageUI.show()
+pageUI.show()
 const normstr=t=>t.normalize('NFKC').toLowerCase().replaceAll(/\s/g,'');
 const tag=(t,value)=>{let a=document.createElement(t);a.textContent=value;return a}
 // Words are looked up in every part of the book, so nobody has to know where to look.

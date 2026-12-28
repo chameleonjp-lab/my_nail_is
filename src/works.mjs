@@ -14,10 +14,20 @@ async function squeeze(v){
  return {$gzip:await through(v,new CompressionStream('gzip')),type}
 }
 const expand=async v=>new types[v.type]((await through(v.$gzip,new DecompressionStream('gzip'))).buffer)
+// Keep the images of a pair of hands from occupying ten native codecs at
+// once. Queue only the PNG operation, after nested layers have been visited.
+function imageQueue(){
+ const lanes=[Promise.resolve(),Promise.resolve()]
+ return run=>{
+  const next=lanes.shift().then(run)
+  lanes.push(next.then(()=>{},()=>{}))
+  return next
+ }
+}
 // A layer is a canvas carrying relief, optics and progress as properties. It is
 // never edited after it is committed, so each one needs encoding only once.
 export function pack(value,image){
- const seen=new Map()
+ const seen=new Map(),schedule=imageQueue()
  async function walk(v){
   if(typeof v==='function')return undefined
   if(!v||typeof v!=='object')return v
@@ -32,8 +42,8 @@ export function pack(value,image){
     for(const key of Object.keys(v))if(key!=='mask')props[key]=await walk(v[key])
     // Some WebKit stores accept binary arrays but reject Blob/File at commit.
     // Keep the same encoded PNG and rebuild the Blob when opening a work.
-    const picture=await image(v)
-    return {$canvas:await bytes(picture),w:v.width,h:v.height,props}
+    const pixels=await schedule(async()=>bytes(await image(v)))
+    return {$canvas:pixels,w:v.width,h:v.height,props}
    })())
    const job=packed.get(v)
    job.catch(()=>packed.delete(v))
@@ -48,7 +58,7 @@ export function pack(value,image){
  return walk(value)
 }
 export function unpack(value,canvas){
- const seen=new Map()
+ const seen=new Map(),schedule=imageQueue()
  async function walk(v){
   if(!v||typeof v!=='object'||ArrayBuffer.isView(v))return v
   if(Array.isArray(v))return Promise.all(v.map(walk))
@@ -56,7 +66,7 @@ export function unpack(value,canvas){
   const job=(async()=>{
    if(v.$gzip)return expand(v)
    if(v.$canvas){
-    const el=await canvas(picture(v.$canvas,'image/png'),v.w,v.h)
+    const el=await schedule(()=>canvas(picture(v.$canvas,'image/png'),v.w,v.h))
     for(const [key,item] of Object.entries(v.props))if(item!==undefined)el[key]=await walk(item)
     return el
    }
@@ -75,8 +85,11 @@ const serialMeta=async m=>m.thumb instanceof Blob?{...m,thumb:await bytes(m.thum
 export async function toCanvas(blob,w,h){
  const el=document.createElement('canvas');el.width=w;el.height=h
  const url=URL.createObjectURL(blob),img=new Image()
- try{img.src=url;await img.decode();el.getContext('2d').drawImage(img,0,0)}finally{URL.revokeObjectURL(url)}
- return el
+ try{
+  img.src=url;await img.decode();el.getContext('2d').drawImage(img,0,0)
+  return el
+ }catch(e){el.width=0;throw e}
+ finally{img.removeAttribute('src');URL.revokeObjectURL(url)}
 }
 const wait=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})
 export function library(idb=globalThis.indexedDB){
@@ -108,6 +121,9 @@ export function library(idb=globalThis.indexedDB){
   lasting:async()=>!!await open(),
   list:async()=>(await use(['works'],'readonly',s=>s('works').all()))
    .map(m=>m.thumb instanceof Uint8Array?{...m,thumb:picture(m.thumb,'image/jpeg')}:m).sort((a,b)=>b.updated-a.updated),
+  // One consistent read, without making a Blob for every thumbnail on
+  // every return to the editor. Keep the stored bytes for the next write.
+  readWork:id=>use(LISTS,'readonly',s=>Promise.all([s('designs').get(id),s('works').get(id)])),
   read:id=>use(['designs'],'readonly',s=>s('designs').get(id)),
   write:async(meta,sel)=>{
    const row=await serialMeta(meta)

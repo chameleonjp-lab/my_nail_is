@@ -8,7 +8,8 @@ import {drawHelp} from './help.js'
 export const LOOK=17
 export const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6)
 export function pages({$,lib,studio}){
- let here='',turn=0,urls=[],shown=[],picked=null,origin='',spot=0,returning=false
+ let here='',turn=0,refresh=0,shown=[],picked=null,origin='',spot=0,returning=false
+ const thumbs=new Map()
  const make=(name,text='',cls='')=>{const el=document.createElement(name);el.textContent=text;el.className=cls;return el}
  const day=t=>new Date(t).toLocaleDateString('ja-JP',{month:'long',day:'numeric',...(new Date(t).getFullYear()===new Date().getFullYear()?{}:{year:'numeric'})})
  const picture=k=>{const i=make('i','','samplePic');i.style.backgroundPosition=k%3*50+'% '+Math.floor(k/3)*100+'%';return i}
@@ -26,7 +27,7 @@ export function pages({$,lib,studio}){
   returning=next==='learn'&&['make','lesson'].includes(here)
   document.querySelectorAll('dialog[open]').forEach(d=>d.close())
   document.body.dataset.page=here=next
-  if(next!=='learn')document.querySelectorAll('video').forEach(v=>v.pause())
+  if(next!=='learn')films.forEach(pauseFilm)
   $('back').lastElementChild.textContent=next==='lesson'||next==='make'&&origin?'学ぶ':'トップ'
   $('place').textContent=next==='learn'?'学ぶ':next==='lesson'?(part==='demo'?'お手本の動き':'施術の練習'):''
   document.title=({home:'オリジナルネイルを作る',learn:'学ぶ',lesson:'練習',make:'作る'})[next]+' ｜ Nail Studio'
@@ -35,9 +36,9 @@ export function pages({$,lib,studio}){
   const left=studio.leave()
   if(next==='lesson'){await left;if(my===turn)await studio.lesson(part);return}
   if(next==='home'){
-   await list()
    await left
-   if(my===turn)await list()
+   if(my!==turn)return
+   await list()
    // A picture is drawn after leaving a work. Catch up here if that was cut short.
    for(const w of shown.filter(w=>w.pictured!==w.updated||w.look!==LOOK)){
     if(my!==turn)return
@@ -47,10 +48,11 @@ export function pages({$,lib,studio}){
   }
  }
  async function list(){
+  const ticket=++refresh
   const works=await lib.list().catch(()=>[])
-  if(here!=='home')return
+  if(here!=='home'||ticket!==refresh)return
   shown=works
-  const old=urls;urls=[]
+  const keep=new Set()
   $('workCount').textContent=works.length?works.length+'点':''
   $('worksEmpty').hidden=!!works.length;
   $('resume').hidden=!works.length
@@ -58,7 +60,16 @@ export function pages({$,lib,studio}){
   $('worksList').replaceChildren(...works.map(w=>{
    const card=make('div','','work'),open=make('button','','workOpen'),more=make('button','⋯','workMore'),photo=make('button','','workPhoto')
    if(w.thumb){
-    const img=make('img');img.alt='';img.decoding='async';img.src=URL.createObjectURL(w.thumb);urls.push(img.src);open.append(img)
+    // Refreshing one thumbnail must not trigger a new decode of the others.
+    keep.add(w.id)
+    const prev=thumbs.get(w.id)
+    if(!prev||prev.time!==w.pictured||prev.look!==w.look){
+     if(prev)URL.revokeObjectURL(prev.img.src)
+     const img=make('img');img.alt='';img.decoding='async';img.loading='lazy'
+     img.src=URL.createObjectURL(w.thumb)
+     thumbs.set(w.id,{time:w.pictured,look:w.look,img})
+    }
+    open.append(thumbs.get(w.id).img)
    }else open.append(make('i','準備中','noPic'))
    open.append(make('b',w.name),make('small',day(w.updated)))
    open.onclick=()=>go('make/'+w.id)
@@ -68,8 +79,9 @@ export function pages({$,lib,studio}){
    photo.onclick=()=>studio.photograph(w).catch(e=>{console.error(e);alert('この作品を開けませんでした。')})
    card.append(open,more,photo);return card
   }))
-  // Keep the earlier pictures until the new ones have replaced them.
-  setTimeout(()=>old.forEach(u=>URL.revokeObjectURL(u)),2000)
+  for(const [id,{img}] of thumbs)if(!keep.has(id)){
+   URL.revokeObjectURL(img.src);thumbs.delete(id)
+  }
   const lasting=await lib.lasting()
   $('worksNote').classList.toggle('urgent',!lasting)
   $('worksWarn').textContent=lasting?'残したい作品は、写真でも保存を':'このブラウザでは作品を保存できません'
@@ -131,14 +143,29 @@ export function pages({$,lib,studio}){
  for(const b of $('learnNav').children)b.onclick=()=>$(b.dataset.to).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})
  // Only one film plays at a time. Until then its picture stays free of controls.
  const films=[...document.querySelectorAll('video')]
+ const interrupted=new Set()
+ function pauseFilm(v){
+  // WebKit may resume a pending chapter seek after pause(). Remember
+  // only this seek so an explicit play with the native controls still works.
+  if(v.seeking&&!v.paused)interrupted.add(v)
+  v.pause()
+ }
  films.forEach(v=>{
   filmControls(v,openExample)
-  v.nextElementSibling.onclick=()=>v.play().catch(()=>{v.controls=true})
+  // Some browsers fetch both MP4s even with preload=none. Set the URL
+  // and play in the same user gesture. Chapter selection can precede this.
+  v.nextElementSibling.onclick=()=>{
+   if(!v.hasAttribute('src'))v.src=v.dataset.src
+   v.play().catch(()=>{if(here==='learn')v.controls=true})
+  }
   const length=()=>{const t=Math.round(v.duration),m=Math.floor(t/60);$(v.id.replace('Film','Length')).textContent=(m?m+'分':'')+t%60+'秒'}
   if(v.readyState)length();else v.onloadedmetadata=length
+  v.addEventListener('seeked',()=>{if(interrupted.delete(v))v.pause()})
   v.onplay=()=>{
+   if(v.paused)return
+   if(here!=='learn'||interrupted.has(v)){v.pause();return}
    v.controls=true;v.nextElementSibling.hidden=true
-   films.forEach(o=>{if(o!==v)o.pause()})
+   films.forEach(o=>{if(o!==v)pauseFilm(o)})
   }
  })
  addEventListener('hashchange',show)

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
 import {paths,newSheet,targets,prep,trace,confirm,holdTime,previewLift,sealOf} from '../src/transfer.mjs'
 import {transfers} from '../src/transfer.js'
-import {motifs,sealLayer,sealedOptics,hitSeal,changedPaint,cutSeals,overStroke} from '../src/stickers.js'
+import {motifs,sealLayer,sealedOptics,releaseSealCache,hitSeal,changedPaint,cutSeals,overStroke} from '../src/stickers.js'
 import {optical} from '../src/optics.js'
 
 const move={startX:66,startY:46,x:269,y:46,duration:230}
@@ -78,6 +78,13 @@ for(const kind of ['water','sticker','gel']){
     assert(n>2000);assert.equal(sealLayer(list,1),film)
     const optics=sealedOptics(under.optics,list,1)
     assert(optics.ink.some((v,i)=>i%4===3&&v===0));assert(under.optics.ink.every((v,i)=>i%4!==3||v===129))
+    if(!routes){
+     releaseSealCache()
+     const next=sealLayer(list,1)
+     assert.notEqual(next,film)
+     assert.deepEqual(next.getContext('2d').getImageData(0,0,512,896).data,rgba)
+     assert.deepEqual(sealedOptics(under.optics,list,1).ink,optics.ink)
+    }
     ++routes
    }
   }

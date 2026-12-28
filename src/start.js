@@ -2963,6 +2963,7 @@ function find(){
   const head=tag(needle?'h2':'p',(needle?name+'　':'')+subset.length+'件');head.dataset.part=book.indexOf(x);out.append(head)
   subset.forEach(r=>{let d=document.createElement('details'),h=tag('summary',r[1]);h.append(tag('small',r[0]));d.append(h);
   r.slice(2,-1).forEach((item,i)=>{let a=tag('p',item);a.prepend(tag('b',x.labels[i]));d.append(a)});
+  d.append(tag('p','出典（製品ごとの手順は、その製品に限った例です）'))
   for(let key of r.at(-1).split(/\s+/)){let s=x.sources.find(el=>el[0]===key);if(s){let link=tag('a',key+'　'+s[1]+' ／ '+s[2]);link.href=s[3];link.target='_blank';link.rel='noopener noreferrer';d.append(link)}}
   out.append(d)})
  }
@@ -2976,5 +2977,5 @@ click('filters',i=>{
  if(head)$('book').scrollTop+=head.getBoundingClientRect().top-document.querySelector('.btop').getBoundingClientRect().bottom-6
  else{$('search').value='';find()}
 });
-$('openbook').onclick=async()=>{$('book').showModal();if(!book){try{book=await fetch('./book.json?v=27').then(r=>r.json());find()}catch{$('items').textContent='資料を読み込めませんでした。'}}}
+$('openbook').onclick=async()=>{$('book').showModal();if(!book){try{book=await fetch('./book.json?v=29').then(r=>r.json());find()}catch{$('items').textContent='資料を読み込めませんでした。'}}}
 $('close').onclick=()=>$('book').close()

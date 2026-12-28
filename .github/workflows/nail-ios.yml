@@ -1,0 +1,25 @@
+name: Nail Studio iPhone checks
+on:
+  push:
+    branches: [ios/nail-studio]
+    paths: ['ios/**', '.github/workflows/nail-ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nail-ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  iphone:
+    if: github.repository == 'chameleonjp-lab/nail_art' && github.event.repository.private == false
+    runs-on: macos-26
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Verify bundled assets
+        run: node ios/check-web.mjs
+      - name: Build for iPhone and run offline in Simulator
+        if: hashFiles('ios/test-simulator.sh') != ''
+        run: bash ios/test-simulator.sh

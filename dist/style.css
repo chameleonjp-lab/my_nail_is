@@ -916,3 +916,7 @@ body:not([data-page=make]) #directRescue{display:none!important}
  main:not(.full):has(#studio:not([hidden])) #stage:has(#viewbar button:nth-child(5).on){flex-basis:50dvh}
  main:not(.full) #stage:has(#viewbar button:nth-child(5).on) #float{top:3px}
 }
+
+/* Keep panel dimensions stable until the first colour is actually editable. */
+main[aria-busy="true"] > :not(#stage),main[aria-busy="true"] #stage > :not(#load){visibility:hidden}
+main[aria-busy="true"] #load{z-index:12;pointer-events:auto}

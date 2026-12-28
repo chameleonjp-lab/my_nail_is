@@ -3,7 +3,7 @@ import {optical} from './optics.js'
 import {powderTools} from './powder.mjs'
 import {media} from './media.mjs'
 import {accepts,recipe} from './recipes.mjs'
-export const materials={magnet:'磁石',magpaint:'磁性ジェル',mirror:'ミラー粉',aurora:'オーロラ粉',polar:'偏光ジェル',flash:'フラッシュ',glitter:'ラメ',glass:'ガラス片',brush:'筆',sheer:'シアー',sponge:'スポンジ',spray:'エアブラシ',tape:'テープ',stencil:'型紙',thread:'糸引き',dot:'ドット',dry:'かすれ筆',pull:'引き抜き',blend:'なじませ筆',duo:'二色平筆',bloom:'にじみ',ink:'水彩',foil:'ホイル',stamp:'スタンプ',reverse:'裏彩色',sticker:'シール',petal:'立体花弁',quilt:'キルト',knit:'ニット',shell:'人魚の鱗',drop:'水滴',flower:'押し花',film:'フィルム',clear:'透明ジェル',sculpt:'立体ジェル',glue:'固定ジェル',jewel:'パーツ'}
+export const materials={magnet:'磁石',magpaint:'マグネットジェル',mirror:'ミラーパウダー',aurora:'オーロラパウダー',polar:'偏光ジェル',flash:'フラッシュ',glitter:'ラメ',glass:'乱切りホログラム',brush:'筆',sheer:'シアー',sponge:'スポンジ',spray:'エアブラシ',tape:'テープ',stencil:'ステンシル',thread:'糸状ジェル',dot:'ドット棒',dry:'ドライブラシ',pull:'引き抜き',blend:'ぼかし筆',duo:'平筆（二色）',bloom:'ブルーミングジェル',ink:'水彩',foil:'ホイル',stamp:'スタンプ',reverse:'リバーススタンプ',sticker:'シール',petal:'エンボスの花びら',quilt:'キルティング',knit:'ニット',shell:'貝殻の立体アート',drop:'水滴',flower:'押し花',film:'フィルム',clear:'クリアジェル',sculpt:'立体ジェル',glue:'固定用ジェル',jewel:'パーツ'}
 const optics={magpaint:'magnet',glitter:'glitter',flash:'flash',mirror:'mirror',aurora:'aurora',polar:'polar',glass:'glass',film:'polar',drop:'drop',foil:'mirror'}
 const alias={magpaint:'brush',glitter:'sheer',flash:'sheer',mirror:'sheer',aurora:'sheer',polar:'sheer',glass:'film',glue:'clear'}
 export function copy(old){

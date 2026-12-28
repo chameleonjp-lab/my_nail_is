@@ -599,11 +599,18 @@ function show(reset=true,{leaving=false}={}){
 }
 const unstuck='貼りかけのシールは、貼る前に戻りました'
 let seq=0;
+// Keep the back button available while the selected hand and its palette load.
+function loadingEditor(busy){
+ const main=document.querySelector('main')
+ main.setAttribute('aria-busy',String(busy))
+ for(const node of [...main.children,$('workTitle'),$('more'),$('moreToggle')])node.inert=busy
+ $('load').hidden=!busy
+}
 async function changeSide(s){
- let my=++seq;$('load').hidden=false;
+ let my=++seq;loadingEditor(true)
  try{await load(s);if(my!==seq)return;side=s;wake();
   // The bare hand stays covered while a saved work is still being read.
-  $('load').hidden=opening!==visit;show()}
+  show();if(opening!==visit)loadingEditor(false);return true}
  catch(error){if(my!==seq)return;console.error(error);$('load').textContent='読み込めませんでした。再読み込みしてください。'}
 }
 let nailGroup=null
@@ -2746,13 +2753,14 @@ async function putDesign(next,{side:hand='R',id:nail=1,all:group=false,mode:m=0}
   $('angleVal').textContent=$('angle').value+'°'
  }
  Object.values(hands).forEach(h=>h.mixer.setTime(0))
- await changeSide(hand)
+ if(!await changeSide(hand))return false
  if(at===visit&&getHand()){
   if(typeof restoreNailGroup==='function')restoreNailGroup(point?.group||null)
   if(nailGroup){sync();await Promise.all([...new Set(nailGroup.map(k=>k[0]))].map(load));if(at!==visit)return;sync()}
   if(point){zoom=point.zoom;size()}
  }
  if(at===visit&&hand==='L'&&!hands.R)load('R').catch(console.error)
+ return at===visit
 }
 async function leaveSpace(){
  const from=room
@@ -2780,7 +2788,7 @@ async function leaveSpace(){
 async function openWork(key){
  if(room==='make'&&workId===key)return
  const my=opening=++visit
- $('load').hidden=false
+ loadingEditor(true);saveNote('読込中…')
  await leaveSpace();await saving
  if(my!==visit)return
  previewSource=null
@@ -2815,11 +2823,13 @@ async function openWork(key){
  room='make';workId=key;unsaved=false
  meta=m?{...m}:{id:key,name:o.name||'',created:Date.now()}
  savedVersion=m
- saveNote(statusText())
- opening=-1
+ saveNote('読込中…')
  const point=m?cursorInfo(m.cursor,m.side):null
- await putDesign(next,point||{side:o.side,id:o.id,all:o.id==null},point)
- if(my!==visit)return
+ const ready=await putDesign(next,point||{side:o.side,id:o.id,all:o.id==null},point)
+ if(my!==visit||!ready)return
+ opening=-1
+ loadingEditor(false)
+ saveNote(statusText())
  if(o.sel)touched()
  if(o.coach){foldPanel(false);guide.start()}
 }

@@ -21,16 +21,12 @@ jobs:
       - name: Check 1
         if: ${{ !cancelled() }}
         run: |
-          node tests/ornament-screen.mjs
+          node tests/ornament.mjs && node tests/checkpoint.mjs
       - name: Check 2
         if: ${{ !cancelled() }}
         run: |
-          node tests/ornament.mjs
+          node tests/ornament-screen.mjs
       - name: Check 3
         if: ${{ !cancelled() }}
         run: |
-          node tests/collection-screen.mjs --webkit
-      - name: Check 4
-        if: ${{ !cancelled() }}
-        run: |
-          node tests/layers-screen.mjs
+          node tests/selection-screen.mjs

@@ -49,7 +49,7 @@ try{
   }
  }),[id,fixture])
  const visible=()=>p.evaluate(()=>['lr','fingers','tabs','sides'].map(id=>document.querySelector('#'+id+' .on')?.textContent))
- const status=()=>p.waitForFunction(()=>!document.querySelector('#pieceApply')?.disabled||/位置|縁|ほかの|重な|確認できません/.test(document.querySelector('#pieceNotice')?.textContent))
+ const status=()=>p.waitForFunction(()=>document.querySelector('#pieceApply')&&document.querySelector('#pieceNotice')?.textContent!=='大きさと重なりを確認しています…')
  const checkWidth=async()=>{
   assert(await at('#pieceDlg').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
  }

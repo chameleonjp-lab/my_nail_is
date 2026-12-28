@@ -2376,7 +2376,7 @@ copier({
  apply:async(targets,groups,mirror,exact,active)=>{
   const origin=current(),here={side,id,visit}
   await Promise.all([...new Set(targets.map(t=>t.side))].map(load))
-  if(!active()||here.visit!==visit||here.side!==side||here.id!==id||current()!==origin)return '写す元を選び直してください'
+  if(!active()||leavingCheck||here.visit!==visit||here.side!==side||here.id!==id||current()!==origin)return '写す元を選び直してください'
   const from=mirror?flipDesign(origin):origin,copies=[],alerts=[]
   const originSize=tipSpec(getHand().spec[id],from)
   for(const t of targets){
@@ -2430,8 +2430,9 @@ async function previewOrigin({key,nail,stored},active){
  // Decode only the chosen front. The other nine painted nails remain packed.
  const face=faceOf(nail)
  const {back,otherFit,natural,inkFit,artBase,sheetBase,...raw}=face
- const source=stored?adopt({R:[await unpack(raw,toCanvas)],L:[]}).R[0]:raw
+ const design=stored?await unpack(raw,toCanvas):raw
  if(!active())return
+ const source=stored?adopt({R:[design],L:[]}).R[0]:raw
  const mesh=cap(h.spec[+key[1]],source)
  try{return pieceFrame(mesh).after}finally{dispose(mesh);render=true}
 }
@@ -2470,7 +2471,7 @@ async function previewPieces(source,index,keys,mirror,active){
   }
   if(errors.length){release();return {error:errors.join('／')}}
   return {frames,release,apply(backup){
-   if(!active()||room!=='make'||at!==visit||focus!==side+id||sel!==model||stroke||seals.started()||
+   if(!active()||leavingCheck||room!=='make'||at!==visit||focus!==side+id||sel!==model||stroke||seals.started()||
       changes.some(({h,k,target})=>sel[h.s][k]!==target))return '編集状態が変わりました。選び直してください。'
    if(backup)keepBefore()
    saveState()
@@ -2482,7 +2483,7 @@ async function previewPieces(source,index,keys,mirror,active){
      if(mode===3){editedCap=[h,k];rackUI.reset();makeTool();refreshTools();syncWorkbench()}
     }else updateCap(h,k)
    }
-   sync();render=true;undoNote(keys.length+'本に飾りを追加しました')
+   sync();render=true;undoNote((keys.length<=2?keys.map(titleOf).join('・'):keys.length+'本')+'に飾りを追加しました')
    return ''
   }}
  }catch(e){release();throw e}
@@ -2611,6 +2612,7 @@ async function retainWork(){
 function approveLeave(){
  if(leavingCheck)return leavingCheck
  if(room!=='make')return true
+ for(const d of [$('pieceDlg'),$('copyDlg')])if(d?.open)d.close()
  if(stroke)cancelTouch()
  const lock=[document.querySelector('main'),document.querySelector('header')].filter(Boolean)
  lock.forEach(el=>el.inert=true)

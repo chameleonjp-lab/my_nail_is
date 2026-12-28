@@ -88,12 +88,17 @@ try{
  assert.equal(await at('#workNameInput').inputValue(),name)
  await tap('#closeWork')
 
- await tab(2);await tap('#editScope');await tap('#selectBoth button:nth-child(2)');await tap('#useGroup')
+ await tab(2);await tap('#lr button:first-child');await tap('#fingers button:nth-child(2)')
+ await tap('#editScope');await tap('#selectBoth button:nth-child(2)');await tap('#useGroup')
  await at('#nailPicker').waitFor({state:'hidden'})
  await tab(3)
+ assert.match(await at('#editScope').innerText(),/右人差し指.*表/)
  const note=await at('#loadernote').boundingBox()
  assert.ok(note)
- for(const x of [3,note.width/2,note.width-3])await page.touchscreen.tap(note.x+x,note.y+note.height/2)
+ for(const x of [3,note.width/2,note.width-3]){
+  await page.touchscreen.tap(note.x+x,note.y+note.height/2)
+  assert.match(await at('#editScope').innerText(),/右人差し指.*表/)
+ }
  assert.equal(await at('#work').getAttribute('aria-pressed'),'true')
  await tap('#panelToggle')
  assert.match(await at('#editScope').innerText(),/人差し指.*表/)

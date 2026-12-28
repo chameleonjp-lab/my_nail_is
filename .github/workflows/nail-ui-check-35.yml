@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ["mobile","chrome","snap","touch","layout","tips"]
+        suite: ["mobile","chrome","guide","layout","precision","parts","aim","colour"]
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     container: mcr.microsoft.com/playwright:v1.57.0-noble
@@ -34,37 +34,21 @@ jobs:
       - if: matrix.suite == 'chrome'
         run: |
           node tests/mobile-editor-screen.mjs --chromium
-      - if: matrix.suite == 'snap'
+      - if: matrix.suite == 'guide'
         run: |
-          node --input-type=module <<'JS'
-          import {webkit} from 'playwright'
-          const browser=await webkit.launch()
-          const page=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:320,height:568}})
-          page.setDefaultTimeout(12000)
-          await page.route('http://localhost/**',r=>r.fulfill({path:'dist/'+(new URL(r.request().url()).pathname.slice(1)||'index.html')}))
-          await page.goto('http://localhost/',{waitUntil:'domcontentloaded'})
-          await page.tap('#goLearn');await page.tap('#startCoach')
-          await page.waitForSelector('main[aria-busy=false] #coach:not([hidden])')
-          async function snap(tag){
-           await page.waitForTimeout(500)
-           const data=(await page.screenshot({type:'jpeg',quality:68})).toString('base64')
-           for(const line of data.match(/.{1,6000}/g))console.log('FRAME '+tag+' '+line)
-          }
-          await snap('guide');await page.tap('#coach button:first-child')
-          for(const [width,height,k] of [[320,568,6],[568,320,5],[402,874,3],[402,710,6],[874,402,5]]){
-           await page.setViewportSize({width,height})
-           await page.tap('#tabs button:nth-child('+k+')')
-           await snap('mobile'+height)
-           if(height===874){await page.tap('#viewbar button:nth-child(3)');await snap('tip');await page.tap('#viewbar button:first-child');await page.evaluate(()=>document.documentElement.style.fontSize="32px");await snap('text');await page.evaluate(()=>document.documentElement.style.fontSize="16px")}
-          }
-          await browser.close()
-          JS
-      - if: matrix.suite == 'touch'
-        run: |
-          PHONE_WORKERS=2 node tests/phone.mjs touch,gestures,draw
+          PHONE_WORKERS=2 node tests/phone.mjs guide
       - if: matrix.suite == 'layout'
         run: |
-          PHONE_WORKERS=3 node tests/phone.mjs layout
-      - if: matrix.suite == 'tips'
+          PHONE_WORKERS=2 node tests/phone.mjs layout
+      - if: matrix.suite == 'precision'
         run: |
-          PHONE_WORKERS=2 node tests/phone.mjs precision,under
+          PHONE_WORKERS=2 node tests/phone.mjs precision
+      - if: matrix.suite == 'parts'
+        run: |
+          PHONE_WORKERS=2 node tests/phone.mjs parts
+      - if: matrix.suite == 'aim'
+        run: |
+          PHONE_WORKERS=2 node tests/phone.mjs aim
+      - if: matrix.suite == 'colour'
+        run: |
+          PHONE_WORKERS=2 node tests/phone.mjs colour,art

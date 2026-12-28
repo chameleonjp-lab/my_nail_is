@@ -32,6 +32,11 @@ export function coach({$,host,at,drawn,fit}){
  function bringIn(){
   const el=k>=0?document.querySelector(steps[k].ring):null,page=el?.closest('aside')
   if(!page)return
+  const on=el.querySelector('button.on')
+  if(on&&el.scrollWidth>el.clientWidth){
+   const hit=on.getBoundingClientRect(),row=el.getBoundingClientRect()
+   if(hit.right>row.right||hit.left<row.left)el.scrollLeft+=hit.left-row.left-(row.width-hit.width)/2
+  }
   const r=el.getBoundingClientRect(),b=page.getBoundingClientRect(),top=b.top+(getComputedStyle($('top')).position==='sticky'?$('top').offsetHeight:0)+6
   if(r.top<top)page.scrollTop-=top-r.top
   else if(r.bottom>b.bottom-6)page.scrollTop+=Math.min(r.bottom-b.bottom+6,r.top-top)

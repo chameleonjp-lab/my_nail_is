@@ -1120,7 +1120,9 @@ function nailAt(x,y,reach=26){
    const px=b.left+(1+q.x)*b.width/2,py=b.top+(1-q.y)*b.height/2
    l=Math.min(l,px);r=Math.max(r,px);t=Math.min(t,py);u=Math.max(u,py)
   }
-  const d=Math.hypot(Math.max(0,l-x,x-r),Math.max(0,t-y,y-u))
+  // Between adjacent fingertips, prefer the nail aligned with the tap.
+   const dx=Math.max(0,l-x,x-r),dy=Math.max(0,t-y,y-u)
+   const d=Math.hypot(dx,dy)+Math.min(6,Math.abs(x-(l+r)/2)*.4)
   if(d<near){near=d;best=i}
  })
  return best
@@ -1495,7 +1497,7 @@ function positionTool(){
  $('hud').classList.toggle('plain',!figures&&filing&&!inLesson())
  const dot=$('touchPoint')
  dot.hidden=stroke?.pointer.pointerType!=='touch'||turn||mode!==3||!stroke.insideStage
- if(!dot.hidden)Object.assign(dot.style,{left:cursor.u*100+'%',top:cursor.v*100+'%'})
+ if(!dot.hidden)Object.assign(dot.style,{left:cursor.u*100+'%',top:cursor.v*stage.clientHeight+'px'})
  const ring=$('footprint'),act=guideUI.gesture(),focus=$('partFocus')
  focus.hidden=true
  const sheetAt=mode===3&&!turn&&solo&&seals.focus()
@@ -1539,7 +1541,7 @@ function positionTool(){
  ring.hidden=false
  if(stroke?.action!=='pick')ring.style.background=sighting()&&!stroke?.mark&&tool!==6&&act==='draw'&&!artMode&&![5,SMUDGE].includes(tool)?ink+(tool===3?'70':'b0'):''
  ring.className=[inside?'':'out',align?'aim':'',tool===6&&act==='draw'?'file':''].join(' ')
- Object.assign(ring.style,{left:cursor.u*100+'%',top:cursor.v*100+'%',width:foot.rx*2*scale+'px',height:foot.ry*2*scale+'px'})
+ Object.assign(ring.style,{left:cursor.u*100+'%',top:cursor.v*stage.clientHeight+'px',width:foot.rx*2*scale+'px',height:foot.ry*2*scale+'px'})
  if(machine.active()){
   const msg=align?'位置合わせ中 ・ 切削なし':machine.status(inside)
   if($('contactStatus').textContent!==msg)$('contactStatus').textContent=msg

@@ -105,7 +105,15 @@ function shown(s,key){
  return s.cap||key!=='col'||h&&(h.sheer??0)!==3?h?.[key]:undefined
 }
 // Values that can be compared between fingers.
-const plain=(s,key)=>{const v=shown(s,key);return key==='reflection'?(v??1):key==='coat'?v?[v.kind,v.deep,v.color].join():0:key==='pinch'?v?.left||0:v||0}
+const plain=(s,key)=>{
+ if(key==='cap')return !!s.cap
+ const v=shown(s,key)
+ if(key==='col')return v??-1
+ if(key==='reflection')return v??1
+ if(key==='coat')return v?[v.kind,v.deep,v.color].join():0
+ if(key==='sheer'&&!under&&!s.cap)return v??3
+ return v&&typeof v==='object'?JSON.stringify(v):v||0
+}
 const look=()=>under?{...work(),band:backBand(current()),col:shown(current(),'col'),finish:shown(current(),'finish'),sheer:shown(current(),'sheer')}:work()
 const ratio=()=>ratioOf(getHand().spec[id],under?outer():work())
 let striped=false
@@ -492,10 +500,10 @@ function sync(){
  const mixed=key=>scope.length>1&&scope.some(k=>plain(nailOf(k),key)!==plain(nailOf(scope[0]),key)),pickOf=(key,k)=>mixed(key)?-1:k
  $('mixed').textContent='指ごとに違います（混在）。選ぶと対象の'+scope.length+'本をそろえます。'
  $('fabric').classList.toggle('on',striped);$('fabric').setAttribute('aria-pressed',striped)
- $('mixed').hidden=!(tab===FINISH?['coat']:tab?['col','art','finish','sheer','reflection']:['j','E','rise','pinch']).some(mixed)
+ $('mixed').hidden=!(tab===FINISH?['coat']:tab?['col','art','finish','sheer','reflection','second','band','weave','gradient']:['cap','j','E','rise','pinch']).some(mixed)
  on('reflection',pickOf('reflection',shown(a,'reflection')??1))
  on('surface',pickOf('finish',shown(a,'finish')||0));if(mode===3){refreshTools();if(guideUI.session())$('studio').hidden=!['art','file','paint','french'].includes(guideUI.job().type)||!!guideUI.session().u.blocked}
- on('lr',side==='R'?0:1);on('wear',+a.cap);on('finishes',pickOf('art',shown(a,'art')||0));on('colors',pickOf('col',shown(a,'col')));on('shapes',pickOf('j',a.j));
+ on('lr',side==='R'?0:1);on('wear',pickOf('cap',+a.cap));on('finishes',pickOf('art',shown(a,'art')||0));on('colors',pickOf('col',shown(a,'col')));on('shapes',pickOf('j',a.j));
  const loose=!!a.tipSize
  $('lr').style.visibility=mode===1&&!loose?'hidden':'visible';
  for(const [name,active] of [['wire',wire],['loose',mode===1],['scope',fullHand]]){$(name).classList.toggle('on',active);$(name).setAttribute('aria-pressed',active)}
@@ -527,9 +535,9 @@ function sync(){
  $('second').value=preset&&band?.fill==='color'?band.color:shown(a,'second')||defaultSecond(shown(a,'art'))
  $('rise').value=a.rise||0;$('riseOut').textContent=((a.rise||0)/100).toFixed(2)+' mm';$('curve').value=a.pinch?.left||0;$('curveOut').textContent=(a.pinch?.left||0)+'%'
  $('len').value=a.E;
- on('lengthChoices',[7,15,25,40].indexOf(a.E))
+ on('lengthChoices',pickOf('E',[7,15,25,40].indexOf(a.E)))
  $('totalLength').textContent=names[id]+'の全長の目安　'+(h.spec[id].L+a.E).toFixed(1)+' mm（削る前）'
- $('desc').textContent=forms[a.j];showShapeGroup(a.j>=10?1:0);$('formNote').textContent=formNotes[a.j];$('cname').textContent=(labels[shown(a,'col')]||'色なし').toUpperCase();$('mm').textContent=a.E+' mm';
+ $('desc').textContent=mixed('j')?'混在':forms[a.j];showShapeGroup(a.j>=10?1:0);$('formNote').textContent=formNotes[a.j];$('cname').textContent=mixed('col')?'混在':(labels[shown(a,'col')]||'色なし').toUpperCase();$('mm').textContent=mixed('E')?'混在':a.E+' mm';
  $('title').textContent=practice?'コースで練習':mode===2?'お手本の動き':learning?'練習用の手':tabNames[tab];
  let p=h.spec[id];$('note').textContent=mode===1?names[id]+'の自爪幅 '+p.W+' mm ・ 横断面の半径 '+p.R+' mm。ドラッグで裏側まで確認できます。':all?'5本をまとめて変えています。上で指を選ぶか、爪をタップすると、1本ずつ変えられます。':names[id]+'だけを変えています。5本まとめて変えるときは「全指」を選びます。';
  if(loose)$('note').textContent=names[id]+'のチップ　'+a.tipSize.width+' × '+a.tipSize.length+' mm'
@@ -570,7 +578,7 @@ function show(reset=true,{leaving=false}={}){
  machine.close()
  seals.close()
  if(editedCap){if(!leaving)updateCap(...editedCap);editedCap=null}
- pts.clear();down=null;prev=0;gesture.reset()
+ pts.clear();down=null;prev=0;gesture.reset();second=null
  let h=getHand();if(!h)return;
  $('film').textContent='';stroke=null
  // A practice course is confirmed as a whole, so it keeps its own list of steps.
@@ -767,7 +775,8 @@ function openTab(k){
 }
 const groupable=()=>mode===0&&!inLesson()
 function chooseFinger(k){
- nailGroup=null;merging=''
+ if(mode!==3||!nailGroup?.includes(side+k))nailGroup=null
+ merging=''
  const group=groupable(),next=k-Number(group),practising=guideUI.session(),far=mode===3&&view===4,was=mode
  all=group&&k===0;if(!all)id=next
  if(practising&&!busyNail(side+id))mode=0
@@ -787,16 +796,18 @@ function fitMode(loose,carry=false){
   for(const [k,t] of fitted.entries()){
    const from=sel[side][k],spec=getHand().spec[k],a=tipSpec(spec,from),b=tipSpec(spec,t)
    const next=transferDesign(from,t,a,b,['color','pattern','ink','seals','parts','finish'])
-   const oldLength=from.tipSize?.length??(spec.L+from.E)
-   const len=t.tipSize?.length??(spec.L+t.E)
+   const oldLength=from.tipSize?.length??(spec.L+(from.cap?from.E:.6))
+   const len=t.tipSize?.length??(spec.L+(t.cap?t.E:.6))
    const clipped=edgeParts(faceOf(next).parts||[],{width:b.W,length:len})
    const resize=Math.abs(a.W/oldLength-b.W/len)>.01
-   checks.push(names[k]+'　幅 '+a.W.toFixed(1)+' → '+b.W.toFixed(1)+' mm'+(resize?'（柄の比率が変わります）':'')+(clipped.length?'　縁の飾り '+clipped.join('、')+' 番':''))
+   const face=faceOf(next),pattern=face.art||face.layer||face.seals?.length||face.weave||face.band
+    const crop=pattern?'　輪郭の外の'+[face.art||face.weave||face.band?'柄':'',face.layer?'絵':'',face.seals?.length?'シール':''].filter(Boolean).join('・')+'は隠れます':''
+    checks.push(names[k]+'　幅 '+a.W.toFixed(1)+' → '+b.W.toFixed(1)+' mm'+(resize&&pattern?'（柄の比率が変わります）':'')+crop+(clipped.length?'　縁の飾り '+clipped.join('、')+' 番':''))
    fitted[k]=next
   }
   if(!confirm('今の片手5本の柄と飾りを写し、切り替え先の表を入れ替えます。\n'+checks.join('\n')+'\n元の作品と切り替え先の寸法・裏は残ります。続けますか？'))return
  }
- for(const [k,s] of fitted.entries()){
+ if(carry)for(const [k,s] of fitted.entries()){
   if(!s.parts?.some(p=>p.lattice))continue
   const {error,patch}=linkedChange(getHand(),k,s,{},true)
   if(error){sync();note(names[k]+'　'+error);return}
@@ -916,7 +927,7 @@ stage.onpointermove=e=>{
 function cancelPointers(){
  machine.stop()
  if(stroke)cancelTouch()
- pts.clear();down=null;prev=0
+ pts.clear();down=null;prev=0;gesture.reset();second=null
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelPointers();else wake();stamp=performance.now();render=true})
 window.addEventListener('blur',cancelPointers)
@@ -947,7 +958,7 @@ stage.onpointerup=e=>{
  pts.delete(e.pointerId);
  if(down&&(mode===0||wholeHand(view))&&getHand()&&!guideUI.session()){
   const k=nailAt(e.x,e.y)
-  if(k>=0){nailGroup=null;merging='';if(mode===3)chooseFinger(k),aim(0);else{id=k;all=false;sync()}note(names[id]+'を選択')}
+  if(k>=0){if(mode!==3)nailGroup=null;merging='';if(mode===3)chooseFinger(k),aim(0);else{id=k;all=false;sync()}note(names[id]+'を選択')}
  }down=null
 }
 stage.addEventListener('wheel',e=>{e.preventDefault();mag(Math.exp(-e.deltaY*.0016))},{passive:false})
@@ -1496,19 +1507,29 @@ function finisher(){
   const other=side==='R'?'L':'R',here=side,coat=shown(current(),'coat'),at=visit
   await load(other)
   if(visit!==at||side!==here||mode===3)return
-  saveState()
-  let n=0
+  const changed=[]
   for(const h of ['R','L'])for(let k=0;k<5;k++){
-   const s=sel[h][k];if(under&&!s.cap)continue
-   Object.assign(under?s.back??={}:s.cap?s:work(s),{coat});updateCap(hands[h],k);n++
+   const s=sel[h][k]
+   if(under&&!s.cap||plain(s,'coat')===plain(current(),'coat'))continue
+   changed.push([h,k,s])
   }
+  if(!changed.length)return
+  saveState()
+  for(const [h,k,s] of changed){
+   Object.assign(under?s.back??={}:s.cap?s:work(s),{coat});updateCap(hands[h],k)
+  }
+  const n=changed.length
   hands[other].root.visible=false
   if(mode===1){unmount();mountSolo()}
   sync();undoNote(n+'本に「'+coats[coat.kind]+'」を塗りました')
  }
  const words={parts:'パーツを外しました',seals:'シールをはがしました',art:'描いた絵を消しました',all:'飾りをすべて落としました'}
  function off(what){
-  const h=getHand(),list=aimed().filter(k=>of(k));if(!list.length||mode===3)return
+  const h=getHand(),list=aimed().filter(k=>{
+   const s=of(k)
+   return s&&(what==='all'||(what==='art'?!!s.layer:s[what]?.length))
+  })
+  if(!list.length||mode===3)return
   saveState()
   for(const k of list){
    const s=of(k),all=what==='all'
@@ -2390,11 +2411,25 @@ copier({
    if(reason)return label+'　'+reason
    const spec=tipSpec(h.spec[t.id],target)
    const next=transferDesign(from,target,originSize,spec,groups,exact)
-   const error=fitLinks(h,t.id,next)
-   if(error)return label+'　'+error
-   if(groups.some(k=>['all','shape','parts'].includes(k))){
-    const parts=faceOf(next).parts||[],outside=edgeParts(parts,next.tipSize||{width:spec.W,length:spec.L+(next.cap?next.E:.6)})
-    if(outside.length)alerts.push(label+'の飾り '+outside.join('、')+' 番')
+   if(groups.some(k=>['all','shape','parts','pattern'].includes(k))){
+    const error=fitLinks(h,t.id,next)
+    if(error)return label+'　'+error
+   }
+   const dims=next.tipSize||{width:spec.W,length:spec.L+(next.cap?next.E:.6)}
+   for(const back of [false,true]){
+    const group=back?'back':'parts'
+    const copying=groups.includes('all')||groups.includes(group)
+    if(!copying&&!groups.includes('shape'))continue
+    const parts=(back?next.back:faceOf(next))?.parts||[]
+    const original=(back?from.back:faceOf(from))?.parts||[]
+    const before=parts.map((p,i)=>copying&&original[i]?{...p,size:original[i].size}:p)
+    const affected=new Set([...edgeParts(before,dims),...edgeParts(parts,dims)])
+    if(!affected.size)continue
+    const entries=Array.from(affected,n=>{
+     const size=parts[n-1].size,prior=before[n-1].size
+     return n+'番（'+(size!==prior?prior.toFixed(1)+' → ':'')+size.toFixed(1)+' mm）'
+    })
+    alerts.push(label+(back?'の裏':'の表')+'　'+entries.join('、'))
    }
    copies.push([t,next])
   }

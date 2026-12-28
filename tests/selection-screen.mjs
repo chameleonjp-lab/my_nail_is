@@ -12,10 +12,11 @@ try{
  const page=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:402,height:874},acceptDownloads:true})
  page.setDefaultTimeout(22000)
  const errors=[]
- let accepted=0
+ let accepted=0,fitPrompt=''
  page.on('pageerror',e=>errors.push(e.message))
  page.on('crash',()=>errors.push('crash'))
  page.on('dialog',async d=>{
+  if(d.type()==='confirm'&&d.message().includes('今の片手5本')){fitPrompt=d.message();await d.dismiss();return}
   if(d.type()==='confirm'&&d.message().includes('新しい作品として読み込みます')){accepted++;await d.accept()}
   else{errors.push(d.message());await d.dismiss()}
  })
@@ -76,7 +77,10 @@ try{
  await page.reload({waitUntil:'domcontentloaded'});await ready()
  await page.waitForFunction(()=>document.querySelector('#editScope').textContent.includes('薬指以外'))
  assert.equal(await at('#fingers button.on').count(),4)
+ await tap('#tabs button:nth-child(3)')
+ await at('#fingers button').filter({hasText:/^中指$/}).tap()
  await tap('#tabs button:first-child')
+ assert.match(await at('#editScope').innerText(),/薬指以外/)
  await tap('#lengthChoices button:nth-child(3)')
  await at('#fingers button').filter({hasText:/^薬指$/}).tap()
  await tap('#tabs button:nth-child(2)')
@@ -116,7 +120,13 @@ try{
  await tap('#setOpen');await ready()
  await at('#tipWidth').waitFor()
  await tap('#fitHand');await at('#tipWidth').waitFor({state:'hidden'})
+ await tap('#tabs button:nth-child(2)')
+ assert.equal(await at('#colors .on').getAttribute('aria-label'),'ラズベリー')
+ await tap('#tabs button:first-child')
  await tap('#fitLoose')
+ await tap('#fitAcross')
+ assert.match(fitPrompt,/幅 17.0 →/)
+ assert.match(fitPrompt,/輪郭の外/)
  assert.equal(await at('#tipWidth').inputValue(),'17')
  assert.deepEqual(errors,[])
  console.log('PASS groups, partial colour copy, undo/redo, art preview, hand and wide fit')

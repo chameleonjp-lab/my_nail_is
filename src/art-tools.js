@@ -53,9 +53,11 @@ export function previewDesk(api){
   if(pending)close()
   const face=api.work(),prior=face.parts||[]
   const mixed=[...prior,...parts.map(p=>p.over==null?p:{...p,over:p.over+prior.length})]
+  const layer=overlaySample(face.layer,a)
+  const seals=coveredSeals(face.seals,layer,face.band,layer.strokes.items.at(-1))
   pending={face,key:api.key(),apply,
    replace:{layer:a,parts,seals:revealSeals(face.seals),problem:parts.length&&api.conflict(parts)},
-   overlay:{layer:overlaySample(face.layer,a),parts:mixed,seals:face.seals,problem:parts.length&&api.conflict(mixed)}}
+   overlay:{layer,parts:mixed,seals,problem:parts.length&&api.conflict(mixed)}}
   see('replace');dlg.showModal()
  }
 }
@@ -193,7 +195,8 @@ export function finishDesk({work,save,commit,busy}){
  bind('grainApply',()=>{
   const q=layers()[chosen]
   if(!q)return
-  const color=$('grainMain').value,color2=$('grainAccent').value,diameter=+$('grainDiameter').value/100,count=+$('grainCount').value
+  const color=$('grainMain').value,color2=$('grainAccent').value,count=+$('grainCount').value
+  const size=+$('grainDiameter').value,diameter=size===Math.round(100*q.diameter)?q.diameter:size/100
   if(q.color===color&&q.color2===color2&&q.diameter===diameter&&q.count===count)return
   apply('changePowder',{tool:q.tool,color,color2,index:chosen,powder:{diameter,count}})
  })

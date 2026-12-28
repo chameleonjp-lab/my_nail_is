@@ -8,8 +8,29 @@ const $=k=>document.getElementById(k),val=k=>+$(k).value
 export function atelier(api){
  let timer,flash=false,token='',serial=0,browse=false
  const lock=()=>api.job()?.type==='art', nail=api.work
- const id=()=>lock()?api.job().art:(nail().chosen??27)
- const run=()=>lock()?'course':nail().seq||0
+ // A technique selection is a view state until its first accepted edit.
+ // In particular, browsing examples must not peel the current stencil.
+ const browsing=new WeakMap()
+ const pending=()=>lock()?undefined:browsing.get(nail())
+ const selected=()=>pending()?.chosen??nail().chosen
+ const id=()=>lock()?api.job().art:(selected()??27)
+ const run=()=>lock()?'course':(pending()?.seq??nail().seq??0)
+ function workingLayer(){
+  const original=nail().layer,choice=pending()
+  if(!choice?.chosen||!original?.reserve)return original
+  if(choice.source!==original){
+   choice.source=original
+   choice.lifted=operate(original,'lift')
+  }
+  return choice.lifted||original
+ }
+ function accept(){
+  const choice=pending()
+  if(!choice)return
+  const face=nail()
+  face.chosen=choice.chosen;face.seq=choice.seq
+  browsing.delete(face)
+ }
  const state=()=>info(nail().layer,id(),run())
  const tool=()=>id()?state().s.tool:$('mat').value
  const msg=t=>$('aStatus').textContent=t
@@ -66,7 +87,7 @@ export function atelier(api){
   else pic.textContent='＋'
   label.textContent=name;b.append(pic,label);b.dataset.art=i
   b.onclick=()=>{
-   if(i===nail().chosen&&!state().done){browse=false;api.sync()}else choose(i)
+   if(i===selected()&&!state().done){browse=false;api.sync()}else choose(i)
    document.querySelector('aside').scrollTop=0
   }
   return b
@@ -157,11 +178,8 @@ export function atelier(api){
  function choose(v){
   if(lock())return
   const drawn=!!nail().layer
-  if(v&&nail().layer?.reserve){
-   const layer=operate(nail().layer,'lift')
-   if(layer){api.save();api.commit(layer)}
-  }
-  browse=false;nail().chosen=v;nail().seq=(nail().seq||0)+1
+  browse=false
+  browsing.set(nail(),{chosen:v,seq:(nail().seq||0)+1})
   api.front();clearTimeout(timer);token='';api.sync()
   if(drawn)api.note('今の絵の上に重ねて描きます',['前の絵を消す',()=>$('clearArt').click()])
  }
@@ -179,6 +197,7 @@ export function atelier(api){
  for(const k of ['axis','gap','sprayGap','magShape','aColor'])$(k).oninput=refresh
  function store(a,parts,before,whole){
   clearTimeout(timer);if(!before)api.save()
+  accept()
   if(id()&&!lock()&&!state().n&&!state().i&&!state().done)nail().artBase={layer:nail().layer,parts:nail().parts,seals:nail().seals}
   if(parts)nail().parts=parts
   api.commit(a,whole);refresh()
@@ -191,6 +210,7 @@ export function atelier(api){
   a.progress.run=run()
   compare(a,parts,next=>{
    api.save()
+   accept()
    const face=nail()
    face.artBase={layer:face.layer,parts:face.parts,seals:face.seals}
    face.parts=next.parts
@@ -200,7 +220,7 @@ export function atelier(api){
   })
  }
  function action(t){
-  const {s,done}=state(),old=nail().layer
+  const {s,done}=state(),old=workingLayer()
   if(t==='step'){
    if(done){
     if(lock())return
@@ -231,7 +251,7 @@ export function atelier(api){
  }
  for(let [k,v] of Object.entries({aStep:'step',magAll:'coat',unmask:'lift',setGel:'cure',reflow:'reset'}))$(k).onclick=()=>action(v)
  function paint(str,point){
-  const {s,done}=state(),a=nail().layer,t=tool()
+  const {s,done}=state(),a=workingLayer(),t=tool()
   if(done||s&&!s.lines||!materials[t])return
   if(!str.p){clearTimeout(timer);serial++;str.p={...params(t),points:[]}}
   const p=str.p,pts=p.points
@@ -261,7 +281,7 @@ export function atelier(api){
   })
  }
  function finish(str){
-  const old=nail().layer,t=tool(),p=str.p
+  const old=workingLayer(),t=tool(),p=str.p
   cancelAnimationFrame(str.pending)
   if(!p){fail(state().s?.lines?'爪の上で操作してください。':'右のボタンで工程を進めます。');return}
   const next=t==='magnet'?str.mark&&copy(old):str.revision===str.version?str.preview:operate(old,t,p)
@@ -292,9 +312,9 @@ export function atelier(api){
   const t=tool(),p={...params(t),points},s=state().s
   if(browse&&!lock()||state().done||s&&!s.lines||!materials[t]||t==='magnet')return null
   if(t==='jewel')return {part:part(id(),p)}
-  const next=operate(nail().layer,t,p);return next&&{next}
+  const next=operate(workingLayer(),t,p);return next&&{next}
  }
- return {refresh,paint,finish,preview,single:()=>powder.scatter()?powder.single():['stamp','reverse','sticker','flower','glass','jewel','dot','drop','foil','glue','bloom'].includes(tool()),browsing:()=>browse&&!lock(),open(){browse=!lock()&&(nail().chosen==null||state().done)},tool,params,lock,
+ return {refresh,paint,finish,preview,single:()=>powder.scatter()?powder.single():['stamp','reverse','sticker','flower','glass','jewel','dot','drop','foil','glue','bloom'].includes(tool()),browsing:()=>browse&&!lock(),open(){browse=!lock()&&(selected()==null||state().done)},tool,params,lock,
   capture:()=>({flash,angle:val('lamp')}),
   restore:l=>{if(l){flash=l.flash;$('lamp').value=l.angle;light()}},
   completed:()=>!!state().done,drawable:()=>!(browse&&!lock())&&(!id()||!state().done&&!!state().s?.lines)}

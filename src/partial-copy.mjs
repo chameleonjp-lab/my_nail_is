@@ -1,4 +1,5 @@
 import {designFor,cloneDesign} from './designs.mjs'
+import {revealSeals} from './layers.mjs'
 export const fields={
  color:['col','label','hex','sheer'],
  pattern:['art','band','second','weave','gradient','patternFlip'],
@@ -30,6 +31,11 @@ export function transferDesign(source,target,from,to,groups,exact=false){
    if(group==='ink')delete front.inkFit
    if(group==='color'&&front.sheer===3&&!front.naturalBase)front.sheer=2
   }
+ }
+ // Paint occlusion is tied to stroke IDs on the same nail. A partial
+ // transfer must not retain a hole cut by paint that was not copied.
+ if(groups.includes('seals')!==groups.includes('ink')&&front.seals?.some(s=>s.covers||s.surfaceCut)){
+  front.seals=revealSeals(front.seals)
  }
  // A hidden backup cannot be safely restored onto a different base.
  if(groups.includes('ink')&&!groups.includes('parts'))delete front.artBase

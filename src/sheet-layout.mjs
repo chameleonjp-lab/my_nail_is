@@ -23,21 +23,30 @@ export function layered(layer){
  const o=layer.optics,rows=[]
  if(o?.ink){
   const kinds=new Set()
+  let band=false
   for(let n=3;n<o.ink.length;n+=4){
    const k=o.ink[n]&127
    if(k&&materials[k])kinds.add(k)
+   if(k===1&&(!o.field||o.field[n]>0))band=true
   }
   for(const k of kinds)rows.push(materials[k])
-  if(kinds.has(1))rows.push('光の帯'+(o.band?'（幅 '+o.band.width+'）':''))
+  if(band)rows.push('光の帯'+(o.band?'（幅 '+o.band.width+'）':''))
  }
  for(const p of o?.powders||[])if(powderNames[p.tool]){
   const pair=p.mix&&p.color!==p.color2?'/'+p.color2:''
   rows.push(powderNames[p.tool]+' '+p.color+pair+'・直径 '+p.diameter+' mm・設定 '+p.count+'粒')
  }
- const inks=[...new Set((layer.strokes?.items||[]).map(p=>p.color).filter(Boolean))]
+ const inks=[...new Set((layer.strokes?.items||[]).filter(p=>!p.hidden&&!p.erase).map(p=>p.color).filter(Boolean))]
  if(inks.length)rows.push('手描き '+inks.join('/'))
  known.set(layer,rows)
  return rows
+}
+export function cellShades(cells){
+ if(!cells||!['custom','alternate'].includes(cells.mode))return ''
+ const shades=new Set(),add=c=>{if(/^#[0-9a-f]{6}$/i.test(c))shades.add(c)}
+ if(cells.mode==='alternate'){add(cells.a);add(cells.b)}
+ for(const v of Object.values(cells.marks||{}))add(v==='a'||v==='b'?cells[v]:v)
+ return [...shades].join('/')
 }
 export function dimensions(n,form,spec){
  if(n.tipSize)return form+'　幅 '+n.tipSize.width+' mm・全長 '+n.tipSize.length+' mm'

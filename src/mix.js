@@ -1,4 +1,4 @@
-import {rememberColour,swatchesOf,cropWindow,photoProblem} from './studio-colours.mjs'
+import {rememberColour,swatchesOf,cropWindow,photoProblem,sampleArea} from './studio-colours.mjs'
 import {pigment,mix,search,error,robust} from './pigment.mjs'
 import {surface} from './forms.mjs'
 const $=id=>document.getElementById(id),clamp=n=>Math.min(255,Math.max(0,Math.round(n)))
@@ -109,7 +109,7 @@ export function mixer(open,apply,library){
   $('fromSwatch').textContent=result
   const rows=[]
   grouped.forEach((entry,i)=>{
-   if(!entry.colors.includes(result))return
+   if(entry.readOnly||!entry.colors.includes(result))return
    const label=document.createElement('label'),box=document.createElement('input')
    box.type='checkbox';box.checked=!entry.label.includes('（控え）');box.value=i
    label.append(box,document.createTextNode(entry.label));rows.push(label)
@@ -140,6 +140,7 @@ export function mixer(open,apply,library){
   }else apply(result)
   dlg.close()
  }
+ const patch=document.createElement('canvas')
  const shot=$('shot'),ctx=shot.getContext('2d',{willReadFrequently:true})
  function pin(){
   $('referenceDock').hidden=!photo||!pinned
@@ -167,6 +168,7 @@ export function mixer(open,apply,library){
   revision++;drag=null
   if(photo)photo.removeAttribute('src')
   photo=null;box=null;pinned=false;pin()
+  patch.width=patch.height=1
   shot.width=shot.height=1;shot.hidden=$('photoTools').hidden=true
   const c=$('pinPhoto');c.getContext('2d').clearRect(0,0,c.width,c.height)
   $('photoMsg').textContent='写真は端末内で処理します'
@@ -207,11 +209,15 @@ export function mixer(open,apply,library){
   const r=shot.getBoundingClientRect()
   if(!r.width||!r.height)return
   const u=clip((e.clientX-r.left)/r.width),v=clip((e.clientY-r.top)/r.height)
-  const x=Math.min(shot.width-1,Math.floor(shot.width*u)),y=Math.min(shot.height-1,Math.floor(shot.height*v))
   focus=[(box.x+box.w*u)/photo.naturalWidth,(box.y+box.h*v)/photo.naturalHeight]
-  const d=+$('area').value,l=Math.max(0,x-d),top=Math.max(0,y-d)
-  if(ctx.getImageData(x,y,1,1).data[3]<240){$('photoMsg').textContent='透明な場所は避けてください';return}
-  const hit=robust(ctx.getImageData(l,top,Math.min(shot.width,x+d+1)-l,Math.min(shot.height,y+d+1)-top).data)
+  const {x,y,w,h,cx,cy}=sampleArea(box,u,v,+$('area').value)
+  patch.width=w;patch.height=h
+  const sampler=patch.getContext('2d',{willReadFrequently:true})
+  sampler.imageSmoothingEnabled=false
+  sampler.drawImage(photo,x,y,w,h,0,0,w,h)
+  const pixels=sampler.getImageData(0,0,w,h).data
+  if(pixels[4*(cy*w+cx)+3]<240){$('photoMsg').textContent='透明な場所は避けてください';return}
+  const hit=robust(pixels)
   if(!hit)return
   goal(hex(hit.color));exact()
   if($('multiPick').checked&&library.active())keep('')

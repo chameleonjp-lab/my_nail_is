@@ -41,5 +41,22 @@ try{
  await p.locator('#home:visible').waitFor()
  assert.equal(await p.locator('#worksList .work').count(),0)
  assert.deepEqual(errors,[])
+ // Place a temporary stencil, browse a different technique and cancel.
+ // A previous bug peeled the stencil and added a hidden undo on selection.
+ await tap('#startNew')
+ await p.waitForFunction(()=>document.body.dataset.page==='make'&&document.querySelector('#load').hidden)
+ await tap('#tabs button:nth-child(4)')
+ await tap('#artShelf .free')
+ await p.locator('#mat').selectOption('tape')
+ await p.mouse.move(166,238);await p.mouse.down()
+ await p.mouse.move(229,264,{steps:8});await p.mouse.up()
+ await p.waitForFunction(()=>!document.querySelector('#unmask').disabled&&document.querySelector('#saved').dataset.status==='saved')
+ await tap('#artList');await tap('#artShelf [data-art="1"]');await tap('#sample');await tap('#artCancel')
+ await tap('#artList');await tap('#artShelf .free')
+ assert.ok(await p.locator('#unmask').isEnabled(),'preview silently removed an active stencil')
+ await tap('#undo')
+ assert.ok(await p.locator('#undo').isDisabled(),'preview added an undo entry')
+ assert.deepEqual(errors,[])
+ console.log('PASS stencil survives cancelled preview')
  console.log('PASS 44 mobile previews: no edits, history changes or autosaved drafts')
 }finally{await browser.close()}

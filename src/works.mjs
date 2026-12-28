@@ -277,12 +277,14 @@ export function library(idb){
   },
   importMany:(rows,verify=false)=>use(LISTS,'readwrite',s=>putNew(s,rows,verify)),
   // A late thumbnail or view state must never revive a stale design.
-  patch:async(id,change,time,expected)=>{
+  patch:async(id,change,time,expected,pictureSide)=>{
    const fields=await serialMeta(change)
    return use(['works'],'readwrite',async s=>{
     const old=await s('works').get(id)
     if(expected&&!matches(old,expected))throw stale()
     if(!old||time!=null&&old.updated!==time)return false
+    // Switching hands alone does not advance the design's timestamp.
+    if(pictureSide&&(old.side||'R')!==pictureSide)return false
     if('name' in fields&&old.rev||'favorite' in fields)fields.rev=token()
     await s('works').put({...old,...fields})
     return true

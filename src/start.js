@@ -2529,7 +2529,11 @@ let previewSource=null,workId=null,meta=null,saveTimer=0,waiting=0,unsaved=false
 const lesson={sel:{R:fresh(),L:fresh()},side:'R',id:1}
 const guide=coach({$,host:$('stage'),at:()=>room==='make',drawn:()=>!!outer().layer,fit:size})
 function editorPoint(){
- return {side,id,all,under,mode,tab,tool,zoom,grip,ink,flipped,fullHand,widths:[...widths],
+ const drawing={}
+ for(const k of ['flow','force','angle','fileAngle'])drawing[k]=+$(k).value
+ for(const k of ['grit','eta','steady','mirror','where'])drawing[k]=$(k).value
+ for(const k of ['tidy','taper'])drawing[k]=$(k).checked
+ return {side,id,all,under,mode,tab,tool,zoom,grip,ink,flipped,fullHand,widths:[...widths],drawing,
   group:typeof captureNailGroup==='function'?captureNailGroup():null}
 }
 function saveNote(text){
@@ -2602,7 +2606,9 @@ async function flushWork(){
  if(!ok||unsaved||!savedVersion||room!=='make')return ok
  const point=editorPoint(),m=meta
  if(JSON.stringify(point)!==JSON.stringify(m.cursor)){
-  try{if(await lib.patch(m.id,{cursor:point},m.updated))m.cursor=point}
+  const changedSide=point.side!==m.side
+  const patch=changedSide?{cursor:point,side:point.side,pictured:0,thumb:null}:{cursor:point}
+  try{if(await lib.patch(m.id,patch,m.updated))Object.assign(m,patch)}
   catch(e){console.warn(e);unsaved=true;saveNote('保存できません');return false}
  }
  return true
@@ -2691,6 +2697,14 @@ async function putDesign(next,{side:hand='R',id:nail=1,all:group=false,mode:m=0}
   grip=point.grip;flipped=point.flipped
   if(point.ink)ink=point.ink
   point.widths.forEach((n,i)=>widths[i]=n)
+  // Only cursorInfo's allow-listed controls can reach this point. Assign
+  // silently, so restoring a project does not alter the device defaults.
+  for(const [k,v] of Object.entries(point.drawing||{})){
+   if(typeof v==='boolean')$(k).checked=v
+   else $(k).value=v
+  }
+  $('forceVal').textContent=$('force').value+'%'
+  $('angleVal').textContent=$('angle').value+'°'
  }
  Object.values(hands).forEach(h=>h.mixer.setTime(0))
  await changeSide(hand)
@@ -2810,7 +2824,7 @@ async function drawPicture(m){
  let canvas,thumb
  try{canvas=thumbnail({renderer,scene},h,meshes)}finally{meshes.forEach(dispose);render=true}
  try{thumb=await new Promise(ok=>canvas.toBlob(ok,'image/jpeg',.86))}finally{canvas.width=0}
- if(thumb)await lib.patch(m.id,{thumb,pictured:m.updated,look:LOOK},m.updated)
+ if(thumb)await lib.patch(m.id,{thumb,pictured:m.updated,look:LOOK},m.updated,null,hand)
 }
 // A slow library read must not open a different work after navigation.
 // A burst of requests decodes one set at a time, keeping only the last tap.
@@ -2845,7 +2859,7 @@ const pageUI=pages({$,lib,studio:{
   canvas.width=0;return canvas
  }),
  prepare:(key,o)=>prepared.set(key,o),open:openWork,lesson:openLesson,picture:drawPicture,photograph:photographWork,
- leave:()=>{++visit;return leaveSpace()},work:()=>meta?({...meta,id:workId,name:meta.name||'新しい作品'}):null,
+ leave:()=>{++visit;return leaveSpace()},work:()=>meta?({...meta,id:workId,side,name:meta.name||'新しい作品'}):null,
  rename:name=>{meta.name=name;touched()}
 }})
 guard({working:()=>['make','lesson'].includes(pageUI.page()),told:()=>note('もう一度戻ると、この画面を離れます')})

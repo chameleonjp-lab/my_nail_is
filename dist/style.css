@@ -1058,7 +1058,7 @@ main.full[data-strip=draw] #panel #widthLine{max-width:100%}
  main:not(.full) #statusDock:has(#referenceDock:not([hidden])){gap:2px;padding-inline:2px}
  main:not(.full) #referenceDock button{min-width:28px}
 }
-@media(max-height:340px) and (orientation:landscape){
+@media(max-height:340px) and (orientation:landscape),(max-height:540px) and (orientation:portrait){
  main #stage{--rail:46px;--view:46px;--pad:3px}
  main #stage #float{top:0}
  main #stage #float :is(#history,#lr),main #stage #handling,main #stage #zoom,main #stage #viewbar{padding:0}
@@ -1225,5 +1225,11 @@ main.full[data-strip=art] #panel #allArts{flex:none}
 main #statusDock #resumeScope{width:auto;max-width:100%;padding:3px 6px;margin:0;min-height:44px;font-size:13px}
 main #statusDock :is(#placedInfo,#loadernote){margin-inline-start:6px;justify-content:safe center;align-items:safe center}
 @media(max-height:540px) and (orientation:portrait){
- main:not(.full):has(#paint:not([hidden]),#config:not([hidden])) #stage:not(.zoomRoom){min-height:222px;flex-basis:44dvh}
+ main:not(.full) #stage:not(.zoomRoom),main:not(.full) #stage.zoomRoom{min-height:274px;flex-basis:274px}
+ main:not(.full):has(#style:not([hidden])) #stage:not(.zoomRoom){min-height:222px;flex-basis:44dvh}
+ main:not(.full) #statusDock:has(#referenceDock:not([hidden])) :is(#loadernote,#placedInfo){flex-basis:92px}
+ main:not(.full) #statusDock:has(#referenceDock:not([hidden])) #referenceDock{order:3;flex:1 0 100%}
+ main:not(.full):has(#referenceDock:not([hidden])) #stage:not(.zoomRoom){min-height:232px}
+ main:not(.full):has(#referenceDock:not([hidden])) #stage #zoom,main:not(.full):has(#referenceDock:not([hidden])) #stage:not(.zoomRoom) #handling{flex-direction:row;bottom:48px}
+ main:not(.full):has(#referenceDock:not([hidden])) #stage #viewbar{bottom:94px}
 }

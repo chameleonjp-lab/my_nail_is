@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ["mobile","chrome","layout","selection","original","look","color","targets"]
+        suite: ["paint","protection","photo","selection","save","chrome","mobile","stroke","under","layout","editor","sheet"]
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     container: mcr.microsoft.com/playwright:v1.57.0-noble
@@ -28,38 +28,45 @@ jobs:
           npx --no-install esbuild src/start.js --bundle --minify --outfile=dist/studio.js
           node --check dist/studio.js
           git hash-object dist/studio.js
-      - if: matrix.suite == 'original'
-        uses: actions/checkout@v5
-        with:
-          ref: dfc69a42c5504cb4740e35e60b2f8a713a872174
-          persist-credentials: false
-          path: original
-      - if: matrix.suite == 'mobile'
+      - if: matrix.suite == 'paint'
         run: |
-          node tests/mobile-editor-screen.mjs
-      - if: matrix.suite == 'chrome'
+          sed -i "s/o.check('エラー',false,e.message)/o.check('エラー',false,e.stack)/;s/const told=await o.note();await send('touchEnd')/const told=await o.note();console.log('HELD',told,await o.ask('JSON.stringify([stroke?.neat?.kind,stroke?.path?.length,stroke?.runs?.length,stroke?.ways])'));await send('touchEnd')/" tests/phone.mjs
+          PHONE_WORKERS=1 node tests/phone.mjs paint
+      - if: matrix.suite == 'protection'
         run: |
-          sed -i '/const note=await at/i\ page.on("console",m=>console.log(m.text().slice(0,100)))\n await page.evaluate(()=>{for(const k of ["pointerdown","touchstart","click"])document.addEventListener(k,e=>console.log(k,e.target.id||e.target.nodeName,e.clientX,e.clientY),true)})' tests/mobile-editor-screen.mjs
-          node tests/mobile-editor-screen.mjs --chromium
-      - if: matrix.suite == 'layout'
+          node tests/library.mjs
+          node tests/protection-screen.mjs
+      - if: matrix.suite == 'photo'
         run: |
-          PHONE_WORKERS=2 node tests/phone.mjs layout
+          node tests/photograph-screen.mjs
       - if: matrix.suite == 'selection'
         run: |
           node tests/selection-screen.mjs
-      - if: matrix.suite == 'original'
+      - if: matrix.suite == 'save'
         run: |
-          cd original
-          PHONE_WORKERS=2 node tests/phone.mjs look
-      - if: matrix.suite == 'look'
+          node tests/recovery-screen.mjs
+          node tests/studio-save-screen.mjs
+      - if: matrix.suite == 'chrome'
         run: |
-          PHONE_WORKERS=2 node tests/phone.mjs look
-      - if: matrix.suite == 'color'
+          node tests/mobile-editor-screen.mjs --chromium
+      - if: matrix.suite == 'mobile'
         run: |
-          PHONE_WORKERS=2 node tests/phone.mjs colour,art
-      - if: matrix.suite == 'targets'
+          node tests/mobile-editor-screen.mjs
+      - if: matrix.suite == 'stroke'
         run: |
-          PHONE_WORKERS=1 node tests/phone.mjs targets,fingertips
+          PHONE_WORKERS=2 node tests/phone.mjs precision,touch,draw,gestures
+      - if: matrix.suite == 'under'
+        run: |
+          PHONE_WORKERS=2 node tests/phone.mjs under,finish
+      - if: matrix.suite == 'layout'
+        run: |
+          PHONE_WORKERS=2 node tests/phone.mjs layout,guide
+      - if: matrix.suite == 'editor'
+        run: |
+          PHONE_WORKERS=2 node tests/phone.mjs targets,fingertips,art,colour
+      - if: matrix.suite == 'sheet'
+        run: |
+          PHONE_WORKERS=2 node tests/phone.mjs sheet,photo,course
   bundle:
     permissions:
       contents: write

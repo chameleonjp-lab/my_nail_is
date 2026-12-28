@@ -1909,7 +1909,8 @@ function redraw(str,points){
   }
   // Short pieces let the width change little by little.
   let so=0
-  const thin=w.taper&&tool<5&&tool!==2,near=reachOf(str)
+  // Leaving the edge clears str.foot. Each finished run owns its last real contact.
+  const thin=w.taper&&tool<5&&tool!==2,near=reachOf(info.at(-1))
   if(dots.length===1)paintTexels(str,dots[0],dots[0],info[0].film,info[0].foot)
   for(let i=1;i<dots.length;i++){
    const [a,b]=[dots[i-1],dots[i]],d=Math.hypot(b[0]-a[0],b[1]-a[1]),n=thin?Math.max(1,Math.ceil(d/.3)):1

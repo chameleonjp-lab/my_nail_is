@@ -174,7 +174,7 @@ export function piecePicker({$,names,types,swatch,titleOf,current,available,list
   async function update(){
    const id=++request,valid=()=>active()&&id===request
    apply.disabled=true;compare.hidden=true
-   apply.textContent=chosen.size?chosen.size+'本に追加':'指を選んでください'
+   apply.textContent=chosen.size?chosen.size+'本に'+name+'を1個ずつ追加':'指を選んでください'
    compare.textContent='元の状態を見る';compare.setAttribute('aria-pressed','false')
    strip.classList.remove('before');strip.replaceChildren()
    trial?.release?.();trial=null

@@ -553,9 +553,7 @@ button:disabled,#saveShot:not([href]){color:#9c8b92!important;background:#f4f0f1
 /* A picture without a background */
 #photograph.clear{background:repeating-conic-gradient(#e9e4e6 0 25%,#fff 0 50%) 0 0/20px 20px}
 #tones button.clear::before{background:repeating-conic-gradient(#c9bcc2 0 25%,#fff 0 50%) 0 0/7px 7px}
-@media(max-height:540px) and (min-width:600px){main:not(.full) #sides{top:auto;bottom:58px;left:95px;padding:0;min-height:0}}
 @media(max-width:599px) and (max-height:600px){main:not(.full) #sides{top:54px;padding:0;min-height:0}main:not(.full) :is(#sides,#handling) button{min-height:40px;min-width:40px}main:not(.full) #handling{bottom:98.5px;padding:0}main:not(.full) #handling button :is(i,svg){display:none}}
-@media(max-height:540px) and (min-width:600px){main.full #sides{top:auto;bottom:8px;left:95px}}
 @media(max-width:599px){#tones{display:flex;gap:5px}#tones button{flex:1 1 auto;white-space:nowrap;padding-inline:3px}}
 @media(max-width:370px){#tones{gap:3px}#tones button{gap:3px;padding-inline:0;font-size:.75rem}#tones button::before{width:11px;height:11px}}
 
@@ -587,8 +585,6 @@ img:not(#photograph),a{-webkit-user-drag:none}
 #aimBar{position:absolute;z-index:3;bottom:76px;left:50%;transform:translateX(-50%);padding:3px;white-space:nowrap}
 #stage #aimBar button,#stage #aimBar button:hover{background:var(--main);min-height:42px;padding:6px 20px;border-radius:11px;color:#fff;touch-action:none}
 #stage #aimBar.armed button,#stage #aimBar.armed button:hover{background:#fff;color:var(--rose-ink);box-shadow:inset 0 0 0 2px var(--main)}
-@container (max-width:620px){#aimBar{bottom:62px}}
-main.full #aimBar{bottom:62px}
 #partFocus.sample{border-color:#fff;border-style:dotted}
 #mirrorAxis{position:absolute;z-index:1;width:0;border-left:1.5px dashed #fff;filter:drop-shadow(0 0 1px #5c263a);pointer-events:none}
 #mirrorAxis.point::after{content:'';position:absolute;top:50%;left:-9px;width:16px;border-top:1.5px dashed #fff}
@@ -646,7 +642,6 @@ main.full #panel #widthLine{width:300px}
 @media(max-width:599px) and (max-height:660px){
  #stage.zoomRoom #handling{flex-direction:column;bottom:58px;padding:2px;gap:1px}
  #stage.zoomRoom #handling button{min-height:38px;width:46px}
- #stage.zoomRoom #panelToggle{bottom:auto;top:99px}
 }
 
 /* Colour tab: reusable layers, separate from brushes and ornaments. */
@@ -700,7 +695,6 @@ main.full #panel #widthLine{width:300px}
  #stage #partBar button{flex:none;min-width:44px;padding-inline:7px}
 }
 @media(max-width:599px) and (max-height:600px){
- main:not(.full) #stage:not(.zoomRoom):has(:is(#partBar,#aimBar):not([hidden])) #handling{bottom:113px}
 }
 @media(max-width:370px) and (max-height:600px){
  main:not(.full) #stage:not(.zoomRoom) #handling{left:3px;gap:0}
@@ -911,7 +905,6 @@ body:not([data-page=make]) #directRescue{display:none!important}
 }
 @media(max-width:599px) and (min-height:601px) and (max-height:810px){
  main:not(.full) #stage:not(.zoomRoom){flex-basis:clamp(280px,calc(100dvh - 395px - env(safe-area-inset-bottom)),50dvh)}
- main:not(.full):has(#studio:not([hidden])) #stage:not(.zoomRoom) #sides{left:71px}
  /* Keep enough space between adjacent fingertips while choosing from the full hand. */
  main:not(.full):has(#studio:not([hidden])) #stage:has(#viewbar button:nth-child(5).on){flex-basis:50dvh}
  main:not(.full) #stage:has(#viewbar button:nth-child(5).on) #float{top:3px}
@@ -926,4 +919,317 @@ main[aria-busy="true"] #load{z-index:12;pointer-events:auto}
 .filmExample{max-width:100%;overflow-wrap:anywhere;white-space:normal}
 @media(max-width:800px),(max-height:540px){
  main:not(.full) #shapes button:nth-child(n+11){width:102px}
+}
+
+/* Home and first work */
+#home:has(#resume:not([hidden])) .lead{display:none}
+#home #resume:not([hidden]){display:grid;grid-template-columns:minmax(108px,40%) minmax(0,1fr);padding:10px;gap:14px;text-align:left;margin:0 0 12px}
+#home #resume span{white-space:normal;overflow-wrap:anywhere}
+#resume b,#resume strong{display:block;margin-top:6px;line-height:1.4}
+#resume small{font-weight:500;color:var(--muted)}
+#resumePhoto{display:grid;place-items:center}
+#resumePhoto img{display:block;width:100%;height:clamp(118px,20dvh,240px);object-fit:contain;background:#fff;border-radius:10px}
+#home:has(#resume:not([hidden])) .doors{grid-template-columns:1fr 1fr;gap:10px}
+#home:has(#resume:not([hidden])) .door{min-height:70px;padding:8px 14px;display:flex;justify-content:center}
+#home:has(#resume:not([hidden])) .door :is(small,span){display:none}
+#home:has(#resume:not([hidden])) .door b{font-size:1.08rem}
+#learn #startCoach{margin:0 0 12px}
+#workTitle .titleRow{display:flex;min-width:0;max-width:100%;align-items:center;gap:4px}
+#workTitle .titleRow span{flex:none;color:#75304e}
+#workTitle b::after{content:none}
+#workTitle b{min-width:0}
+main[data-failed]>:not(#stage),main[data-failed] #stage>:not(#loadFailure){visibility:hidden}
+#loadFailure:not([hidden]){display:grid;position:absolute;inset:0;z-index:15;align-content:center;justify-items:center;text-align:center;gap:12px;background:#fff}
+@media(max-width:800px),(max-height:540px){
+ main.firstShape #panel #top{display:none}
+ main.firstShape #panel #shapes{display:flex;gap:5px;overflow-x:auto}
+ main.firstShape #panel #shapes button{width:clamp(74px,23vw,110px);flex:none}
+ main.firstShape #panel #shapes button span{line-height:1.25}
+ main.firstShape #stage{flex-basis:min(44dvh,382px)}
+}
+
+/* Keep viewing, confirming and switching faces in separate hit areas. */
+main #stage{--rail:48px;--view:50px;--pad:5px;--topRow:52px}
+main #stage #viewport{bottom:var(--rail)}
+main #stage #float{top:3px;left:var(--pad);right:var(--pad);gap:4px}
+main #stage #float :is(#lr,#history){padding:1px;gap:0}
+main #stage #float button{min-height:44px;min-width:44px;padding:4px 8px;font-size:clamp(12px,.8rem,17px);white-space:nowrap}
+main #stage #actionRow{position:absolute;inset:auto 0 0;height:var(--rail);display:flex;align-items:center;justify-content:space-between;gap:4px;padding:1px 5px;background:#fff9fa;border-top:1px solid #eadde1;z-index:4}
+main #stage #actionRow :is(#panelToggle,#aimBar,#partBar,#sides){
+ position:static;transform:none;margin:0;inset:auto;min-height:0;max-width:none;box-shadow:none;padding:0;gap:0;flex-shrink:0}
+main #stage #actionRow #panelToggle{margin-left:auto;line-height:1.25}
+main #stage #actionRow #panelToggle,main #stage #actionRow button{padding:3px 9px;min-height:44px;min-width:44px;font-size:clamp(12px,.82rem,17px)}
+main #stage #actionRow :is(#partBar,#aimBar){margin-inline:auto;line-height:1.2}
+main #stage #actionRow :is(#partBar,#aimBar) button{line-height:1.2}
+main #stage #actionRow #partBar{flex:0 1 auto;min-width:0}
+main #stage #actionRow #jTitle{min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis}
+main #stage #actionRow #aimGo{background:var(--main);color:white;padding-inline:12px}
+main #stage #actionRow #endPlace{background:#fff;color:#69203e}
+main #stage #actionRow #aimBar.armed #aimGo{background:#fff;color:var(--rose-ink)}
+main #stage #actionRow #sides{border:1px solid var(--soft-edge)}
+main #stage #viewbar{bottom:calc(var(--rail) + 2px);max-width:calc(100% - 8px);width:max-content;gap:0;padding:1px;overflow-x:auto}
+main #stage #viewbar button{padding:3px 10px;min-width:44px;min-height:44px;white-space:nowrap;font-size:clamp(12px,.8rem,17px);flex:none}
+main #stage #handling,main #stage #zoom{top:auto;bottom:calc(var(--rail) + var(--view) + 2px);flex-direction:column;gap:0;padding:1px}
+main #stage #handling{left:var(--pad)}
+main #stage #zoom{right:var(--pad)}
+main:not(.full) #stage:not(.zoomRoom) #handling,main:not(.full) #stage.zoomRoom #handling{bottom:calc(var(--rail) + var(--view) + 2px);left:var(--pad)}
+main #stage #zoom button,main #stage #handling button,main:not(.full) #stage:is(.zoomRoom,:not(.zoomRoom)) #handling :is(button,#sight){
+ min-width:44px;width:48px;min-height:44px;line-height:1.16;gap:1px;padding:0;font-size:12px;letter-spacing:0}
+main #stage #zoom button{width:44px;font-size:20px}
+main #stage #handling button svg{height:20px}
+main #stage #hud{bottom:calc(var(--rail) + var(--view) + 2px);max-width:calc(100% - 126px)}
+main #stage:has(#coach:not([hidden])) #actionRow{display:none}
+main #stage:has(#coach:not([hidden])) #viewport{bottom:0}
+main #stage:has(#coach:not([hidden])){--rail:0px}
+@container (max-width:440px){
+ main #stage #float button{padding-inline:5px;gap:3px}
+ main #stage #actionRow :is(#panelToggle,button){padding-inline:6px;font-size:13px}
+ main #stage #actionRow #panelToggle{width:70px;padding:1px 2px;max-width:70px;white-space:normal;font-size:13px;text-wrap:balance}
+ main #stage #actionRow #panelToggle i,main #stage #actionRow #jTitle{display:none}
+ main #stage #actionRow #aimGo{padding-inline:6px;font-size:13px}
+ main #stage #viewbar button{padding-inline:7px;font-size:13px}
+}
+@container (max-width:360px){
+ main #stage #float button{font-size:13px;padding-inline:4px}
+ main #stage #float :is(#undo,#viewToggle) i{display:none}
+ main #stage #actionRow #panelToggle{width:56px;padding:0 3px;max-width:56px;font-size:12px;text-wrap:balance}
+ main #stage #viewbar button{font-size:12px;padding-inline:6px}
+ main #stage #actionRow #aimGo{font-size:12px;padding-inline:4px}
+ main #stage #actionRow #sides button,main #stage #actionRow #endPlace{font-size:12px;padding-inline:4px}
+ main #stage #actionRow{gap:2px;padding-inline:2px}
+}
+
+/* The target and reference stay visible while the drawer scrolls. */
+#statusDock{display:flex;align-items:center;gap:6px;padding:3px 6px;min-width:0;flex:none;flex-wrap:wrap;background:#fff8fa;border-block:1px solid #efe1e6}
+#currentTarget{flex:none}
+main #statusDock #editScope{margin:0;min-height:44px;font-size:13px;padding:4px 7px;white-space:nowrap}
+main #statusDock #loadernote,main #statusDock #placedInfo{
+ position:static;inset:auto;transform:none;pointer-events:auto;min-width:0;flex:1 1 98px;align-self:stretch;display:flex;align-items:center;justify-content:center;gap:5px;width:auto;max-width:100%;text-align:left;line-height:1.38;font-size:13px;overflow:auto;max-height:60px;overscroll-behavior:contain;overflow-wrap:anywhere;color:#67334a;background:transparent;border-radius:0;padding:2px}
+main #statusDock #loadernote:not(:empty){z-index:auto}
+main #statusDock #loadernote button{margin:0;padding:2px 6px;min-height:44px;font-size:13px;border:1px solid var(--soft-edge)}
+main #statusDock #loadernote:empty,main #statusDock #placedInfo:empty,main #statusDock #loadernote:not(:empty)~#placedInfo{display:none}
+#statusDock:has(#editScope[hidden]):has(#loadernote:empty):has(#referenceDock[hidden]){display:none}
+#statusDock #referenceDock{order:1;flex:none;gap:1px;padding:0;margin-left:auto}
+#statusDock #referenceDock.left{order:-1;margin-left:0}
+#statusDock #referenceDock button{padding:0;min-width:32px;min-height:44px;font-size:15px}
+#statusDock #referenceDock #openReference{padding:1px;flex:none}
+#statusDock #pinPhoto{width:90px;height:60px;object-fit:contain}
+#statusDock .small #pinPhoto{width:44px;height:36px}
+#statusDock .small :is(#movePhoto,#unpinPhoto){display:none}
+#drawSummary{display:none}
+main.full{grid-template-rows:minmax(0,1fr) auto auto!important}
+main.full #statusDock{grid-row:2;grid-column:1}
+main.full #panel{grid-row:3;grid-column:1}
+main.full[data-strip=draw] #drawSummary{display:flex;gap:3px;margin-inline:auto}
+main.full[data-strip=draw] #drawSummary button{min-height:44px;min-width:44px;font-size:13px;padding:3px 7px;border:1px solid var(--soft-edge);background:white}
+main.full[data-strip=draw] #drawSummary button[aria-pressed=true]{background:var(--tint);box-shadow:inset 0 0 0 1px var(--main)}
+#colourSelect::before{content:"";width:17px;height:17px;background:var(--ink);box-shadow:inset 0 0 0 1px #0003;border-radius:50%}
+main.full[data-strip=draw][data-control=""]>#panel,main.full[data-strip=draw]:not([data-control=inkRow]) #panel #inkRow,main.full[data-strip=draw]:not([data-control=toolbox]) #panel #toolbox,main.full[data-strip=draw]:not([data-control=widthLine]) #panel #widthLine{display:none}
+main.full[data-strip=draw] #panel #widthLine{max-width:100%}
+@media(min-width:801px),(orientation:landscape) and (max-height:540px){
+ main:not(.full){grid-template-rows:auto minmax(0,1fr)}
+ main:not(.full) #stage{grid-column:1;grid-row:1/3;min-width:0}
+ main:not(.full) #tabs{grid-column:2;grid-row:1/3}
+ main:not(.full) #statusDock{grid-column:-2;grid-row:1}
+ main:not(.full) #panel{grid-column:-2;grid-row:2;min-height:0;min-width:0}
+ main:not(.full) #top{position:static}
+}
+@media(max-width:800px) and (orientation:portrait), (max-width:800px) and (min-height:541px){
+ main:not(.full) #stage:not(.zoomRoom){min-height:292px}
+ main:not(.full) #stage.zoomRoom{min-height:292px}
+ main:not(.full).firstShape #stage:not(.zoomRoom){min-height:0;flex-basis:min(44dvh,382px)}
+ main:not(.full) #statusDock:has(#referenceDock:not([hidden])) :is(#loadernote,#placedInfo){order:2;flex:1 0 100%;max-height:44px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ header{height:46px}
+ main,main:has(#tabs[hidden]){display:grid;height:calc(100dvh - 46px);min-height:0}
+ main:not(.full){grid-template-columns:minmax(0,1fr) 58px clamp(235px,37vw,330px)}
+ main:not(.full):has(#tabs[hidden]){grid-template-columns:minmax(0,1fr) clamp(245px,42vw,355px)}
+ main:not(.full) #tabs{order:0;flex-direction:column;overflow-y:auto;padding:2px;gap:1px}
+ main:not(.full) #tabs button{min-height:44px;flex:none;gap:0;padding:1px;font-size:12px}
+ main:not(.full) #tabs button svg{width:18px;height:18px}
+ main:not(.full) #panel{padding-inline:7px;overscroll-behavior:contain}
+ main:not(.full) #top h1{display:none}
+ main:not(.full) #fingers{overflow-x:auto}
+ main:not(.full) #fingers button{flex:none;min-width:40px;white-space:nowrap}
+ main:not(.full) #openCopy{padding-inline:5px}
+ main:not(.full) #openCopy i{display:none}
+ main:not(.full) #referenceDock #pinPhoto{width:54px;height:40px}
+ main:not(.full) #statusDock:has(#referenceDock:not([hidden])){gap:2px;padding-inline:2px}
+ main:not(.full) #referenceDock button{min-width:28px}
+}
+@media(max-height:340px) and (orientation:landscape),(max-height:540px) and (orientation:portrait){
+ main #stage{--rail:46px;--view:46px;--pad:3px}
+ main #stage #float{top:0}
+ main #stage #float :is(#history,#lr),main #stage #handling,main #stage #zoom,main #stage #viewbar{padding:0}
+ main #stage #viewbar{bottom:46px}
+ main #stage #actionRow{padding-block:0}
+}
+@media(max-width:940px){
+ body[data-page=make] header{gap:4px;padding-inline:6px}
+ body[data-page=make] header :is(#workTitle b,#back,#openShoot,#moreToggle){font-size:clamp(13px,.92rem,18px)}
+ body[data-page=make] header #saved{font-size:clamp(12px,.75rem,16px)}
+ body[data-page=make] header #workTitle{line-height:1.17;padding:1px 3px}
+ body[data-page=make] header :is(#back,#openShoot,#moreToggle){min-width:44px;padding-inline:6px}
+ main #tabs button{font-size:clamp(12px,.75rem,15px);line-height:1.2}
+ main #tabs button i{padding-inline:6px}
+}
+@media(max-width:370px){
+ body[data-page=make] header :is(#back span,#openShoot i){display:none}
+ body[data-page=make] header .tools{gap:1px}
+ main #tabs button{font-size:12px;white-space:nowrap}
+ main #statusDock #editScope{font-size:12px;padding-inline:4px}
+ #statusDock #pinPhoto{width:70px;height:48px}
+}
+
+/* Keep confirmation and recovery controls separate from the editing canvas. */
+#resetDialog #confirmReset,#resetDialog #confirmReset:is(:hover,:active,:focus),#workExtra #dropWork[data-sure="1"]{color:white;background:#b0243f;border-color:#b0243f}
+#resetDialog #confirmReset{margin-top:12px}
+#resetStatus:empty{display:none}
+#resetDialog #resetTitle{line-height:1.45;font-size:1.1rem}
+#workExtra:has(#dropWork[data-sure="1"]){flex-direction:column}
+#dropWork,#workForm .archiveTools button,.exportName,.recentWorks b{white-space:normal;overflow-wrap:anywhere}
+#workForm .archiveTools :is(.archiveInfo,.exportName){flex:1 1 100%;line-height:1.6;color:#674453}
+#workForm .archiveTools [hidden],.recentWorks[hidden]{display:none}
+#archiveDownload p{white-space:pre-line;overflow:auto;max-height:36dvh}
+#archiveScope small{max-height:22dvh;overflow:auto}
+.recentWorks{margin:12px 0;padding:12px;border-radius:16px;background:#fff7f4}
+.recentWorks h3{font-size:1rem}
+.recentWorks b{flex:1 1 36%}
+.recentWorks .archiveTools button{color:#fff;background:#8a3557}
+
+/* Keep the format, current pose and destination readable on small screens. */
+#shoot .shootChoices{scroll-padding-top:52px;min-width:0}
+#shoot #shotMode{position:sticky;top:0;z-index:1;background:#fffcfb;padding:2px 0 4px}
+#shoot #shotMode button,#shoot #poseTitle,#shoot #sheetOptions button{min-height:44px;font-size:13px}
+#shoot #poseTitle{width:100%;justify-content:space-between;gap:6px;padding-inline:10px;color:var(--rose-ink);background:var(--tint)}
+#currentPose{text-align:right}
+#inspectSheet{width:100%;margin-bottom:10px}
+#shoot .shotSave{display:block}
+#shoot .shotSave>*{min-height:0;margin:0!important}
+#shoot #shotHint{font-size:12px;line-height:1.4;color:#61404d;padding:4px 0}
+.shotActions,.sheetActions{display:flex;gap:6px}
+.shotActions>*,.sheetActions button{flex:1;min-width:0}
+#shoot .shotActions>*{display:flex;align-items:center;justify-content:center;margin:0;padding:6px;min-height:46px;font-size:clamp(13px,3.6vw,15px);line-height:1.4}
+#shoot :is(#shareShot,#shareHint,#poseTitle,#saveMemo)[hidden]{display:none}
+#shoot #sheetOptions #memoStatus{color:#722143;line-height:1.55}
+#posePicker,#sheetDetail{width:min(94vw,540px);padding:0 12px 12px}
+.shotTop{display:flex;align-items:center;justify-content:space-between;position:sticky;z-index:2;top:0;padding:5px 0;background:#fffcfb}
+.shotTop h2{font-size:1rem}
+.shotTop button{flex:none}
+#posePicker button,#sheetDetail button{min-height:44px;background:#fff;border:1px solid var(--edge);color:var(--rose-ink);font-size:14px}
+#posePicker #frames{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;overflow:visible}
+#posePicker #frames button{display:flex;flex-direction:column;justify-content:flex-start;gap:3px;min-width:0;white-space:normal;line-height:1.35;padding:4px 2px 7px;color:var(--ink);font-size:clamp(12px,3.6vw,14px)}
+#posePicker #frames button[aria-pressed=true],#sheetDetail button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--main);background:var(--tint);border-color:var(--main)}
+#posePicker #frames button[aria-pressed=true] small::before{content:'✓ '}
+#posePicker #frames small{font-size:12px;color:var(--rose-ink)}
+#posePicker #frames span{width:100%;height:clamp(52px,12dvh,145px);display:grid;place-content:center;overflow:hidden;border-radius:8px;background:#f7f1f2}
+#posePicker canvas{display:block;width:100%;height:clamp(52px,12dvh,145px);object-fit:contain}
+#poseMessage{font-size:13px;margin-top:6px}
+#sheetDetail[open]{display:flex;flex-direction:column;height:min(760px,88dvh);gap:6px}
+#sheetRows,#sheetImage{overflow:auto;overscroll-behavior:contain;min-height:0;min-width:0}
+#sheetRows details{padding:0}
+#sheetRows summary{min-height:48px;padding:12px 6px;color:var(--rose-ink)}
+#sheetRows p{font-size:1rem;overflow-wrap:anywhere;margin:0 6px 14px}
+#sheetImage img{max-width:none;display:block}
+@media(max-width:720px) and (max-height:650px){
+ #shoot #photograph{max-height:29dvh}
+}
+@media(max-height:540px) and (min-width:500px) and (orientation:landscape){
+ #shoot[open]{display:flex;height:94dvh;flex-direction:column;overflow:hidden;padding-bottom:8px}
+ #shoot>.line{flex:none}
+ #shoot .shootGrid{display:grid;flex:1;grid-template:minmax(0,1fr) auto/minmax(0,2fr) minmax(0,3fr);gap:0 10px;align-items:stretch}
+ #shoot .plate{grid-row:1/3;min-width:0;overflow:auto}
+ #shoot .shootChoices{overflow:hidden auto;min-height:0}
+ #shoot #photograph{max-height:calc(94dvh - 122px)}
+ #shoot #tones{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-flow:row}
+ #shoot #shotHint{line-height:1.3}
+}
+
+/* The pattern picker and the colour row share one explicit selection. */
+#patternTarget,#pm-fingers,#resumeScope{
+ display:flex;justify-content:center;align-items:center;width:100%;min-height:44px;
+ padding:6px 9px;margin:4px 0;border:1px solid var(--edge);border-radius:12px;
+ background:#fff6f8;color:#732447;font-size:.875rem;line-height:1.35;white-space:normal
+}
+main:not(.full) #paint #patternTarget{order:-1}
+#copyIntent{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0 0 12px}
+#copyIntent button{min-height:48px;padding:7px 3px;line-height:1.35;font-size:.875rem;white-space:normal;border:1px solid var(--edge);color:#732447;background:white}
+#copyIntent [aria-pressed=true]{background:#85284c;color:#fff;border-color:#85284c}
+#copyDlg #copyGo,#pieceApply{white-space:normal;overflow-wrap:anywhere;line-height:1.5}
+#copyDlg #copyOptions label{min-height:44px}
+#copyDlg .copyBody:has(#copyGo:not([hidden])){padding-bottom:10px}
+#copyDlg .copyBody{scroll-padding-bottom:80px}
+#copyDlg #copyGo{max-height:32dvh;overflow-y:auto}
+#artPanel #artKinds #allArts{min-height:44px;color:#fff;background:#85284c;border:1px solid #85284c;border-radius:12px}
+#artPanel #artShelf{display:flex;gap:8px;overflow-x:auto}
+#artPanel #artShelf button{flex:none;width:72px}
+#artPanel #artShelf .free{width:auto;max-width:124px}
+#artCatalog{width:min(540px,96vw);height:88dvh;max-height:94dvh;padding:0;overflow:hidden}
+#artCatalog[open]{display:grid;grid-template-rows:auto auto auto minmax(0,1fr)}
+#artCatalog .svhead{padding:8px 12px}
+#artCatalog h2{margin:0;font-size:1rem}
+#artCatalog #closeCatalog{min-height:44px;flex:none}
+#artFilters{display:grid;grid-template-columns:1.3fr 1fr;gap:6px;padding:8px 12px 0}
+#artFilters :is(input,select){min-width:0;width:100%;min-height:44px;background:white;color:var(--ink);font-size:1rem;border-radius:10px;border:1px solid var(--edge);padding:4px 7px}
+#artResults{margin:4px 12px;font-size:.85rem;color:#653247}
+#artGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;overflow:auto;overscroll-behavior:contain;padding:4px 12px 18px;align-content:start}
+#artGrid button{display:flex;flex-direction:column;justify-content:flex-start;gap:4px;min-width:0;background:#fff;color:#59283e;border:1px solid var(--edge);padding:4px 4px 8px;white-space:normal;overflow-wrap:anywhere;line-height:1.3;font-size:.86rem}
+#artGrid button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #85284c;background:#fff0f5}
+#artGrid i{display:block;width:100%;aspect-ratio:3/4;border-radius:9px;background:#f5e7e6 url(arts.webp?v=16) 0 0/1100% 400%}
+@media(max-height:420px){
+ #artCatalog{height:96dvh}
+ #artCatalog .svhead{padding-block:2px}
+ #artGrid{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+main.full[data-strip=art] #panel #artPanel>#artKinds:not([hidden]){display:contents!important}
+main.full[data-strip=art] #panel #allArts{flex:none}
+
+/* In short windows let the fingers scroll with the tools. The target stays pinned. */
+@media(max-height:700px) and (max-width:800px){
+ main:not(.full) #top{position:static}
+ main:not(.full) #paint #patternTarget{order:0}
+ main:not(.full) #paint #patternPanel+h2{display:none}
+ main:not(.full) #paint #surface{margin-top:3px}
+ main:not(.full) #paint .seg{padding-block:1px}
+ main:not(.full) #stage:has(#coach:not([hidden])){flex-basis:44dvh;min-height:0}
+ main:not(.full):has(#studio:not([hidden])) #stage:has(#coach:not([hidden])){flex-basis:51dvh}
+}
+@media(max-width:940px){
+ main:not(.full) #fingers{min-width:0;overflow-x:auto}
+ main:not(.full) #fingers button{white-space:nowrap;font-size:clamp(12px,.8rem,17px);flex-shrink:0}
+ main:not(.full) #openCopy{font-size:clamp(12px,.8rem,17px)}
+ main:not(.full) #studio #toolbox button{font-size:clamp(12px,.8rem,16px);white-space:nowrap;width:auto;min-width:55px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ main.full,main.full:has(#tabs[hidden]){
+  grid-template-columns:minmax(0,1fr) clamp(216px,31vw,285px);
+  grid-template-rows:minmax(0,1fr) auto!important
+ }
+ main.full #stage{grid-column:1;grid-row:1/3;min-width:0}
+ main.full #statusDock{grid-column:2;grid-row:1;align-content:center;overflow:auto}
+ main.full #statusDock :is(#loadernote,#placedInfo){flex-basis:100%}
+ main.full #panel{grid-column:2;grid-row:2}
+ main.full[data-strip=draw] #drawSummary{flex-wrap:wrap}
+ main #stage #actionRow #panelToggle{line-height:1.15}
+}
+
+@media(max-width:599px) and (min-height:601px) and (max-height:730px){
+ main:not(.full):has(#paint:not([hidden])) #stage:not(.zoomRoom):has(#viewbar button:nth-child(5).on){flex-basis:clamp(292px,calc(100dvh - 374px),50dvh)}
+}
+@media(max-width:800px),(max-height:540px){
+ main:not(.full) #paint #surface{min-width:0;overflow-x:auto;scrollbar-width:none}
+ main:not(.full) #paint #surface button{padding-inline:4px}
+}
+
+main #statusDock #resumeScope{width:auto;max-width:100%;padding:3px 6px;margin:0;min-height:44px;font-size:13px}
+main #statusDock :is(#placedInfo,#loadernote){margin-inline-start:6px;justify-content:safe center;align-items:safe center}
+@media(max-height:540px) and (orientation:portrait){
+ main:not(.full) #stage:not(.zoomRoom),main:not(.full) #stage.zoomRoom{min-height:274px;flex-basis:274px}
+ main:not(.full):has(#style:not([hidden])) #stage:not(.zoomRoom){min-height:222px;flex-basis:44dvh}
+ main:not(.full) #statusDock:has(#referenceDock:not([hidden])) :is(#loadernote,#placedInfo){flex-basis:92px}
+ main:not(.full) #statusDock:has(#referenceDock:not([hidden])) #referenceDock{order:3;flex:1 0 100%}
+ main:not(.full):has(#referenceDock:not([hidden])) #stage:not(.zoomRoom){min-height:232px}
+ main:not(.full):has(#referenceDock:not([hidden])) #stage #zoom,main:not(.full):has(#referenceDock:not([hidden])) #stage:not(.zoomRoom) #handling{flex-direction:row;bottom:48px}
+ main:not(.full):has(#referenceDock:not([hidden])) #stage #viewbar{bottom:94px}
 }

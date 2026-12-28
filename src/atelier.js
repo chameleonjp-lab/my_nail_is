@@ -91,7 +91,7 @@ export function atelier(api){
  $('recipe').add(new Option('自由に素材を使う','0'))
  // The shelf shows every technique as a finished nail. The picture is one sheet
  // of 11 columns made by scripts/shelf.mjs from the same samples as the studio.
- let group,row
+ let group
  const plain={色境界:'フレンチ・塗り分け',光:'光・きらめき',転写:'スタンプ',封入:'中に閉じ込める',複合:'組み合わせ'}
  const card=(name,i)=>{
   const b=document.createElement('button'),pic=document.createElement('i'),label=document.createElement('span')
@@ -99,33 +99,73 @@ export function atelier(api){
   else pic.textContent='＋'
   label.textContent=name;b.append(pic,label);b.dataset.art=i
   b.onclick=()=>{
-   if(i===selected()&&!state().done){browse=false;api.sync()}else choose(i)
+   if(catalog.open)closeCatalog()
+   if(i===selected()&&!state().done){remember(i);browse=false;api.sync()}else choose(i)
    document.querySelector('aside').scrollTop=0
   }
   return b
  }
- const free=card('自由に素材を使う',0);free.className='free';$('artShelf').append(free)
+ const shelf=$('artShelf'),kinds=$('artKinds'),catalog=document.createElement('dialog')
+ catalog.id='artCatalog';catalog.setAttribute('aria-labelledby','artCatalogTitle')
+ catalog.innerHTML='<div class="svline svhead"><h2 id="artCatalogTitle"></h2><button id="closeCatalog">閉じる</button></div><div id="artFilters"><input id="findArt" type="search" placeholder="例　天然石" aria-label="技法名で検索"><select id="filterArt" aria-label="分類"><option value="">すべての分類</option></select></div><p id="artResults" role="status"></p><div id="artGrid"></div>'
+ document.body.append(catalog)
+ const grid=$('artGrid'),search=$('findArt'),filter=$('filterArt')
+ const records=[],categories=new Set(),total=arts.length-1
+ const free=card('自由に素材を使う',0);free.className='free'
+ const open=document.createElement('button')
+ open.id='allArts';open.setAttribute('aria-haspopup','dialog')
+ open.textContent='全'+total+'種類から探す'
+ kinds.append(open)
+ shelf.append(free)
+ const recent=[]
+ function remember(i){
+  if(!i)return
+  const j=recent.indexOf(i)
+  if(j>=0)recent.splice(j,1)
+  recent.unshift(i);recent.length=Math.min(recent.length,5)
+  shelf.replaceChildren(free,...recent.map(id=>card(arts[id][1],id)))
+ }
+ let scroll=0
+ const saveScroll=()=>{scroll=grid.scrollTop}
+ grid.addEventListener('scroll',()=>{if(catalog.open)saveScroll()})
+ function closeCatalog(){saveScroll();catalog.close()}
+ $('closeCatalog').onclick=closeCatalog
+ catalog.oncancel=saveScroll
+ function showCatalog(){
+  if(lock()||!api.active())return
+  const at=scroll
+  for(const b of grid.children)b.setAttribute('aria-pressed',+b.dataset.art===selected())
+  catalog.showModal()
+  grid.scrollTop=at
+ }
+ open.onclick=showCatalog
+ $('artCatalogTitle').textContent='アート 全'+total+'種類'
+ $('artList').textContent='全'+total+'種類'
+ $('artList').setAttribute('aria-haspopup','dialog')
+ shelf.setAttribute('aria-label','最近選んだ技法')
  arts.slice(1).forEach(([cat,name],i)=>{
+  const label=plain[cat]||cat
   if(!group||cat!==group.label){
    group=document.createElement('optgroup');group.label=cat;$('recipe').append(group)
-   const title=document.createElement('h2');title.textContent=plain[cat]||cat
-   row=document.createElement('div');row.dataset.kind=title.dataset.kind=title.textContent;$('artShelf').append(title,row)
   }
-  row.append(card(name,i+1))
+  if(!categories.has(label)){filter.add(new Option(label,label));categories.add(label)}
+  const b=card(name,i+1)
+  grid.append(b);records.push({name,category:label,b})
   group.append(new Option((i+1)+'　'+name,i+1))
  })
- // One kind at a time keeps the 44 techniques within a short row on a phone.
- const kinds=['すべて',...new Set([...$('artShelf').querySelectorAll('h2')].map(h=>h.textContent))]
- for(const name of kinds){
-  const b=document.createElement('button');b.textContent=name
-  b.onclick=()=>{
-   for(const c of $('artKinds').children){const on=c===b;c.classList.toggle('on',on);c.setAttribute('aria-pressed',on)}
-   for(const el of $('artShelf').querySelectorAll('[data-kind]'))el.hidden=name!=='すべて'&&el.dataset.kind!==name
-   free.hidden=false;$('artShelf').scrollLeft=0
+ const normalize=s=>s.normalize('NFKC').replace(/\s/g,'').toLowerCase()
+ function filterGrid(){
+  let hits=0
+  const q=normalize(search.value)
+  for(const {name,category,b} of records){
+   b.hidden=!!(filter.value&&filter.value!==category)||!normalize(name+category).includes(q)
+   if(!b.hidden)hits++
   }
-  $('artKinds').append(b)
+  $('artResults').textContent=hits?hits+'種類を表示':'一致する技法がありません。分類やキーワードを変えてください。'
+  grid.scrollTop=scroll=0
  }
- $('artKinds').firstChild.click()
+ search.oninput=filter.onchange=filterGrid
+ filterGrid()
  for(let [k,v] of Object.entries(materials))$('mat').add(new Option(v,k))
  function sketch(s){
   const c=$('artTrace').getContext('2d');c.clearRect(0,0,112,196)
@@ -140,7 +180,7 @@ export function atelier(api){
  }
  function refresh(){
   if(!api.active())return
-  browse&&=!lock();$('artShelf').hidden=$('artKinds').hidden=!browse;$('artMain').hidden=browse;$('artList').hidden=lock()
+  browse&&=!lock();shelf.hidden=kinds.hidden=!browse;$('artMain').hidden=browse;$('artList').hidden=lock()
   const {row,i,s,met,done,hint}=state(),k=[api.key(),id(),i,run()].join('/'),t=tool(),free=!id(),mag=t==='magnet'
   if(token!==k){
    token=k
@@ -189,6 +229,7 @@ export function atelier(api){
  }
  function choose(v){
   if(lock())return
+  remember(v)
   const drawn=!!nail().layer
   browse=false
   browsing.set(nail(),{chosen:v,seq:(nail().seq||0)+1})
@@ -197,7 +238,7 @@ export function atelier(api){
  }
  $('aCopy').onclick=()=>$('openCopy').click()
  $('recipe').onchange=()=>choose(val('recipe'))
- $('artList').onclick=()=>{browse=true;api.front();api.sync();document.querySelector('aside').scrollTop=0}
+ $('artList').onclick=showCatalog
  $('mat').onchange=()=>{
   const t=tool()
   if(t==='glitter'||t==='foil'){

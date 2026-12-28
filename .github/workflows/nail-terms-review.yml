@@ -1,83 +1,75 @@
-name: Nail terminology review
+name: Studio branch verification
 on:
   push:
     branches: [codex/nail-terms-media-check-29]
 permissions:
   contents: read
+concurrency:
+  group: nail-qa-terms-save-29
+  cancel-in-progress: true
 jobs:
-  media:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [studio_save]
     runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    container: mcr.microsoft.com/playwright:v1.57.0-noble
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
           ref: da9f1d50554a556bc9807a03333c54aef6318d04
-          fetch-depth: 4
-      - run: |
-          pip -q install pillow imageio-ffmpeg opencv-python-headless numpy
-          mkdir originals
-          for f in technique guide; do
-            git show c6de799d7885c1c0afa997f9307efb2bbb78f345:dist/$f.mp4 > originals/$f.mp4
-            
-          done
-          (cd dist && sha256sum *.* sets/*)
-          if git grep -nE 'リップスティック|Lipstick|ミラー粉|ワンストローク|王道フレンチ|フレイザー' -- src scripts dist/plan.html dist/book.json ; then exit 1; fi
-          python - <<'PY'
-          import imageio_ffmpeg as ff,base64,io,os
-          from PIL import Image,ImageDraw
-          import numpy as np
-          
-          def put(im,name):
-           b=io.BytesIO();im.save(b,format='JPEG',quality=88);print('SHOT',name,base64.b64encode(b.getvalue()).decode())
-          import cv2
-          cv2.setNumThreads(1)
-          labels=[(104,219,615,271,644,'斜めカット'),(663,94,654,140,684,'フレンチ'),(956,20,654,70,685,'二色の花柄'),(1005,98,623,204,640,'二色の花柄'),(2754,90,642,182,660,'フレンチ'),(2754,95,534,174,550,'フレンチ'),(711,58,554,211,573,'マグネットジェルを塗る'),(1727,68,27,139,49,'ミラーパウダー')]
-          refs={}
-          for fi in ['guide','technique']:
-           reader=ff.read_frames('originals/'+fi+'.mp4',output_params=['-s','360x756'])
-           next(reader)
-           for n,b in enumerate(reader):
-            for k,(r,x,y,X,Y,t) in enumerate(labels):
-             if n==r and (fi=='guide')==(k==0):refs[k]=cv2.cvtColor(np.frombuffer(b,np.uint8).reshape(756,360,3),cv2.COLOR_RGB2GRAY)[y:Y,x:X].copy()
-            if n>=(104 if fi=='guide' else 2754):break
-           reader.close()
-          def find(a):
-           hits=[]
-           for k,(r,x,y,X,Y,t) in enumerate(labels):
-            if k and film=='guide':continue
-            if k==0:xa,ya,u,v=200,611,360,650
-            elif k==7:xa,ya,u,v=65,20,150,52
-            elif k in [1,2]:xa,ya,u,v=14,652,345,690
-            elif k in [5,6]:xa,ya,u,v=52,523,240,594
-            else:xa,ya,u,v=85,580,230,698
-            box=a[ya:v,xa:u]
-            if not k:box=np.pad(box,((0,0),(0,40)),constant_values=252)
-            _,q,_,(dx,dy)=cv2.minMaxLoc(cv2.matchTemplate(box,refs[k],cv2.TM_CCOEFF_NORMED))
-            if q>0.51:hits.append([k,xa+dx,ya+dy,round(q,2)])
-           return hits
-          
-          for film,total in [('guide',1981),('technique',4571)]:
-           it=ff.read_frames('dist/'+film+'.mp4',output_params=['-s','360x756'])
-           meta=next(it)
-           assert meta['fps']==20 and meta['source_size']==(720,1512) and abs(meta['duration']-total/20)<0.01
-           errors=[]
-           for i,b in enumerate(it):
-            img=Image.frombytes('RGB',(360,756),b)
-            hits=find(np.asarray(img.convert('L')))
-            for k,x,y,q in hits:
-             if q>=0.76:
-              r,X,Y,xx,yy,_=labels[k]
-              patch=np.asarray(img.convert('L'))[y:y+yy-Y,x:x+xx-X]
-              # Require the distinctive prefix/suffix to match as well as the shared text.
-              if k==1:patch,ref=patch[:14,:25],refs[k][:14,:25]
-              elif k==7:patch,ref=patch[:,52:],refs[k][:,52:]
-              else:ref=refs[k]
-              q2=float(cv2.matchTemplate(patch,ref,cv2.TM_CCOEFF_NORMED)[0,0])
-              if q2>=0.76:errors.append((i,k,x,y,q,round(q2,2)))
-            if film=='guide' and i in [101,104] or film=='technique' and i in [100,663,711,956,971,1005,1150,1776,2399,2740,2754,2831,3893]:
-             put(img.crop((0,520,360,698)),film+str(i))
-            if film=='technique' and i==1727:put(img.crop((0,0,360,95)),'title')
-           print('MEDIA',film,i+1,'frames',meta,'matches',len(errors),errors[:2],sorted(set((e[1],e[2],e[3]) for e in errors))[:22])
-           assert i+1==total and not errors
-          
-          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-audit --no-fund three@0.181.2 esbuild@0.28.2 @napi-rs/canvas@1.2.1 playwright@1.57.0
+      - name: Build
+        run: |
+          npx --no-install esbuild src/start.js --bundle --minify --outfile=dist/studio.js
+          node --check dist/studio.js
+          git diff --stat -- dist/studio.js
+      - if: matrix.suite != 'unit' && matrix.suite != 'phone'
+        run: node --version
+      - if: always() && matrix.suite == 'unit'
+        run: |
+          git diff --exit-code --stat -- dist/studio.js
+      - if: always() && matrix.suite == 'unit'
+        run: |
+          bash scripts/verify.sh
+      - if: always() && matrix.suite == 'editor'
+        run: |
+          node tests/selection-screen.mjs
+      - if: always() && matrix.suite == 'palette'
+        run: |
+          node tests/palette-screen.mjs
+      - if: always() && matrix.suite == 'studio_save'
+        run: |
+          node tests/studio-save-screen.mjs
+      - if: always() && matrix.suite == 'design_one'
+        run: |
+          node tests/nine-designs-screen.mjs winter plaid silk
+      - if: always() && matrix.suite == 'repeat_one'
+        run: |
+          REPEAT=1 node tests/repeat-screen.mjs winter plaid silk
+      - if: always() && matrix.suite == 'design_two'
+        run: |
+          node tests/nine-designs-screen.mjs tweed dot glass
+      - if: always() && matrix.suite == 'repeat_two'
+        run: |
+          REPEAT=1 node tests/repeat-screen.mjs tweed dot glass
+      - if: always() && matrix.suite == 'design_three'
+        run: |
+          node tests/nine-designs-screen.mjs flower argyle navy
+      - if: always() && matrix.suite == 'repeat_three'
+        run: |
+          REPEAT=1 node tests/repeat-screen.mjs flower argyle navy
+      - if: always() && matrix.suite == 'glossary'
+        run: node tests/terms-screen.mjs
+      - if: always() && matrix.suite == 'glossary'
+        run: |
+          node tests/examples-screen.mjs
+      - if: always() && matrix.suite == 'studio_save'
+        run: |
+          node tests/recovery-screen.mjs

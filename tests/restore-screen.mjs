@@ -46,6 +46,8 @@ try{
  assert.deepEqual(movies,[])
  await tap('#setOpen')
  await p.waitForFunction(()=>document.body.dataset.page==='make'&&document.querySelector('#load').hidden)
+ await tap('#workTitle');await tap('#archiveKeep')
+ await p.waitForFunction(()=>document.querySelector('#saved').dataset.status==='saved'&&!document.querySelector('#workDlg').open)
  await tap('#viewbar button:nth-child(5)')
  await tap('#viewToggle');await tap('#fabric')
  await settled()

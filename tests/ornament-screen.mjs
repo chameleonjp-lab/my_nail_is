@@ -156,6 +156,25 @@ try{
  assert.equal(copy.angle,-edited.sel.R[3].parts[1].angle)
  assert.deepEqual((await read('before:'+target)).sel,before.sel)
  console.log('PASS current nail selection, independent mirrored copy, auto checkpoint off')
+ // Fail the second design write, after the automatic checkpoint was staged.
+ await p.evaluate(id=>{
+  const proto=IDBObjectStore.prototype,put=proto.put
+  proto.put=function(value,...args){
+   if(this.name==='designs'&&value.id===id)throw new DOMException('Simulated full disk','QuotaExceededError')
+   return put.call(this,value,...args)
+  }
+  window.restoreStorage=()=>{proto.put=put}
+ },target)
+ await tap('#openCopy');await tap('#pieceHere');await tap('[data-piece="1"]')
+ await select('L0');await tap('#pieceApply')
+ await p.waitForFunction(()=>document.querySelector('#saved')?.textContent==='保存できません')
+ assert.deepEqual(await read(target),local)
+ assert.deepEqual((await read('before:'+target)).sel,before.sel)
+ await p.evaluate(()=>window.restoreStorage())
+ await tap('#workTitle');await tap('#archiveKeep');await saved()
+ assert.deepEqual((await read('before:'+target)).sel,local.sel)
+ assert.equal((await read(target)).sel.L[0].parts[0].kind,12)
+ console.log('PASS interrupted checkpoint and write roll back together, then retry succeeds')
  assert.deepEqual(errors,[])
  console.log('PASS rejected overlap leaves both nails unchanged, angle edit and reload, source revision untouched')
  }catch(e){

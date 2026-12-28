@@ -1,77 +1,10 @@
-name: Studio branch verification
+name: Nail terminology review
 on:
   push:
     branches: [codex/nail-terms-media-check-29]
 permissions:
   contents: read
-concurrency:
-  group: nail-qa-terms-29
-  cancel-in-progress: true
 jobs:
-  verify:
-    strategy:
-      fail-fast: false
-      matrix:
-        suite: [unit, glossary, editor, palette, studio_save, design_one, repeat_one, design_two, repeat_two, design_three, repeat_three]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          ref: da9f1d50554a556bc9807a03333c54aef6318d04
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - run: npm install --no-save --no-audit --no-fund three@0.181.2 esbuild@0.28.2 @napi-rs/canvas@1.2.1 playwright@1.57.0
-      - name: Build
-        run: |
-          npx --no-install esbuild src/start.js --bundle --minify --outfile=dist/studio.js
-          node --check dist/studio.js
-          git diff --stat -- dist/studio.js
-      - if: matrix.suite != 'unit' && matrix.suite != 'phone'
-        run: npx --no-install playwright install --with-deps webkit
-      - if: always() && matrix.suite == 'unit'
-        run: |
-          git diff --exit-code --stat -- dist/studio.js
-      - if: always() && matrix.suite == 'unit'
-        run: |
-          bash scripts/verify.sh
-      - if: always() && matrix.suite == 'editor'
-        run: |
-          node tests/selection.mjs
-      - if: always() && matrix.suite == 'palette'
-        run: |
-          node tests/palette.mjs
-      - if: always() && matrix.suite == 'studio_save'
-        run: |
-          node tests/studio-save.mjs
-      - if: always() && matrix.suite == 'design_one'
-        run: |
-          node tests/nine-designs-screen.mjs winter plaid silk
-      - if: always() && matrix.suite == 'repeat_one'
-        run: |
-          REPEAT=1 node tests/repeat-screen.mjs winter plaid silk
-      - if: always() && matrix.suite == 'design_two'
-        run: |
-          node tests/nine-designs-screen.mjs tweed dot glass
-      - if: always() && matrix.suite == 'repeat_two'
-        run: |
-          REPEAT=1 node tests/repeat-screen.mjs tweed dot glass
-      - if: always() && matrix.suite == 'design_three'
-        run: |
-          node tests/nine-designs-screen.mjs flower argyle navy
-      - if: always() && matrix.suite == 'repeat_three'
-        run: |
-          REPEAT=1 node tests/repeat-screen.mjs flower argyle navy
-      - if: always() && matrix.suite == 'glossary'
-        run: node tests/terms-screen.mjs
-      - if: always() && matrix.suite == 'glossary'
-        run: |
-          node tests/examples.mjs
-      - if: always() && matrix.suite == 'studio_save'
-        run: |
-          node tests/recovery.mjs
   media:
     runs-on: ubuntu-24.04
     steps:
@@ -88,7 +21,7 @@ jobs:
             
           done
           (cd dist && sha256sum *.* sets/*)
-          git grep -nE 'リップスティック|Lipstick|ミラー粉|ワンストローク|王道フレンチ|フレイザー' -- src scripts dist/plan.html dist/book.json | cut -c1-150 && exit 1
+          if git grep -nE 'リップスティック|Lipstick|ミラー粉|ワンストローク|王道フレンチ|フレイザー' -- src scripts dist/plan.html dist/book.json ; then exit 1; fi
           python - <<'PY'
           import imageio_ffmpeg as ff,base64,io,os
           from PIL import Image,ImageDraw

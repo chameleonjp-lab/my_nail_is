@@ -14,8 +14,8 @@ export function place(x,y){
  if(!Number.isFinite(x)||!Number.isFinite(y))return ''
  return (y<.34?'先端':y>.66?'根元':'中央')+(x<.34?'左':x>.66?'右':'')
 }
-const powderNames={glitter:'ラメ',foil:'ホイル',mirror:'ミラー粉'}
-const materials=['','磁性ジェル','ミラー','オーロラ','フラッシュ','ラメ','ガラス片','偏光','水滴']
+const powderNames={glitter:'ラメ',foil:'ホイル',mirror:'ミラーパウダー'}
+const materials=['','マグネットジェル','ミラー','オーロラ','フラッシュ','ラメ','乱切りホログラム','偏光','水滴']
 const known=new WeakMap()
 export function layered(layer){
  if(!layer)return []

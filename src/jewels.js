@@ -9,7 +9,7 @@ import {release} from './instruments.js'
 import {coatPart} from './topcoat.js'
 const V=(...p)=>new T.Vector3(...p)
 const tau=Math.PI*2
-export const types=['パール','丸ビーズ','カット石','スクエア','しずく','オーバル','スタッズ','フレーム','ハート','星','月','花','リボン','蝶','葉','チェーン','クロス','結晶',...reliefTypes]
+export const types=['パール','丸ビーズ','ラインストーン','スクエア','しずく','オーバル','スタッズ','フレーム','ハート','星','月','花','リボン','蝶','葉','チェーン','クロス','結晶',...reliefTypes]
 export const palette=['#fff1d8','#dcaa54','#d1dae8','#e08299','#bd244e','#8e68cd','#52b2b6','#283248']
 export const defaults=[2,1.5,2.4,2.2,3,2.8,1,3,3,3,3,3.6,4.2,4,3,5,3,4,6,6,6.5,6,5]
 const swatches=[0,1,3,5,6,2,1,1,3,1,1,0,3,5,6,1,2,2,3,5,0,0,6]

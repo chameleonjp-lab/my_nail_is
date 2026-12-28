@@ -35,7 +35,7 @@ for(let t=0;t<9;t++){
  release(device)
 }
 // Saved pieces use the index as their kind. Keep the original order intact.
-assert.deepEqual(types.slice(0,18),['パール','丸ビーズ','カット石','スクエア','しずく','オーバル','スタッズ','フレーム','ハート','星','月','花','リボン','蝶','葉','チェーン','クロス','結晶'])
+assert.deepEqual(types.slice(0,18),['パール','丸ビーズ','ラインストーン','スクエア','しずく','オーバル','スタッズ','フレーム','ハート','星','月','花','リボン','蝶','葉','チェーン','クロス','結晶'])
 assert.deepEqual(types.slice(18),['八重花','結び','編み目','動物','立体線'])
 assert.equal(defaults.length,types.length)
 for(const p of [...L,...R])for(const E of [7,40]){

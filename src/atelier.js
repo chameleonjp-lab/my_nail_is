@@ -184,7 +184,7 @@ export function atelier(api){
   }
   const ended=done&&!lock()&&!free
   $('aCopy').hidden=!ended;$('aStep').classList.toggle('primary',!ended)
-  msg(mag?(free?'硬化前は磁石で粒を動かせます。硬化後も「今の帯に反映」で光の形を調整できます。':'磁石を動かします。距離0では接触するため停止します。'):free?'素材を選んで爪をなぞります。磁石は固める前の磁性ジェルにだけ反応します。':arts[id()][4])
+  msg(mag?(free?'硬化前は磁石で粒を動かせます。硬化後も「今の帯に反映」で光の形を調整できます。':'磁石を動かします。距離0では接触するため停止します。'):free?'素材を選んで爪をなぞります。磁石は固める前のマグネットジェルにだけ反応します。':arts[id()][4])
   api.render()
  }
  function choose(v){
@@ -300,7 +300,7 @@ export function atelier(api){
   if(t==='magnet'&&next)next.optics=str.opt
   if(!track(next,old,id(),run(),t,p.points)){
    api.remount()
-   fail(t==='jewel'?'固定ジェルを置いた場所に合わせてください。':t==='magnet'?'磁石の距離と未硬化部分を確認してください。':!next?'材料が動きません。色を置いた場所をなぞってください。':'位置や線の向きを左の例に合わせてください。')
+   fail(t==='jewel'?'固定用ジェルを置いた場所に合わせてください。':t==='magnet'?'磁石の距離と未硬化部分を確認してください。':!next?'材料が動きません。色を置いた場所をなぞってください。':'位置や線の向きを左の例に合わせてください。')
    return
   }
   if(!id())delete next.progress

@@ -5,14 +5,14 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: nail-studio-restore
+  group: nail-studio-colour
   cancel-in-progress: true
 jobs:
   verify:
     strategy:
       fail-fast: false
       matrix:
-        suite: [unit, sets_1, sets_2, sets_3, select]
+        suite: [unit, select, reference, art, first, middle, last, preview, history]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -42,13 +42,37 @@ jobs:
         run: npx --no-install playwright install --with-deps webkit
       - if: always() && matrix.suite == 'unit'
         run: bash scripts/verify.sh
-      - if: always() && matrix.suite == 'sets_1'
-        run: node tests/reopen-screen.mjs winter plaid silk
-      - if: always() && matrix.suite == 'sets_2'
-        run: node tests/reopen-screen.mjs tweed dot glass
-      - if: always() && matrix.suite == 'sets_3'
-        run: node tests/reopen-screen.mjs flower argyle navy
       - if: always() && matrix.suite == 'select'
         run: node tests/selection-screen.mjs
       - if: always() && matrix.suite == 'select'
         run: node tests/studio-save-screen.mjs
+      - if: always() && matrix.suite == 'reference'
+        run: node tests/palette-screen.mjs
+      - uses: actions/checkout@v4
+        if: matrix.suite == 'art'
+        with:
+          ref: 00c447b663679ea773a320785a7844ab51f0f11b
+          path: v23
+          persist-credentials: false
+      - if: always() && matrix.suite == 'art'
+        run: mkdir "$RUNNER_TEMP/old" "$RUNNER_TEMP/new"
+      - if: always() && matrix.suite == 'art'
+        run: GEL_OUTPUT=$RUNNER_TEMP/old node v23/tests/gel-screen.mjs --webkit
+      - if: always() && matrix.suite == 'art'
+        run: GEL_OUTPUT=$RUNNER_TEMP/new node tests/gel-screen.mjs --webkit
+      - if: always() && matrix.suite == 'art'
+        run: test $(find "$RUNNER_TEMP/old" -name '*.png' | wc -l) -eq 36 && diff -qr "$RUNNER_TEMP/old" "$RUNNER_TEMP/new" && echo '36 / 36 matched'
+      - if: always() && matrix.suite == 'art'
+        run: node tests/lighting-screen.mjs --webkit
+      - if: always() && matrix.suite == 'first'
+        run: node tests/repeat-screen.mjs winter plaid silk
+      - if: always() && matrix.suite == 'middle'
+        run: node tests/repeat-screen.mjs tweed dot glass
+      - if: always() && matrix.suite == 'last'
+        run: node tests/repeat-screen.mjs flower argyle navy
+      - if: always() && matrix.suite == 'preview'
+        run: node tests/preview-screen.mjs
+      - if: always() && matrix.suite == 'history'
+        run: node tests/collection-screen.mjs --webkit
+      - if: always() && matrix.suite == 'history'
+        run: node tests/lifetime-screen.mjs --webkit

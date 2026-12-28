@@ -32,6 +32,26 @@ export function weaveGrid(weave,aspect){
  }
 }
 
+// A and B are live swatches. An explicit six-digit colour belongs only
+// to the tapped cell, even if other cells were assigned the same swatch.
+const direct=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value)
+export function cellColour(cells,x,y){
+ if(!['alternate','custom'].includes(cells?.mode))return
+ const key=cells.marks?.[x+':'+y]??(cells.mode==='alternate'?((x+y)&1?'b':'a'):'')
+ if(key==='a'||key==='b')return cells[key]
+ if(direct(key))return key
+}
+export function paintCell(cells,grid,u,v,paint){
+ if(!grid||!['alternate','custom'].includes(cells?.mode)||!(direct(paint)||['a','b','clear'].includes(paint)))return cells
+ if(!Number.isFinite(u+v)||u<0||v<0||u>1||v>1)return cells
+ const pos=grid.at(u,v),id=Math.floor(pos.x)+':'+Math.floor(pos.y)
+ const value=paint==='clear'&&cells.mode!=='alternate'?undefined:paint
+ if(cells.marks?.[id]===value)return cells
+ const marks={...cells.marks}
+ if(value===undefined)delete marks[id]
+ else marks[id]=value
+ return {...cells,marks}
+}
 function drawCells(c,weave,aspect,opacity){
  const cells=weave.cells
  if(!cells||!['alternate','custom'].includes(cells.mode))return
@@ -43,9 +63,9 @@ function drawCells(c,weave,aspect,opacity){
  // Draw each area only once. The original grid is painted on top and the
  // caller's nail/stripe clip still applies, even for a skewed pair of axes.
  for(let y=g.top;y<g.bottom;y++)for(let x=g.left;x<g.right;x++){
-  const key=cells.marks?.[x+':'+y]??(cells.mode==='alternate'?((x+y)&1?'b':'a'):'')
-  if(key!=='a'&&key!=='b')continue
-  c.fillStyle=cells[key]
+  const value=cellColour(cells,x,y)
+  if(!value)continue
+  c.fillStyle=value
   c.fillRect(x,y,1,1)
  }
  c.restore()

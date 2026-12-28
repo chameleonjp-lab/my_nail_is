@@ -8,10 +8,11 @@ const dist=fileURLToPath(new URL('../dist/',import.meta.url))
 const begin=Date.now()
 const browser=await webkit.launch({timeout:15000})
 // CI must fail on stalls rather than hanging indefinitely.
-const stop=setTimeout(()=>{console.error('Storage UI timed out');process.exitCode=1;browser.close().catch(()=>{})},Math.max(1,114000-(Date.now()-begin)))
+const stop=setTimeout(()=>{console.error('Storage UI timed out');process.exitCode=1;browser.close().catch(()=>{})},Math.max(1,180000-(Date.now()-begin)))
 try{
- const page=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:402,height:874},acceptDownloads:true})
- page.setDefaultTimeout(22000)
+ const context=await browser.newContext({isMobile:true,hasTouch:true,viewport:{width:402,height:874},acceptDownloads:true})
+ context.setDefaultTimeout(22000)
+ const page=await context.newPage()
  const errors=[]
  let accepted=0
  page.on('pageerror',e=>errors.push(e.message))
@@ -20,7 +21,7 @@ try{
   if(d.type()==='confirm'&&d.message().includes('新しい作品として読み込みます')){accepted++;await d.accept()}
   else{errors.push(d.message());await d.dismiss()}
  })
- await page.route('http://localhost/**',route=>{
+ await context.route('http://localhost/**',route=>{
   const file=new URL(route.request().url()).pathname.slice(1)||'index.html'
   if(!/^[\w./-]+$/.test(file)||file.includes('..'))return route.abort()
   return route.fulfill({path:dist+file})
@@ -151,4 +152,62 @@ try{
  assert.deepEqual(await snapshot(original),before)
  assert.deepEqual(errors,[])
  console.log('PASS archive download, fresh import, independent edits',file.length,'bytes',Date.now()-begin,'ms')
+
+ // Two real tabs open the same record. The second save must fork.
+ const peer=await context.newPage()
+ let conflicts=0
+ peer.on('pageerror',err=>errors.push(err.message))
+ peer.on('dialog',async d=>{
+  if(d.message().includes('別の画面の変更を守るため'))conflicts++
+  else errors.push(d.message())
+  await d.accept()
+ })
+ await peer.goto(page.url(),{waitUntil:'domcontentloaded'})
+ await peer.waitForFunction(()=>document.body.dataset.page==='make'&&document.querySelector('#load').hidden)
+ await page.bringToFront()
+ await color('ポピー');await saved()
+ await peer.bringToFront()
+ await peer.locator('#lr button:last-child').tap()
+ await peer.waitForFunction(()=>document.querySelector('#load').hidden&&document.querySelector('#lr .on').textContent==='左手')
+ await peer.locator('#fingers button').filter({hasText:/^小指$/}).tap()
+ await peer.locator('#colors button[aria-label="シェルピンク"]').tap()
+ await peer.waitForFunction(k=>location.hash!=='#make/'+k&&document.querySelector('#saved').dataset.status==='saved',restored)
+ const concurrent=new URL(peer.url()).hash.split('/')[1]
+ assert.equal(conflicts,1)
+ await page.bringToFront()
+ const first=await snapshot(restored),second=await snapshot(concurrent)
+ assert.equal(first[0][0],'#c23731')
+ assert.equal(second[0][0],'#a38ab6')
+ assert.equal(second[9][0],'#e8b7ab')
+ assert.notEqual(first[9][0],second[9][0])
+ assert.deepEqual(errors,[])
+ console.log('PASS concurrent tabs retain distinct records')
+ await context.close()
+
+ // Read the transferred file on a separate, empty browser.
+ const dest=await browser.newContext({isMobile:true,hasTouch:true,viewport:{width:390,height:844}})
+ dest.setDefaultTimeout(22000)
+ await dest.route('http://localhost/**',route=>{
+  const path=new URL(route.request().url()).pathname.slice(1)||'index.html'
+  if(!/^[\w./-]+$/.test(path)||path.includes('..'))return route.abort()
+  return route.fulfill({path:dist+path})
+ })
+ const fresh=await dest.newPage()
+ fresh.on('pageerror',err=>errors.push(err.message))
+ fresh.on('dialog',async d=>{if(!d.message().includes('新しい作品として読み込みます'))errors.push(d.message());await d.accept()})
+ await fresh.goto('http://localhost/',{waitUntil:'domcontentloaded'})
+ const get=selector=>fresh.locator(selector)
+ const [pick]=await Promise.all([fresh.waitForEvent('filechooser'),get('#archiveRead').tap()])
+ await pick.setFiles({name:'copy.nailstudio',mimeType:'application/octet-stream',buffer:file})
+ await fresh.waitForFunction(()=>document.querySelectorAll('#worksList .work').length===1)
+ await get('#resume').tap()
+ await get('#colors button[aria-label="ポピー"]').tap()
+ await fresh.waitForFunction(()=>document.querySelector('#saved')?.dataset.status==='saved')
+ await fresh.reload({waitUntil:'domcontentloaded'})
+ await get('#colors .on').waitFor()
+ assert.equal(await get('#colors .on').getAttribute('aria-label'),'ポピー')
+ assert.equal(await get('#fingers .on').innerText(),'親指')
+ assert.deepEqual(errors,[])
+ console.log('PASS transfer to empty browser, new edit, reload')
+ await dest.close()
 }finally{clearTimeout(stop);await browser.close()}

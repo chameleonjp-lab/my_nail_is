@@ -1,0 +1,29 @@
+name: Studio branch verification
+on:
+  push:
+    branches: [codex/studio-free-design-24]
+permissions:
+  contents: read
+concurrency:
+  group: nail-studio-24
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-audit --no-fund three@0.181.2 esbuild@0.28.2 @napi-rs/canvas@1.2.1 playwright@1.57.0
+      - name: Build
+        run: |
+          npx --no-install esbuild src/start.js --bundle --minify --outfile=dist/studio.js
+          node --check dist/studio.js
+          git diff --stat -- dist/studio.js
+      - run: bash scripts/verify.sh
+      - run: npx --no-install playwright install --with-deps webkit
+      - run: REPEAT=1 node tests/repeat-screen.mjs winter

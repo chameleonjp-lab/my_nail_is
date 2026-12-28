@@ -5,14 +5,14 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: nail-qa-pre-28
+  group: nail-qa-live-28
   cancel-in-progress: true
 jobs:
   verify:
     strategy:
       fail-fast: false
       matrix:
-        suite: [unit, editor, glossary, studio_save]
+        suite: [unit, glossary, editor, palette, studio_save, design_one, repeat_one, design_two, repeat_two, design_three, repeat_three]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -31,19 +31,80 @@ jobs:
           git diff --stat -- dist/studio.js
       - if: matrix.suite != 'unit' && matrix.suite != 'phone'
         run: npx --no-install playwright install --with-deps webkit
-      - if: always() && matrix.suite == 'unit'
+      - name: Wait for the published script to match the checked revision
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs'
+          import {setTimeout as wait} from 'node:timers/promises'
+          const base='https://chameleonjp.com/nail_art/',path=readFileSync('dist/index.html','utf8').match(/studio\.js[?]v=[^"]+/)[0],target=readFileSync('dist/studio.js')
+          for(let i=0;i<16;i++) {
+           const response=await fetch(base+path,{cache:'no-store',signal:AbortSignal.timeout(20000)}).catch(()=>null)
+           if(response?.ok && Buffer.from(await response.arrayBuffer()).equals(target)){console.log('PASS published script matches checked build');process.exit(0)}
+           await wait(18000)
+          }
+          throw new Error("Published script not ready")
+          JS
+      - if: success() && matrix.suite == 'unit'
         run: |
           git diff --exit-code --stat -- dist/studio.js
-      - if: always() && matrix.suite == 'unit'
+      - if: success() && matrix.suite == 'unit'
         run: |
-          sha256sum dist/studio.js
-          echo "File count: $(git ls-files dist | wc -l)"
-          node --check dist/studio.js
-      - if: matrix.suite == 'editor'
-        run: node tests/selection-screen.mjs
-      - if: matrix.suite == 'glossary'
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs'
+          import {createHash} from 'node:crypto'
+          const hash=s=>createHash('sha256').update(s).digest('hex')
+          for(const path of ['index.html','style.css','studio.js','book.json','plan.html']){
+           const html=readFileSync('dist/index.html','utf8'),url='https://chameleonjp.com/nail_art/'+(path==='index.html'?'':path==='book.json'||path==='plan.html'?path+'?v=27':html.match(new RegExp(path+'[?]v=[^"]+'))[0])
+           const r=await fetch(url,{cache:'no-store'})
+           const a=hash(new Uint8Array(await r.arrayBuffer())),b=hash(readFileSync('dist/'+path))
+           console.log('PUBLIC',url,r.status,a,b,a===b)
+           if(a!==b)process.exitCode=1
+          }
+          JS
+      - if: success() && matrix.suite == 'editor'
         run: |
-          node tests/terms-screen.mjs
-          node tests/examples-screen.mjs
-      - if: matrix.suite == 'studio_save'
-        run: node tests/studio-save-screen.mjs
+          sed "s|goto('http://localhost/'|goto('https://chameleonjp.com/nail_art/'|" tests/selection-screen.mjs > tests/live-selection.mjs
+          grep -q "goto('https://chameleonjp.com/nail_art/'" tests/live-selection.mjs
+          grep -q interruptLeft tests/live-selection.mjs
+          node tests/live-selection.mjs
+          echo "PASS hand switch failure, retry, partial group restoration and second reload"
+      - if: success() && matrix.suite == 'palette'
+        run: |
+          sed "s|goto('http://localhost/|goto('https://chameleonjp.com/nail_art/|g" tests/palette-screen.mjs > tests/live-palette.mjs
+          grep -q "goto('https://chameleonjp.com/nail_art/" tests/live-palette.mjs
+          node tests/live-palette.mjs
+      - if: success() && matrix.suite == 'studio_save'
+        run: |
+          sed "s|goto('http://localhost/|goto('https://chameleonjp.com/nail_art/|g" tests/studio-save-screen.mjs > tests/live-studio-save.mjs
+          grep -q "goto('https://chameleonjp.com/nail_art/" tests/live-studio-save.mjs
+          node tests/live-studio-save.mjs
+      - if: success() && matrix.suite == 'design_one'
+        run: |
+          STUDIO_PUBLIC=1 node tests/nine-designs-screen.mjs winter plaid silk
+      - if: success() && matrix.suite == 'repeat_one'
+        run: |
+          STUDIO_PUBLIC=1 REPEAT=1 node tests/repeat-screen.mjs winter plaid silk
+      - if: success() && matrix.suite == 'design_two'
+        run: |
+          STUDIO_PUBLIC=1 node tests/nine-designs-screen.mjs tweed dot glass
+      - if: success() && matrix.suite == 'repeat_two'
+        run: |
+          STUDIO_PUBLIC=1 REPEAT=1 node tests/repeat-screen.mjs tweed dot glass
+      - if: success() && matrix.suite == 'design_three'
+        run: |
+          STUDIO_PUBLIC=1 node tests/nine-designs-screen.mjs flower argyle navy
+      - if: success() && matrix.suite == 'repeat_three'
+        run: |
+          STUDIO_PUBLIC=1 REPEAT=1 node tests/repeat-screen.mjs flower argyle navy
+      - if: success() && matrix.suite == 'glossary'
+        run: STUDIO_PUBLIC=1 node tests/terms-screen.mjs
+      - if: success() && matrix.suite == 'glossary'
+        run: |
+          sed "s|goto('http://localhost/|goto('https://chameleonjp.com/nail_art/|g" tests/examples-screen.mjs > tests/live-examples.mjs
+          grep -q "goto('https://chameleonjp.com/nail_art/" tests/live-examples.mjs
+          node tests/live-examples.mjs
+      - if: success() && matrix.suite == 'studio_save'
+        run: |
+          sed "s|goto('http://localhost/|goto('https://chameleonjp.com/nail_art/|g" tests/recovery-screen.mjs > tests/live-recovery.mjs
+          grep -q "goto('https://chameleonjp.com/nail_art/" tests/live-recovery.mjs
+          node tests/live-recovery.mjs

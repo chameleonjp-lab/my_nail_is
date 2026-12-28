@@ -1,0 +1,46 @@
+name: Mobile studio checks
+on:
+  push:
+    branches: [codex/nail-ui-check-35]
+permissions:
+  contents: read
+concurrency:
+  group: nail-ui-check-35
+  cancel-in-progress: true
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    container: mcr.microsoft.com/playwright:v1.57.0-noble
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: dfc69a42c5504cb4740e35e60b2f8a713a872174
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-audit --no-fund three@0.181.2 esbuild@0.28.2 @napi-rs/canvas@1.2.1 playwright@1.57.0
+      - run: |
+          node --input-type=module <<'JS'
+          import {webkit} from 'playwright'
+          const browser=await webkit.launch()
+          const page=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:402,height:874}})
+          page.setDefaultTimeout(15000)
+          for(const u of ['https://chameleonjp.com/nail_art/','https://chameleonjp.com/my_nail_is/']){
+           const res=await fetch(u)
+           console.log(u,res.status,res.url,(await res.text()).match(/studio\.js[^"]*/)?.[0])
+          }
+          await page.route('http://localhost/**',r=>r.fulfill({path:'dist/'+(new URL(r.request().url()).pathname.slice(1)||'index.html')}))
+          await page.goto('http://localhost/',{waitUntil:'domcontentloaded'})
+          await page.tap('#startNew');await page.waitForSelector('main[aria-busy=false] #fingers .on')
+          for (const [width,height] of [[402,874],[320,568],[568,320],[874,402]]){
+           await page.setViewportSize({width,height})
+           for(const tab of [3,6]){
+           await page.tap('#tabs button:nth-child('+tab+')')
+           await page.waitForTimeout(300)
+           console.log(width,height,tab,await page.evaluate(()=>['header','main','#stage','#viewport','#tabs','#float','#lr','#handling','#sides','#zoom','#aimBar','#viewbar','#panelToggle','#panel','#top','#editScope'].map(sel=>{let {x,y,width:w,height:h}=document.querySelector(sel).getBoundingClientRect();return sel+' '+[x,y,w,h].map(Math.round)}).join(' ')))
+           }
+          }
+          await browser.close()
+          JS

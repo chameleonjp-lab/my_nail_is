@@ -1,7 +1,7 @@
-export const forms=['スクエア','スクエアオフ','ラウンド','オーバル','ポイント','アーモンド','スティレット','コフィン','リップスティック','フレア',
+export const forms=['スクエア','スクエアオフ','ラウンド','オーバル','ポイント','アーモンド','スティレット','コフィン','斜めカット','フレア',
  'ポイント寄りのアーモンド','短いスティレット','先端が三角のポイント','スリムアーモンド','細く尖ったアーモンド',
  '側面が平行なアーモンド','オーバル（深いCカーブ）','中央に稜線のあるV字','スクエア（深いCカーブ）','スクエア（高いアーチ）'];
-export const en=['Square','Squoval','Round','Oval','Point','Almond','Stiletto','Coffin','Lipstick','Flare',
+export const en=['Square','Squoval','Round','Oval','Point','Almond','Stiletto','Coffin','Slanted tip','Flare',
  'Pointed almond','Short stiletto','Point with angled sides','Slim almond','Long pointed almond','Almond with parallel side profile','Oval with deep C-curve','V-tip with a central ridge','Square with deep C-curve','Square with high arch']
 export const formNotes=[
  '上から見て両脇が平行で、先端がまっすぐです。','スクエアの角に丸みをつけます。',

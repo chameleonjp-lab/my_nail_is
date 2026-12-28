@@ -162,7 +162,7 @@ const films={guide,technique:[
   for(const [u,v] of [[.21,.7],[.33,.77],[.46,.81],[.6,.8],[.73,.75]])await put(u,v,2)
   await tap(kid('jTypes',9));await slide('jSize',2.2,5);await put(.5,.28);await frame(8)
   set('text','上から「ぷっくり」のコートで包みます');await tab(6);await tap(kid('coatKinds',1));await tap(kid('coatDeep',1),6);await tap(kid('viewbar',4),16);await tap(kid('viewbar',0),2)},
- async()=>{caption(5,'ミラー粉','粉をこすって、鏡のような金属の光にします');await tab(1);await finger(5);await tap(kid('colors',7));await tab(3);await technique(30,{say:{3:'余分な粉を払って、もう一度固めます'}})},
+ async()=>{caption(5,'ミラーパウダー','粉をこすって、鏡のような金属の光にします');await tab(1);await finger(5);await tap(kid('colors',7));await tab(3);await technique(30,{say:{3:'余分な粉を払って、もう一度固めます'}})},
  async()=>{caption(6,'色を作って、マットにする','色番号から、好きな色を作れます');await tap(kid('lr',1),0);await until(()=>$('load').hidden,'左手');await frame(5);await tab(1);await finger(1);await tap('#mixBase')
   const code=$('code'),r=code.getBoundingClientRect();await glide(r.left+30,r.top+15);for(let i=1;i<=7;i++){code.value='#8f6a86'.slice(0,i);await frame(2)}code.dispatchEvent(new Event('input',{bubbles:true}));code.dispatchEvent(new Event('change',{bubbles:true}));await frame(6)
   await tap('#applyMix');await tap(kid('surface',1),8)

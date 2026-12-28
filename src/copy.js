@@ -6,7 +6,7 @@ export function copier({$,names,source,busy,ready,apply}){
  controls.id='copyScope'
  controls.innerHTML='<summary>写す内容・向き</summary><div id="copyOptions"></div>'
  const opts=controls.lastChild
- const tags={all:'デザインを全部',color:'色と透け感',pattern:'先端・柄',ink:'描いた絵と光',seals:'シール',parts:'パーツ',finish:'仕上げ',shape:'形・長さ',back:'裏面'}
+ const tags={all:'全部を置き換える',color:'色と透け感',pattern:'先端・柄',ink:'描いた絵と光',seals:'シール',parts:'パーツ',finish:'仕上げ',shape:'形・長さ',back:'裏面'}
  const checks={}
  for(const [name,value] of Object.entries({...tags,mirror:'左右反転',exact:'石を実寸で'})){
   const label=document.createElement('label'),b=document.createElement('input')
@@ -37,7 +37,7 @@ export function copier({$,names,source,busy,ready,apply}){
   warn.textContent=''
   const caption=parts.map(k=>tags[k]).join('、')||'写す内容を選んでください'
   controls.firstChild.textContent=caption+(checks.mirror.checked?'・反転':'')+(checks.exact.checked?'・実寸':'')+'　変更'
-  help.textContent=checks.all.checked?'選んだ指のデザイン全体を置き換えます。':'指定した箇所だけ置き換えます。元の指にない飾りは外れます。'
+  help.textContent=checks.all.checked?'選んだ指の形、表と裏のデザインをまとめて置き換えます。':'指定した箇所だけ置き換えます。元の指にない飾りは外れます。'
   $('copyGo').disabled=!chosen.size||!parts.length||running
   $('copyGo').textContent=chosen.size?chosen.size+'本に写す':'写す先を選んでください'
  }

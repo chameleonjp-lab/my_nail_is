@@ -857,3 +857,36 @@ body:not([data-page=make]) #directRescue{display:none!important}
  header:has(#directRescue:not([hidden])) #back span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  #workTitle:has(+ #directRescue:not([hidden])){padding-inline:2px}
 }
+
+/* The two actions above the replace controls always add just one ornament. */
+.pieceEntry{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:12px;background:#fff4f5;border-radius:15px;margin:0 0 8px}
+.pieceEntry b,.pieceEntry small{grid-column:1/-1;line-height:1.45}
+.pieceEntry button{min-height:44px;border-radius:12px;padding:6px 2px;font-size:.86rem;background:#fff;color:#812b4d;border:1px solid #dfbdca}
+.pieceEntry small,#pieceDlg small{font-size:.79rem;display:block;line-height:1.4}
+#pieceDlg [hidden],#pieceNotice:empty,.pieceStrip:empty{display:none!important}
+#pieceDlg{overscroll-behavior:contain;scroll-padding:65px 0}
+#pieceDlg .svhead{position:sticky;top:0;z-index:2;background:#fff}
+#pieceDlg .archiveBox,.pieceSteps,.pieceList,.pieceHands,.pieceFlags{display:grid;gap:9px;grid-template-columns:minmax(0,1fr)}
+#pieceDlg .archiveBox{padding:10px 14px 16px}
+#pieceDlg #pieceBack{justify-self:start;min-height:40px;padding:6px 16px}
+#pieceNotice{color:#81294b}
+.pieceWorks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pieceWorks img{width:100%;height:105px;object-fit:contain;display:block;border-radius:9px;background:white}
+.pieceWorks span{display:block;margin:5px 0;overflow-wrap:anywhere}
+.pieceOrigin{text-align:center}
+.pieceOrigin canvas{height:min(22dvh,155px);width:auto}
+#pieceDlg .pieceList button{display:flex;align-items:center;text-align:left;gap:10px}
+.pieceList svg{width:36px;height:36px}
+.pieceHands>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.pieceHands b{grid-column:1/-1;font-size:.82rem}
+#pieceDlg .pieceHands button{padding:6px 0;font-size:clamp(12px,3.55vw,15px)}
+#pieceDlg .pieceHands button[aria-pressed=true],#pieceDlg #pieceApply{background:#8a3557;color:#fff}
+#pieceDlg #pieceApply{position:sticky;bottom:4px;font-size:1rem;box-shadow:0 0 0 4px #fff}
+#pieceDlg #pieceApply:disabled{background:#f3e7eb;color:#774b5e;opacity:1}
+.pieceStrip{display:flex;gap:8px;overflow:auto;scroll-snap-type:x proximity}
+.pieceStrip>div{flex:0 0 min(46%,142px);text-align:center;scroll-snap-align:start;border-radius:12px;background:#fbf6f7;padding-bottom:4px}
+.pieceStrip canvas{width:auto;max-width:100%;height:min(18dvh,142px)}
+.pieceStrip:not(.before) canvas:first-child,.pieceStrip.before canvas:nth-child(2){display:none}
+.pieceFlags{gap:0}
+.pieceFlags label{display:flex;align-items:center;min-height:38px;gap:8px;font-size:.84rem}
+.pieceFlags input{width:20px;height:20px;accent-color:#8a3557;flex:none}

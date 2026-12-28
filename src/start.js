@@ -55,7 +55,10 @@ const bring=b=>{
 const on=(id,k)=>buttons(id).forEach((b,i)=>{const was=b.classList.contains('on');b.classList.toggle('on',i===k);b.setAttribute('aria-pressed',i===k);if(i===k&&!was)bring(b)});
 const click=(id,f)=>buttons(id).forEach((b,i)=>b.onclick=()=>f(i,b));
 const list=(id,items,f)=>{$(id).replaceChildren(...items.map(t=>{let b=document.createElement('button');b.textContent=t;return b}));click(id,f)};
-import {photoRig,showcase,thumbnail} from './showcase.js'
+import {piecePicker} from './piece-picker.js'
+import {addOrnament} from './ornament.mjs'
+import {types as partNames,swatch as partSwatch} from './jewels.js'
+import {photoRig,showcase,thumbnail,renderPlate} from './showcase.js'
 import {library,pack,unpack,toBlob,toCanvas,nextName} from './works.mjs'
 import {sampleDesign} from './samples.js'
 import {prepareCollection} from './collections.js'
@@ -2401,6 +2404,100 @@ copier({
   undoNote(targets.length+'本に写しました')
   return ''
  }
+})
+// Render each comparison from the same naked nail bounds. Toggling the new
+// object does not alter the live mesh, camera, history or saved thumbnails.
+function pieceFrame(mesh,added){
+ const group=new T.Group()
+ group.add(mesh)
+ mesh.geometry.computeBoundingBox()
+ const bounds=mesh.geometry.boundingBox.clone(),size=bounds.getSize(V())
+ group.scale.setScalar(.042/Math.max(size.y,size.x*1.22))
+ group.updateMatrixWorld(true);bounds.applyMatrix4(group.matrixWorld)
+ const draw=()=>renderPlate({scene,renderer},[{group,bounds}],4,.16).frame
+ const item=added==null?null:mesh.children.find(n=>n.userData.jewel&&n.userData.index===added)
+ if(added!=null&&!item?.visible)throw Error('この位置には飾りを置けません')
+ const after=draw()
+ if(!item)return {after}
+ item.visible=false
+ try{return {before:draw(),after}}
+ catch(error){after.width=0;throw error}
+ finally{item.visible=true}
+}
+async function previewOrigin({key,nail,stored},active){
+ const h=await load(key[0])
+ if(!active())return
+ // Decode only the chosen front. The other nine painted nails remain packed.
+ const face=faceOf(nail)
+ const {back,otherFit,natural,inkFit,artBase,sheetBase,...raw}=face
+ const source=stored?adopt({R:[await unpack(raw,toCanvas)],L:[]}).R[0]:raw
+ if(!active())return
+ const mesh=cap(h.spec[+key[1]],source)
+ try{return pieceFrame(mesh).after}finally{dispose(mesh);render=true}
+}
+async function previewPieces(source,index,keys,mirror,active){
+ const at=visit,model=sel,focus=side+id
+ await Promise.all([...new Set([source.key[0],...keys.map(k=>k[0])])].map(load))
+ if(!active()||visit!==at||model!==sel)return
+ const from=hands[source.key[0]].spec[+source.key[1]],changes=[],frames=[],errors=[]
+ const release=()=>{for(const f of frames)f.before.width=f.after.width=0}
+ try{
+  for(const hand of ['R','L']){
+   const group=keys.filter(k=>k[0]===hand)
+   if(!group.length)continue
+   const h=hands[hand],caps=h.caps.slice(),temps=[]
+   if(mode===3&&shell&&hand===side&&!outer().tipSize)caps[id]=shell
+   try{
+    for(const key of group){
+     const k=+key[1],target=sel[hand][k]
+     const {next,part,error}=addOrnament(source.nail,index,target,from,h.spec[k],mirror)
+     if(error){errors.push(titleOf(key)+'　'+error);continue}
+     const face=faceOf(next),mesh=cap(h.spec[k],face)
+     temps.push({key,k,face,mesh})
+     if(!face.tipSize){h.nails[k].add(mesh);caps[k]=mesh}
+     changes.push({key,h,k,target,next,part})
+    }
+    // Check simultaneous additions on neighbouring nails against each other.
+    for(const {key,k,face,mesh} of temps){
+     const error=collision(mesh.geometry,face.parts,mesh,face.tipSize?null:{...h,caps},k)
+     if(error)errors.push(titleOf(key)+'　'+error)
+    }
+    if(!errors.length)for(const {key,mesh,face} of temps){
+     const part=face.parts.at(-1)
+     frames.push({...pieceFrame(mesh,face.parts.length-1),key,size:part.size})
+    }
+   }finally{for(const {mesh} of temps)dispose(mesh);render=true}
+  }
+  if(errors.length){release();return {error:errors.join('／')}}
+  return {frames,release,apply(backup){
+   if(!active()||room!=='make'||at!==visit||focus!==side+id||sel!==model||stroke||seals.started()||
+      changes.some(({h,k,target})=>sel[h.s][k]!==target))return '編集状態が変わりました。選び直してください。'
+   if(backup)keepBefore()
+   saveState()
+   for(const {h,k,next} of changes)sel[h.s][k]=next
+   for(const {h,k,key} of changes){
+    if(key===focus&&(mode===3||mode===1)){
+     if(mode===1)updateCap(h,k)
+     unmount();mountSolo()
+     if(mode===3){editedCap=[h,k];rackUI.reset();makeTool();refreshTools();syncWorkbench()}
+    }else updateCap(h,k)
+   }
+   sync();render=true;undoNote(keys.length+'本に飾りを追加しました')
+   return ''
+  }}
+ }catch(e){release();throw e}
+}
+piecePicker({
+ $,names,types:partNames,swatch:partSwatch,titleOf,
+ current:()=>({key:side+id,nail:current()}),
+ available:()=>room==='make'&&!under,
+ list:async()=>(await lib.list()).filter(w=>w.id!==workId),
+ read:async key=>{
+  const record=await lib.read(key)
+  if(![1,2].includes(record?.v))throw Error('この作品は読み込めません。')
+  return record.sel
+ },
+ previewOrigin,previewPieces
 })
 const sheetRows=design=>describeDesign(design,{names,forms,labels,patterns,colors},{L:hands.L?.spec,R:hands.R?.spec})
 const photograph=showcase({get renderer(){return renderer},scene,names,load,title:()=>room==='make'?meta.name:'',

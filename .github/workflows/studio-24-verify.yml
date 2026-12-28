@@ -24,6 +24,16 @@ jobs:
           npx --no-install esbuild src/start.js --bundle --minify --outfile=dist/studio.js
           node --check dist/studio.js
           git diff --stat -- dist/studio.js
+      - name: Export public dist bundle for the review branch
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs'
+          const code=readFileSync('dist/studio.js','utf8')
+          const check=code.split('').reduce((n,c)=>Math.imul(n,31)+c.charCodeAt(0)|0,0)
+          console.log('STUDIO_SIZE',code.length,check)
+          for(let n=0;n<code.length;n+=12000)console.log('STUDIO_JS',n,JSON.stringify(code.slice(n,n+12000)))
+          JS
+      - run: node tests/edit-intent.mjs
       - run: bash scripts/verify.sh
       - run: npx --no-install playwright install --with-deps webkit
       - run: REPEAT=1 node tests/repeat-screen.mjs winter

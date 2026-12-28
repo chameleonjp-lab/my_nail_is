@@ -26,11 +26,15 @@ for(const sign of [-1,1])for(const d of [0,1,5,8,9,10,15])for(const time of [140
 }
 const g=chords(),touch=[1,2,3].map(pointerId=>({pointerId,timeStamp:1,pointerType:'touch',clientX:10*pointerId,clientY:1}))
 touch.forEach(e=>g.start(e));check(touch.map(e=>g.end(e,true)).join()==='0,0,3','redo')
+g.start(touch[0]);g.start(touch[1]);g.camera();g.reset()
+touch.slice(0,2).forEach(e=>g.start(e))
+check(!g.end(touch[0],true)&&g.end(touch[1],true)===2,'interrupted pinch leaked into a fresh tap')
 const p={W:12,L:16},id=x=>x
 for(const loose of [true,false]){
  const from={cap:true,E:7,col:3,...(loose?{tipSize:{width:17,length:13,round:28}}:{})}
  const to=toFit(from,p,!loose,id,id)
  check(!!to.tipSize!==loose,'fit switch')
+ check(to.col===2&&to.art===0&&!to.parts&&!to.layer,'switch copied the source implicitly')
  const back=toFit({...to,col:7},p,loose,id,id)
  check(back.col===3&&back.otherFit.col===7&&!back.otherFit.otherFit,'independent styles')
 }

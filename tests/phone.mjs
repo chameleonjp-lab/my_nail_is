@@ -12,7 +12,8 @@ const studio=(await build({bundle:true,write:false,format:'iife',logLevel:'error
 import * as phoneThree from 'three'
 import {triangleAt as phoneFace} from './contact.mjs'
 import {sealLayer as rigSeals} from './stickers.js'
-window.rig={T:phoneThree,seals:rigSeals,ask:q=>eval(q),nail(u,v){
+// Keep explicit bindings for the editor state. The bundle also contains a Three.js variable named view.
+window.rig={T:phoneThree,seals:rigSeals,editor:()=>({id,view,under}),ask:q=>eval(q),nail(u,v){
  scene.updateMatrixWorld(true);camera.updateMatrixWorld()
  const g=solo.geometry,p=phoneFace(g.attributes.position.array,g.attributes.uv.array,g.index.array,u,v),r=stage.getBoundingClientRect(),o=V(...p.point).applyMatrix4(solo.matrixWorld).project(camera)
  return [r.left+(1+o.x)*r.width/2,r.top+(1-o.y)*r.height/2]
@@ -71,6 +72,62 @@ async function session(size,job){
 const phone=[390,664],small=[320,500],side=[750,330]
 const looks=o=>o.ask("JSON.stringify([...sel.R,...sel.L].map(s=>[s.j,s.col,s.E,!!s.layer,(s.parts||[]).map(p=>p.kind)]))")
 const parts={
+ gestures:[[[402,874],async o=>{
+  await o.make();await o.tab(3)
+  await o.draw([.3,.3],[.7,.3]);await o.draw([.3,.6],[.7,.6])
+  const cdp=await o.p.context().newCDPSession(o.p)
+  const box=await o.p.locator('#stage').boundingBox()
+  const send=(type,count,spread=42)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:Array.from({length:count},(_,i)=>({id:i+1,x:box.x+box.width/2+(i-.5)*spread,y:box.y+box.height*.52}))})
+  const check=async(label,n,m)=>{
+   const state=await o.ask('[history.length,future.length]')
+   o.check('06 '+label,state[0]===n&&state[1]===m,state)
+  }
+  await check('準備',2,0)
+  for(const [d,cancel] of [[3,false],[14,false],[5,true]]){
+   await send('touchStart',2);await send('touchMove',2,42+d)
+   await send(cancel?'touchCancel':'touchEnd',0);await o.wait(280)
+   await check('拡大と中断 '+d,2,0)
+  }
+  await send('touchStart',2);await o.p.evaluate(()=>window.dispatchEvent(new Event('blur')))
+  await send('touchEnd',0);await o.wait(280)
+  await check('他画面へ切り替え',2,0)
+  for(const n of [2,3]){
+   await send('touchStart',n);await send('touchEnd',0);await o.wait(350)
+   await check(n+'本指タップ',n-1,3-n)
+  }
+ }]],
+ precision:[[[402,874],async o=>{
+  await o.make();await o.tab(3);await o.kid('tools',3)
+  await o.tap('#workbench summary');await o.tap('#showLoupe')
+  const cdp=await o.p.context().newCDPSession(o.p)
+  const point=()=>o.ask(`(()=>{
+   const r=stage.getBoundingClientRect(),f=$('footprint').getBoundingClientRect(),p=handle.position.clone().project(camera)
+   return {x:r.left+(1+p.x)*r.width/2,y:r.top+(1-p.y)*r.height/2,ringX:f.x+f.width/2,ringY:f.y+f.height/2,visible:handle.visible&&!$('nailLoupe').hidden}
+  })()`)
+  for(const side of [1,2]){
+   await o.kid('grip',side)
+   for(const flip of [false,true]){
+    if((await o.p.getAttribute('#facing','aria-pressed')==='true')!==flip){await o.tap('#viewToggle');await o.tap('#facing')}
+    for(const [u,v] of [[.5,.10],[.10,.50],[.90,.50],[.5,.90]]){
+     const [x,y]=await o.nail(u,v),dy=await o.ask("liftFor(stage.getBoundingClientRect().height,+$('aimDistance').value)")
+     const n=await o.ask('history.length')
+     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y:y+dy}]})
+     await o.wait(320)
+     const a=await point()
+     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+     await o.wait(300)
+     const onTarget=await o.ask(`!!work().layer&&work().layer.getContext('2d').getImageData(${u}*512,${v}*896,1,1).data[3]>0`)
+     const err=Math.max(Math.hypot(a.x-x,a.y-y),Math.hypot(a.ringX-x,a.ringY-y))
+     const changed=await o.ask('history.length')===n+1
+     o.check('22 持ち手'+side+' 反転'+Number(flip)+' '+u+','+v,a.visible&&err<1.5&&changed&&onTarget,{err,changed,onTarget,visible:a.visible})
+     if(changed)await o.tap('#undo')
+    }
+   }
+  }
+  const w=await o.p.inputValue('#width')
+  await o.tab(6);await o.tab(3)
+  o.check('22 筆の太さを保持',await o.p.inputValue('#width')===w)
+ }]],
  guide:[phone,small].map(size=>[size,async o=>{
   await o.go('learn');await o.tap('#startCoach',200);await o.p.waitForFunction(()=>document.getElementById('load').hidden&&!document.getElementById('coach')?.hidden);await o.wait(600)
   const step=async(n,ring)=>{await o.p.waitForFunction(n=>document.getElementById('coach').textContent.includes('使い方 '+n+' /'),n);await o.wait(350);o.check('1-1 案内'+n,await o.seen(ring),ring)}
@@ -142,8 +199,9 @@ const parts={
   await o.touch([[b[0]+b[2]*.16,b[1]+b[3]/2],[b[0]+b[2]*.86,b[1]+b[3]/2]]);o.check('2-6 切り出し',await o.ask('seals.started()'));await o.kid('fingers',3);o.check('2-6 知らせる',await o.told('貼る前に戻りました'),await o.note())
   await o.tab(6);await o.kid('jTypes',5);await o.touch([await o.nail(.5,.4)]);await o.kid('jTypes',1);o.check('2-2 しずくが残る',await o.ask('work().parts.length===1&&work().parts[0].kind')===4)
   await o.touch([await o.nail(.5,.75)]);await o.tap('#jCopy');o.check('4-8 重ならない複製',await o.ask("work().parts.length===3&&!partError(work().parts)"),await o.note());o.check('3-1 色とサイズ',await o.seen('#jPalette button.on')&&await o.seen('#jSize'))
-  await o.kid('viewbar',5);const box=await o.ask("(()=>{const m=getHand().caps[3],b=new rig.T.Box3().setFromObject(m),r=stage.getBoundingClientRect(),q=new rig.T.Vector3(b.max.x,(b.min.y+b.max.y)/2,b.max.z).project(camera),t=new rig.T.Vector3((b.min.x+b.max.x)/2,b.max.y,b.max.z).project(camera);return [r.left+(1+t.x)*r.width/2,r.top+(1-t.y)*r.height/2]})()")
-  await o.touch([[box[0],box[1]-14]]);o.check('4-4 14ピクセル外',await o.ask('id')===3&&await o.ask('view')===0,await o.ask('id'))
+  await o.kid('viewbar',5);const box=await o.ask("(()=>{scene.updateMatrixWorld(true);camera.updateMatrixWorld();const m=getHand().caps[3],b=new rig.T.Box3().setFromObject(m),r=stage.getBoundingClientRect(),t=new rig.T.Vector3((b.min.x+b.max.x)/2,b.max.y,b.max.z).project(camera);return [r.left+(1+t.x)*r.width/2,r.top+(1-t.y)*r.height/2]})()")
+  await o.touch([[box[0],box[1]-14]]);const selected=await o.p.evaluate(()=>rig.editor())
+  o.check('4-4 14ピクセル外',selected.id===3&&selected.view===0,{box,selected})
  }]],
  photo:[phone,small,side].map(size=>[size,async o=>{
   await o.make('photo');await o.tap('#openShoot',300);await o.p.waitForSelector('#saveShot[href]');await o.wait(200)
@@ -187,18 +245,18 @@ const parts={
   await o.make('under');o.check('6-1 形では切り替えない',!await o.p.$eval('#sides',e=>e.getClientRects().length));const first=await face()
   await o.tab(2);o.check('6-1 切り替えが見える',await o.seen('#sides')&&await o.apart('#sides','#lr')&&await o.apart('#sides','#history'))
   o.check('6-1 飾らない裏は元のまま',await o.ask('hands.R.caps.every(c=>!c.userData.lining)'))
-  await o.kid('sides',2);o.check('6-1 手のひらが見える',await o.ask('view')===1);await o.kid('colors',8)
+  await o.kid('sides',2);o.check('6-1 手のひらが見える',await o.p.evaluate(()=>rig.editor().view)===1);await o.kid('colors',8)
   o.check('6-1 裏だけ5本とも変わる',(await Promise.all([0,1,2,3,4].map(back))).every(b=>b.col===7)&&await face()===first,await back())
   o.check('6-1 裏の面ができる',await o.ask('hands.R.caps.every(c=>!!c.userData.lining)'));await o.kid('surface',4);await o.kid('finishes',2);o.check('6-1 模様と質感',(await back()).art===1&&(await back()).finish===3)
-  await o.kid('sides',1);o.check('6-1 表に戻る',await o.ask('view')===0&&await o.p.$eval('#colors button.on',e=>[...e.parentElement.children].indexOf(e))===2);await o.kid('sides',2)
-  await o.tab(3);o.check('6-2 描く画面も裏',await o.ask('under&&view===3'));o.check('6-2 指を外して見せる',!await o.ask('getHand().skin.visible')&&await o.ask('solo.children.some(c=>c.userData.guide&&c.visible)'))
+  await o.kid('sides',1);o.check('6-1 表に戻る',await o.p.evaluate(()=>rig.editor().view)===0&&await o.p.$eval('#colors button.on',e=>[...e.parentElement.children].indexOf(e))===2);await o.kid('sides',2)
+  await o.tab(3);o.check('6-2 描く画面も裏',await o.p.evaluate(()=>rig.editor().under&&rig.editor().view===3));o.check('6-2 指を外して見せる',!await o.ask('getHand().skin.visible')&&await o.ask('solo.children.some(c=>c.userData.guide&&c.visible)'))
   o.check('6-2 道具の並び',await o.apart('#sides','#handling')&&await o.apart('#handling','#panelToggle'))
   const [lx]=await o.nail(.25,.2),[rx]=await o.nail(.75,.2);o.check('6-2 左右が逆にならない',rx>lx+20,[lx,rx])
   await o.draw([.3,.3],[.7,.3]);const n=await painted();o.check('6-2 裏に描ける',n>4000&&!(await face()).includes('true'),n)
   const shot=await o.p.screenshot(),[px,py]=await o.nail(.5,.3),got=await o.p.evaluate(async([b,x,y])=>{const i=new Image();i.src='data:image/png;base64,'+b;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const g=c.getContext('2d');g.drawImage(i,0,0);const k=i.width/innerWidth;return [...g.getImageData(x*k,y*k,1,1).data]},[shot.toString('base64'),px,py]);o.check('6-2 描いた色が見える',got[0]>170&&got[1]>150,got)
   await o.tap('#rotate');o.check('6-2 回すと指に付く',await o.ask('getHand().skin.visible')&&!await o.ask('solo.children.some(c=>c.userData.guide&&c.visible)'));await o.tap('#work');o.check('6-2 描くで外れる',!await o.ask('getHand().skin.visible'))
   await o.kid('viewbar',1);o.check('6-3 正面は表',!await o.ask('under')&&await o.ask('getHand().skin.visible'));await o.draw([.3,.5],[.7,.5]);o.check('6-3 表にも描ける',(await face()).includes('true')&&await painted()>4000)
-  await o.tap('#undo');o.check('6-3 表の取り消し',!(await face()).includes('true')&&!await o.ask('under'));await o.tap('#undo');o.check('6-3 裏の取り消しで裏が見える',await o.ask('under&&view===3')&&!(await back()).layer)
+  await o.tap('#undo');o.check('6-3 表の取り消し',!(await face()).includes('true')&&!await o.ask('under'));await o.tap('#undo');o.check('6-3 裏の取り消しで裏が見える',await o.p.evaluate(()=>rig.editor().under&&rig.editor().view===3)&&!(await back()).layer)
   await o.tap('#redo');o.check('6-3 進むと裏の絵が戻る',await o.ask('under')&&(await back()).layer);await o.tap('#redo');o.check('6-3 進むと表の絵が戻る',!await o.ask('under')&&(await face()).includes('true'))
   // Turning the nail over by hand and going on to draw continues on the side in sight.
   await o.tap('#rotate');await o.ask('(pivot.rotation.set(0,3,0),render=true,1)');await o.tap('#work');o.check('6-3 回して描くと、見えている面',await o.ask('under&&!getHand().skin.visible'));await o.kid('viewbar',2);await o.tap('#work');o.check('6-3 横から見ても替わらない',await o.ask('under'))
@@ -365,7 +423,11 @@ const parts={
   await o.kid('fingers',1);for(const k of [2,3,4,5,6,7]){await o.kid('coatKinds',k);const s=await look();o.check('7-4 コート '+k,s.coat===k-1&&s.film===(k>3)&&s.layer&&s.seals===1&&s.parts===1&&await o.ask(`sel.R.every(s=>s.coat?.kind===${k-1})`),s)}
   o.check('7-4 1回ずつ戻せる',await o.ask('history.length')===n+6);await o.kid('coatKinds',2);await o.kid('coatDeep',2);o.check('7-4 ぷっくり',(await look()).deep===1&&(await look()).film)
   const top=await o.ask("(()=>{const m=hands.R.caps[1],a=m.geometry.attributes.position,b=m.userData.over.geometry.attributes.position,i=49*27+24;return Math.hypot(a.getX(i)-b.getX(i),a.getY(i)-b.getY(i),a.getZ(i)-b.getZ(i))*1000})()");o.check('7-4 厚みがある',top>.4&&top<1,top)
-  await o.kid('coatKinds',5);await o.p.$eval('#coatBoth',e=>e.click());await o.p.waitForFunction(()=>document.getElementById('loadernote').textContent.includes('10本'));o.check('7-4 両手に塗る',await o.ask("['R','L'].every(h=>sel[h].every(s=>s.coat?.kind===4))"));await o.tap('#undo');o.check('7-4 両手を1回で戻す',await o.ask("sel.L.every(s=>!s.coat)&&sel.R.every(s=>s.coat?.kind===4)"));await o.tap('#undo')
+  await o.kid('coatKinds',5);await o.p.$eval('#coatBoth',e=>e.click());await o.p.waitForFunction(()=>document.getElementById('loadernote').textContent.includes('10本'));o.check('7-4 両手に塗る',await o.ask("['R','L'].every(h=>sel[h].every(s=>s.coat?.kind===4))"))
+  const afterBoth=await o.ask('history.length')
+  await o.p.$eval('#coatBoth',e=>e.click());await o.wait(300)
+  o.check('7-4 同じ仕上げは履歴を増やさない',await o.ask('history.length')===afterBoth)
+  await o.tap('#undo');o.check('7-4 両手を1回で戻す',await o.ask("sel.L.every(s=>!s.coat)&&sel.R.every(s=>s.coat?.kind===4)"));await o.tap('#undo')
   await o.p.waitForFunction(()=>document.getElementById('saved').textContent==='保存済み');await o.p.reload();await o.p.waitForFunction(()=>document.querySelector('#load').hidden&&document.body.dataset.page==='make');await o.wait(500);const kept=await look();o.check('7-4 開き直しても残る',kept.coat===1&&kept.deep===1&&kept.seals===1&&kept.parts===1&&kept.film,kept)
   await o.tab(7);await o.kid('fingers',3);await o.p.$eval('#offWhere',e=>e.scrollIntoView());o.check('7-5 何個あるか',(await o.p.textContent('#offSeals')).includes('1枚')&&(await o.p.textContent('#offParts')).includes('1個'));
   for(const [b,key] of [['offParts','parts'],['offSeals','seals'],['offArt','layer']]){await o.p.$eval('#'+b,e=>e.click());await o.wait(200);const s=await look();o.check('7-5 '+b,!s[key]&&s.coat===1&&await o.p.$eval('#'+b,e=>e.disabled),s)}
@@ -402,6 +464,6 @@ const parts={
  }]]
 }
 const only=process.argv[2],jobs=Object.entries(parts).filter(([k])=>!only||only.split(',').includes(k)).flatMap(([,v])=>v)
-await Promise.all(Array.from({length:4},async()=>{while(jobs.length)await session(...jobs.shift())}))
+await Promise.all(Array.from({length:Number(process.env.PHONE_WORKERS)||4},async()=>{while(jobs.length)await session(...jobs.shift())}))
 await browser.close();server.close()
 console.log('合格 '+passed+'　不合格 '+failed);process.exitCode=failed?1:0

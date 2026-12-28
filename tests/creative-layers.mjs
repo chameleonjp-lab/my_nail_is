@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import {createCanvas} from '@napi-rs/canvas'
-import {attachStroke,strokeItem,rebuild,raster,coveredSeals,revealSeals,mirrorStrokes,overlaySample,recolorStrokes,recolorPowder} from '../src/layers.mjs'
+import {captureChange,attachStroke,strokeItem,rebuild,raster,coveredSeals,revealSeals,mirrorStrokes,overlaySample,recolorStrokes,recolorPowder} from '../src/layers.mjs'
+import {transferDesign} from '../src/partial-copy.mjs'
+import {optical} from '../src/optics.js'
 import {settingTransform} from '../src/ornament-group.mjs'
 import {pack,unpack} from '../src/works.mjs'
 globalThis.document={createElement:tag=>{assert.equal(tag,'canvas');return createCanvas(1,1)}}
@@ -73,3 +75,45 @@ assert.equal(move('circle').parts[0].u,move('circle').parts[1].u)
 assert.equal(pieces[1].mountAt.angle,-40)
 assert.equal(settingTransform([{...pieces[0],lattice:true}],[0],'up',[10,20]).parts,undefined)
 console.log('Editable marks, masks, sample overlay, optics and linked groups passed')
+
+// The mask used for occlusion cannot outlive the paint it refers to.
+const sample=canvas()
+sample.getContext('2d').fillRect(0,0,300,650)
+const stamp=overlaySample(null,sample)
+assert.notEqual(stamp,sample)
+assert.equal(stamp.strokes.items[0].stamp,sample)
+assert.equal(rebuild(stamp,[]),null)
+const hiddenBySample=coveredSeals(stickers,stamp,null,stamp.strokes.items[0])
+assert.equal(data(hiddenBySample[0].surfaceCut,100,192)[3],255)
+const clear={cap:true},painted={cap:true,layer:stamp,seals:hiddenBySample}
+const spec={W:10,L:12}
+for(const [source,target,keys] of [[painted,clear,['seals']],[clear,painted,['ink']]]){
+ const transferred=transferDesign(source,target,spec,spec,keys)
+ assert.deepEqual(transferred.seals,stickers)
+ assert.equal(data(hiddenBySample[0].surfaceCut,100,192)[3],255)
+}
+const both=transferDesign(painted,clear,spec,spec,['ink','seals'])
+assert.equal(data(both.seals[0].surfaceCut,100,192)[3],255)
+const dormant=rebuild(old,[{...lower,hidden:true},top])
+assert.equal(recolorStrokes(dormant,'#ff0000','#aaaaaa'),dormant)
+
+// A powder recolor or band adjustment cannot recreate a cut from a hidden stroke.
+const origin=canvas(),gold={tool:'glitter',color:'#ffcc11',color2:'#eeeedd',seed:43,powder:{zone:'all',count:87}}
+const wet=optical(null,'coat',{kind:'magnet',color:'#802937'})
+origin.optics=optical(optical(optical(wet,'magnet',{x:245,y:400,distance:2}),'cure'),'powder',gold)
+const inked=rebuild({strokes:{base:origin}},[lower,top])
+const cell=4*(37+128*96)+3
+assert.equal(inked.optics.ink[cell],0)
+for(const [op,params] of [['changePowder',{tool:'glitter',index:0,color:'#d0d0d0'}],['band',{band:{profile:'line',width:1.1,strength:.9}}],['powder',gold],['removePowder',{index:0}]]){
+ const coat=canvas()
+ coat.getContext('2d').drawImage(inked,0,0)
+ coat.optics=optical(inked.optics,op,params)
+ assert.notEqual(coat.optics,inked.optics)
+ captureChange(inked,coat)
+ const after=rebuild(coat,[{...lower,hidden:true},top,coat.strokes.items.at(-1)])
+ assert.equal(after.optics.ink[cell],origin.optics.ink[cell],op+' resurrected an old paint mask')
+ assert.deepEqual(after.optics.band,coat.optics.band)
+ assert.deepEqual(after.optics.powders.filter(q=>q.tool),coat.optics.powders.filter(q=>q.tool))
+ if(op!=='removePowder')assert.equal(after.optics.powders.find(q=>q.cut).cut[W*192+75],0)
+}
+console.log('PASS separate paint, powder and band masks, sticker transfer, hidden strokes and isolated overlay')

@@ -174,7 +174,14 @@ export async function readArchive(file,newId,verify,skipped){
    checkHands(sel);await checkData(sel)
    if(verify)await verify(sel)
    const now=Date.now()
-   rows.push({meta:{...archiveMeta(meta),id:newId(),created:now,updated:now},sel})
+   // Rebuild search terms from the nail records, including names omitted
+   // from older file headers, instead of copying only hex codes.
+   const info=archiveMeta(meta),hues=new Set(info.hues)
+   for(const nail of [...sel.R,...sel.L])for(const face of [nail,nail.back,nail.natural]){
+    if(isHex(face?.hex))hues.add(face.hex)
+    if(typeof face?.label==='string'&&face.label)hues.add(clean(face.label).slice(0,60))
+   }
+   rows.push({meta:{...info,hues:[...hues],id:newId(),created:now,updated:now},sel})
   }catch(error){
    // Never salvage a broken manifest or a corrupt shared block.
    if(!skipped)throw error
@@ -184,6 +191,20 @@ export async function readArchive(file,newId,verify,skipped){
  if(!rows.length)reject('爪か画像の記録を確認できません。元のファイルを選び直してください。')
  return rows
 }
+// Drawing choices travel with each design. Never import device preferences
+// such as the loupe, touch offset, shortcuts, or raw control identifiers.
+function drawingInfo(v){
+ if(!v||typeof v!=='object')return null
+ const out={}
+ for(const [k,min] of [['flow',5],['force',0],['angle',10],['fileAngle',10]]){
+  if(Number.isInteger(v[k])&&v[k]>=min&&v[k]<=(min===10?90:100))out[k]=v[k]
+ }
+ const options={grit:['.095','.055','.022'],eta:['0.735','7.5','22.76'],steady:['0','.25','.8'],
+  mirror:['','side','5','6','8'],where:['','on','under']}
+ for(const [key,list] of Object.entries(options))if(list.includes(v[key]))out[key]=v[key]
+ for(const key of ['tidy','taper'])if(typeof v[key]==='boolean')out[key]=v[key]
+ return Object.keys(out).length?out:null
+}
 // Only a small validated subset of editor state is passed to the workbench.
 export function cursorInfo(v={},fallback='R'){
  if(!v||typeof v!=='object')v={}
@@ -191,7 +212,7 @@ export function cursorInfo(v={},fallback='R'){
  const side=v.side==='L'||v.side==='R'?v.side:fallback==='L'?'L':'R'
  const tab=integer(v.tab,6),mode=[2,3,4,5].includes(tab)?3:v.mode===1?1:0
  return {side,id:integer(v.id,4,1),all:v.all===true&&mode===0,mode,tab,under:tab!==0&&v.under===true,
-  tool:integer(v.tool,8),grip:v.grip===-1?-1:1,flipped:v.flipped===true,fullHand:v.fullHand===true,
+  drawing:drawingInfo(v.drawing),tool:integer(v.tool,8),grip:v.grip===-1?-1:1,flipped:v.flipped===true,fullHand:v.fullHand===true,
   zoom:Number.isFinite(v.zoom)?Math.min(6,Math.max(.51,v.zoom)):1,
   ink:isHex(v.ink)?v.ink:null,widths:Array.isArray(v.widths)?v.widths.slice(0,9).map(n=>Number.isFinite(n)?Math.min(6,Math.max(.15,n)):1):[],
   group:Array.isArray(v.group)?[...new Set(v.group.filter(x=>typeof x==='string'&&/^[LR][0-4]$/.test(x)))]:null}

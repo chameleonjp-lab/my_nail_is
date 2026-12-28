@@ -83,7 +83,18 @@ for(const side of ['R','L'])for(const id of [0,1,2,3,4])for(const tab of [1,2,3,
  cases++
 }
 const name=()=>String(++cases)
-const example={name:'試作・青',side:'L',id:'x',cursor:cursorInfo({side:'L',id:4,zoom:3,tab:2}),sheetMemo:'春の花',swatches:[{name:'青',color:'#1177dd'}],reference:'do not include'}
+const drawing={flow:24,force:80,angle:74,fileAngle:38,grit:'.022',eta:'22.76',steady:'.8',mirror:'6',where:'under',tidy:false,taper:true}
+assert.deepEqual(cursorInfo({drawing:{...drawing,extra:'ignore'}}).drawing,drawing)
+assert.equal(cursorInfo({drawing:{force:101,flow:-1,angle:0,eta:'99',steady:'bad',where:'bad',tidy:1}}).drawing,null)
+const staleThumb=library({open(){throw Error('unavailable')}})
+const stamp=await staleThumb.commit({...meta,side:'R'},base)
+const time=stamp.meta.updated
+assert.equal(await staleThumb.patch(meta.id,{side:'L',pictured:0,thumb:null},time),true)
+assert.equal(await staleThumb.patch(meta.id,{thumb:new Uint8Array([1]),pictured:time},time,null,'R'),false)
+assert.equal((await staleThumb.readWork(meta.id))[1].thumb,null)
+assert.equal(await staleThumb.patch(meta.id,{thumb:new Uint8Array([2]),pictured:time},time,null,'L'),true)
+base.R[3].back.label='夜の青'
+const example={name:'試作・青',side:'L',id:'x',cursor:cursorInfo({side:'L',id:4,zoom:3,tab:2,drawing}),sheetMemo:'春の花',swatches:[{name:'青',color:'#1177dd'}],reference:'do not include'}
 const file=await archiveFile([{meta:example,sel:base},{meta,sel:right}])
 const restored=await readArchive(file,name)
 assert.equal(restored.length,2)
@@ -92,6 +103,9 @@ assert.equal(restored[0].meta.reference,undefined)
 assert.equal(restored[0].meta.sheetMemo,example.sheetMemo)
 assert.deepEqual(restored[0].meta.swatches,example.swatches)
 assert.deepEqual(restored[0].meta.cursor,example.cursor)
+assert.deepEqual(restored[0].meta.cursor.drawing,drawing)
+assert(restored[0].meta.hues.includes('夜の青'))
+assert(restored[0].meta.hues.includes('#2288ee'))
 assert.notEqual(restored[0].meta.id,'x')
 await temporary.importMany(restored)
 assert.deepEqual((await temporary.read(restored[1].meta.id)).sel,right)

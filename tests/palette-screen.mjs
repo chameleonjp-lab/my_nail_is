@@ -52,6 +52,25 @@ try{
    await tap('#tabs button:nth-child(3)')
    await tap('#ink')
    assert(await at('#shot').isVisible())
+   // The preview is scaled down to 1400px, but the swatch must match
+   // the exact tapped pixel of the 4200px original, even on a thin stripe.
+   const thin=createCanvas(4200,420),c=thin.getContext('2d')
+   const striped=['#ff0000','#00ff00','#0000ff']
+   for(let x=0;x<4200;x++){c.fillStyle=striped[x%3];c.fillRect(x,0,1,420)}
+   await at('#photo').setInputFiles({name:'stripes.png',mimeType:'image/png',buffer:thin.toBuffer('image/png')})
+   await p.waitForFunction(()=>document.getElementById('shot').width===1400)
+   await at('#area').selectOption('0')
+   await at('#shot').scrollIntoViewIfNeeded()
+   await at('#shot').evaluate(el=>el.addEventListener('pointerup',e=>{
+    const r=el.getBoundingClientRect()
+    el.dataset.sampleX=String(Math.floor((e.clientX-r.left)/r.width*4200))
+   },true))
+   const rect=await at('#shot').boundingBox()
+   for(const fraction of [.29,.45,.8]){
+    await at('#shot').tap({position:{x:rect.width*fraction,y:rect.height/2}})
+    const x=+(await at('#shot').getAttribute('data-sample-x'))
+    assert.equal(await at('#code').inputValue(),striped[x%3])
+   }
    await tap('#cancelMix')
    await tap('#openShoot')
    for(const [index,n] of [[2,1800],[3,1680]]){

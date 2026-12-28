@@ -89,6 +89,7 @@ export function flipDesign(source){
  }
  function light(state){
   if(!state)return
+  invert(state.band,'offset')
   const pigment=rows(state.ink,128,4),field=rows(state.field,128,4)
   if(pigment&&field)for(let i=0;i<pigment.length;i+=4){
    const kind=pigment[i+3]&127

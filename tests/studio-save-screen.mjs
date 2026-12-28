@@ -128,6 +128,15 @@ try{
  assert.deepEqual(await snapshot(variant),alternate)
  console.log('PASS failed save, durable rollback, editor and undo preserved')
 
+ // The file must restore brush controls, even on a new device with a
+ // different set of defaults. Use the ordinary visible drawing controls.
+ await tap('#tabs button:nth-child(3)')
+ await at('#mirror').selectOption('side')
+ await at('#steady').selectOption('0')
+ await at('#where').selectOption('under')
+ await at('#taper').check()
+ await at('#tidy').uncheck()
+ await tap('#tabs button:nth-child(2)')
  await tap('#workTitle');await tap('#archiveOne')
  const [download]=await Promise.all([page.waitForEvent('download'),tap('#archiveDownload a[download]')])
  const chunks=[]
@@ -227,6 +236,27 @@ try{
  await get('#colors .on').waitFor()
  assert.equal(await get('#colors .on').getAttribute('aria-label'),'ポピー')
  assert.equal(await get('#fingers .on').innerText(),'親指')
+ await get('#tabs button:nth-child(3)').tap()
+ for(const [k,value] of [['mirror','side'],['steady','0'],['where','under']])assert.equal(await get('#'+k).inputValue(),value)
+ assert.equal(await get('#taper').isChecked(),true)
+ assert.equal(await get('#tidy').isChecked(),false)
+ // Switch hands without editing. The comparison/photo hand and editing
+ // hand must agree, including after a delayed thumbnail write.
+ await get('#lr button:last-child').tap()
+ await fresh.waitForFunction(()=>document.querySelector('#load').hidden&&document.querySelector('#lr .on').textContent==='左手')
+ await get('#back').tap()
+ await get('#home:visible').waitFor()
+ const faces=await fresh.evaluate(()=>new Promise((resolve,reject)=>{
+  const req=indexedDB.open('nail-studio')
+  req.onerror=()=>reject(req.error)
+  req.onsuccess=()=>{
+   const db=req.result,read=db.transaction('works').objectStore('works').getAll()
+   read.onerror=()=>{db.close();reject(read.error)}
+   read.onsuccess=()=>{db.close();const row=read.result[0];resolve([row.side,row.cursor.side])}
+  }
+ }))
+ assert.deepEqual(faces,['L','L'])
+ console.log('PASS brush settings on another browser and view-only hand changes')
  assert.deepEqual(errors,[])
  console.log('PASS transfer to empty browser, new edit, reload')
  await dest.close()

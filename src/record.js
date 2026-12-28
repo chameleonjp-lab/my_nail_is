@@ -2,13 +2,13 @@
 import {motifs} from './stickers.js'
 import {trims} from './filigree.js'
 import {types} from './jewels.js'
-import {coats} from './topcoat.js'
+import {coats,coloured} from './topcoat.js'
 import {arts} from './service.mjs'
-import {dimensions,layered,place} from './sheet-layout.mjs'
+import {dimensions,layered,place,cellShades} from './sheet-layout.mjs'
 const tally=list=>[...list.reduce((m,x)=>m.set(x,(m.get(x)||0)+1),new Map())].map(([x,n])=>x+(n>1?'×'+n:'')).join('・')
 function side(s,col,{labels,patterns,colors}){
  if(!s)return []
- const optical=layered(s.layer)
+ const optical=layered(s.layer),shades=cellShades(s.weave?.cells)
  const base=col==null?'':labels[col]||colors?.[col]||''
  const formula=colors?.[col]
  const name=base+(base&&formula&&formula!==base?' '+formula:'')
@@ -21,16 +21,16 @@ function side(s,col,{labels,patterns,colors}){
   s.band?.dots?'水玉（'+s.band.columns+'個 × '+s.band.rows+'列） '+s.band.dotColor:'',
   s.weave?{grid:'格子',plaid:'チェック',tweed:'ツイード'}[s.weave.kind]:'',['','マット','パール','ラメ'][s.finish||0]&&'質感は'+['','マット','パール','ラメ'][s.finish],
   s.weave?.front?'反射の上に柄':'',
-  s.weave?.cells?'格子の塗り分け':'',
+  shades?'格子の塗り分け '+shades:'',
   s.parts?.some(p=>p.lattice)?'交点に固定':'',
   s.parts?.some(p=>p.over!=null)?'土台に固定':'',
-  s.layer?(arts[s.chosen]?.[1]||(!optical.length?'手描き':'')):'',
+  s.layer?(arts[s.chosen]?.[1]||(!optical.length&&!s.layer.strokes?'手描き':'')):'',
   ...optical,
   s.seals?.length?'シール（'+tally(s.seals.map(x=>trims[x.detail?.style]??((x.kind==='gel'?'全面の':'')+motifs[x.pattern])))+'）':'',
   s.parts?.length?'パーツ（'+tally(s.parts.map(x=>types[x.kind]))+'）':'',
-  s.seals?.length?'シール位置 '+tally(s.seals.map(x=>place(x.x,x.y))):'',
-  s.parts?.length?'パーツ位置 '+tally(s.parts.map(x=>place(x.u,x.v)+(x.color?' '+x.color:''))):'',
-  s.coat?'コートは'+coats[s.coat.kind]+(s.coat.deep?'・ぷっくり':''):''].filter(Boolean)
+  s.seals?.length?'シール位置 '+tally(s.seals.map(x=>[place(x.x,x.y),x.color,x.detail?.primary,x.detail?.secondary].filter(Boolean).join(' '))):'',
+  s.parts?.length?'パーツ位置 '+tally(s.parts.map(x=>[types[x.kind],place(x.u,x.v),x.color].filter(Boolean).join(' '))):'',
+  s.coat?'コートは'+coats[s.coat.kind]+(coloured(s.coat.kind)&&s.coat.color?' '+s.coat.color:'')+(s.coat.deep?'・ぷっくり':''):''].filter(Boolean)
 }
 export function describeDesign(sel,words,spec={}){
  return ['L','R'].flatMap(h=>sel[h].map((s,k)=>{

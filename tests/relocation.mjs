@@ -15,7 +15,7 @@ geometry.setIndex(f.flat());geometry.setAttribute('uv',new T.Float32BufferAttrib
 const nail=new T.Mesh(geometry,new T.MeshBasicMaterial())
 const nodes={},$=id=>nodes[id]??={
  style:{},parentNode:{},parentElement:{},nextElementSibling:{},
- before(el){this.previousElementSibling=el},after(){},add(){},
+ before(el){this.previousElementSibling=el},after(){},add(){},append(){},replaceChildren(){},querySelectorAll(){return []},
  showModal(){this.open=true},close(){this.open=false}
 }
 const parts=()=>nail.children.filter(m=>m.userData.jewel)
@@ -27,11 +27,6 @@ globalThis.document={createElement:()=>({append(){}})}
 globalThis.Option=class{}
 const tools=rack({$,list(){},buttons:()=>[],on(){},items:()=>records,save,mesh:()=>nail,redraw(){},note:assert.fail,undoNote(){},
  clash,span:()=>[R[0].W,R[0].L+7],ready:()=>true,under:()=>false,aimBar(){}})
-if(OldOption)globalThis.Option=OldOption
-else delete globalThis.Option
-if(oldDocument)globalThis.document=oldDocument
-else delete globalThis.document
-
 tools.aimAt(.50,.45);tools.put()
 assert.equal(writes,1)
 const first=records
@@ -81,3 +76,9 @@ assert.equal(records,assembled);assert.equal(writes,5)
 $('jDetach').onclick();$('jShiftAccept').onclick()
 assert.equal(writes,6);assert.equal(parts().length,13)
 assert.equal(records.filter(p=>p.over===0).length,11)
+
+if(OldOption)globalThis.Option=OldOption
+else delete globalThis.Option
+if(oldDocument)globalThis.document=oldDocument
+else delete globalThis.document
+

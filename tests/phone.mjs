@@ -61,7 +61,7 @@ async function session(size,job){
   return !box(a).some(x=>box(b).some(y=>x.left<y.right-1&&y.left<x.right-1&&x.top<y.bottom-1&&y.top<x.bottom-1))
  },[a,b])
  o.go=async(path,ready="!!document.body.dataset.page")=>{await p.goto(url+'#'+path);await p.waitForFunction(ready);await o.wait(500)}
- o.make=name=>o.go('make/'+name,"document.getElementById('load').hidden&&document.body.dataset.page==='make'")
+ o.make=async()=>{await o.go('');await o.tap('#startNew');await p.waitForFunction(()=>document.getElementById('load').hidden&&document.body.dataset.page==='make');await o.wait(500)}
  o.note=()=>p.$eval('#loadernote',e=>e.textContent)
  // Drawing by software can be slow, so give a message up to three seconds to come.
  o.told=text=>p.waitForFunction(t=>document.getElementById('loadernote').textContent.includes(t),text,{timeout:3000}).then(()=>true,()=>false)

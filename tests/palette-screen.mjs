@@ -14,7 +14,7 @@ try{
  for(const [width,height] of [[320,568],[390,844],[402,874],[430,932],[844,390]]){
   const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width,height},deviceScaleFactor:2,acceptDownloads:true})
   const errors=[],at=s=>p.locator(s),tap=async s=>at(s).tap()
-  p.on('pageerror',e=>errors.push(e.message))
+  p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
   p.on('crash',()=>errors.push('crash'))
   p.setDefaultTimeout(60000)
   await p.route('http://localhost/**',route=>{
@@ -22,7 +22,8 @@ try{
    if(!/^[\w./-]+$/.test(f)||f.includes('..'))return route.abort()
    return route.fulfill({path:dir+f})
   })
-  await p.goto('http://localhost/#make/palette')
+  await p.goto('http://localhost/')
+  await tap('#startNew')
   await p.waitForFunction(()=>document.body.dataset.page==='make'&&document.querySelector('#load').hidden)
   await tap('#tabs button:nth-child(2)')
   for(let i=2;i<=8;i++){

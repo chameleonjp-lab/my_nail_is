@@ -124,8 +124,8 @@ export function differingNails(a,b){
  if(a&&b)for(const side of ['R','L'])for(let i=0;i<5;i++)if(!sameStored(a[side]?.[i],b[side]?.[i]))out.push(side+i)
  return out
 }
-const priorKey=(id,manual=false)=>(manual?'marked:':'before:')+id
-const internal=id=>/^(legacy|marked|before):/.test(id)
+const priorKey=(id,manual=false)=>(manual==='reset'?'reset:':manual?'marked:':'before:')+id
+const internal=id=>/^(legacy|marked|before|reset|recent):/.test(id)
 const priorRow=(id,meta,sel,manual=false)=>({id:priorKey(id,manual),v:2,sel,at:Date.now(),
  meta:{name:meta.name,side:meta.side,cursor:meta.cursor,sheetMemo:meta.sheetMemo,swatches:meta.swatches,hues:meta.hues}})
 export function library(idb){
@@ -183,7 +183,7 @@ export function library(idb){
   if(!id||internal(id)||await s('works').get(id)||await s('designs').get(id))throw stale()
  }
  const putNew=async(s,rows,verify)=>{
-  for(const {meta,sel,version=2,legacy,before,marked} of rows){
+  for(const {meta,sel,version=2,legacy,before,marked,reset} of rows){
    await unique(s,meta.id)
    if(legacy){
     const id='legacy:'+meta.id
@@ -191,6 +191,7 @@ export function library(idb){
     await s('designs').put({...legacy,id})
    }
    if(before)await s('designs').put({...before,id:priorKey(meta.id)})
+   if(reset)await s('designs').put({...reset,id:priorKey(meta.id,'reset')})
    if(marked)await s('designs').put({...marked,id:priorKey(meta.id,true)})
    await s('works').put({...meta,format:version,rev:token()})
    await s('designs').put({id:meta.id,v:version,sel})
@@ -210,13 +211,24 @@ export function library(idb){
    if(!db)return false
    try{
     await operate(db,LISTS,'readwrite',async s=>{
+     const bin=memory.designs.get('recent:')
+     if(bin){
+      const prior=await s('designs').get('recent:')
+      for(const {meta:{id}} of bin.items){
+       await unique(s,id)
+       for(const key of [id,'legacy:'+id,priorKey(id),priorKey(id,true),priorKey(id,'reset')]){
+        if(memory.designs.has(key))await s('designs').put(memory.designs.get(key))
+       }
+      }
+      await s('designs').put({...bin,items:[...bin.items,...prior?.items||[]]})
+     }
      for(const w of memory.works.values()){
       await unique(s,w.id)
       await s('works').put(w)
       await s('designs').put(memory.designs.get(w.id))
       const original=memory.designs.get('legacy:'+w.id)
       if(original)await s('designs').put(original)
-      for(const manual of [false,true]){
+      for(const manual of [false,true,'reset']){
        const checkpoint=memory.designs.get(priorKey(w.id,manual))
        if(checkpoint)await s('designs').put(checkpoint)
       }
@@ -244,6 +256,16 @@ export function library(idb){
   // Keep the manual checkpoint independent of the last automatic one and the v1 copy.
   hasBefore:(id,manual=false)=>use(['designs'],'readonly',s=>s('designs').has(priorKey(id,manual))),
   before:(id,manual=false)=>use(['designs'],'readonly',s=>s('designs').get(priorKey(id,manual))),
+  // Never let an automatic reset overwrite a user's manual checkpoint.
+  rememberReset:expected=>use(LISTS,'readwrite',async s=>{
+   const id=expected.id,meta=await s('works').get(id),design=await s('designs').get(id)
+   if(!matches(meta,expected)||design?.v!==2||internal(id))throw stale()
+   const backup=priorRow(id,meta,design.sel,'reset')
+   await s('designs').put(backup)
+   const check=await s('designs').get(backup.id)
+   if(!check?.sel||check.at!==backup.at||differingNails(check.sel,design.sel).length)
+    throw Error('初期化前の控えを確認できませんでした。')
+  }),
   remember:expected=>use(LISTS,'readwrite',async s=>{
    const id=expected.id,meta=await s('works').get(id),design=await s('designs').get(id)
    if(!matches(meta,expected)||!design||design.v>2||internal(id))throw stale()
@@ -284,6 +306,15 @@ export function library(idb){
    })
   },
   importMany:(rows,verify=false)=>use(LISTS,'readwrite',s=>putNew(s,rows,verify)),
+  // A note is part of the work, unlike a thumbnail. Invalidate older editors
+  // without replacing their design data or reading it back into the list.
+  saveMemo:(expected,sheetMemo)=>use(['works'],'readwrite',async s=>{
+   const current=await s('works').get(expected.id)
+   if(!matches(current,expected)||internal(expected.id)||current.format>2)throw stale()
+   const rev=token()
+   await s('works').put({...current,sheetMemo,rev})
+   return rev
+  }),
   // A late thumbnail or view state must never revive a stale design.
   patch:async(id,change,time,expected,pictureSide)=>{
    const fields=await serialMeta(change)
@@ -306,6 +337,44 @@ export function library(idb){
    await s('works').put({...meta,...next,parentId:id,rev:token()})
    await s('designs').put({...design,id:next.id})
   }),
+  // Only move the small metadata row. Heavy paint layers and checkpoints stay
+  // in place until expiry. Removing the list entry and recording its deadline
+  // either both commit or both roll back, even under quota pressure.
+  trash:expected=>use(LISTS,'readwrite',async s=>{
+   const id=expected.id,meta=await s('works').get(id)
+   if(internal(id)||!matches(meta,expected)||!await s('designs').has(id))throw stale()
+   const bin=await s('designs').get('recent:')||{id:'recent:',items:[]}
+   const item={meta:{...meta,thumb:null,pictured:0},expires:Date.now()+60000}
+   await s('designs').put({...bin,items:[item,...bin.items]})
+   await s('works').drop(id)
+   return item
+  }),
+  recent:()=>use(LISTS,'readwrite',async s=>{
+   const bin=await s('designs').get('recent:')
+   if(!bin)return []
+   const now=Date.now(),items=bin.items.filter(w=>w.expires>now)
+   if(items.length!==bin.items.length){
+    for(const {meta:{id},expires} of bin.items){
+     if(expires>now||await s('works').has(id))continue
+     for(const key of [id,'legacy:'+id,priorKey(id),priorKey(id,true),priorKey(id,'reset')])await s('designs').drop(key)
+    }
+    if(items.length)await s('designs').put({...bin,items})
+    else await s('designs').drop(bin.id)
+   }
+   return items
+  }),
+  restoreTrash:item=>use(LISTS,'readwrite',async s=>{
+   const bin=await s('designs').get('recent:'),id=item.meta.id
+   const entry=bin?.items.find(w=>w.meta.id===id&&w.expires===item.expires)
+   if(!entry||entry.expires<=Date.now())throw Error('復元期限が過ぎたか、別の画面で復元されました。')
+   if(await s('works').has(id)||!await s('designs').has(id))throw stale()
+   const restored={...entry.meta,rev:token()}
+   await s('works').put(restored)
+   const items=bin.items.filter(w=>w!==entry)
+   if(items.length)await s('designs').put({...bin,items})
+   else await s('designs').drop(bin.id)
+   return restored
+  }),
   remove:(id,expected)=>use(LISTS,'readwrite',async s=>{
    const meta=await s('works').get(id)
    if(expected&&!matches(meta,expected))throw stale()
@@ -313,10 +382,12 @@ export function library(idb){
    const legacy=await s('designs').get('legacy:'+id)
    const before=await s('designs').get(priorKey(id))
    const marked=await s('designs').get(priorKey(id,true))
+   const reset=await s('designs').get(priorKey(id,'reset'))
+   await s('designs').drop(priorKey(id,'reset'))
    await s('works').drop(id);await s('designs').drop(id);await s('designs').drop('legacy:'+id)
    await s('designs').drop(priorKey(id))
    await s('designs').drop(priorKey(id,true))
-   if(row&&meta)return {meta,sel:row.sel,version:row.v,legacy,before,marked}
+   if(row&&meta)return {meta,sel:row.sel,version:row.v,legacy,before,marked,reset}
   })
  }
 }

@@ -2,7 +2,7 @@
 export function fingerGroup({$,names,pick,colour}){
  const launcher=document.createElement('button'),dlg=document.createElement('dialog')
  launcher.id='editScope';launcher.setAttribute('aria-haspopup','dialog')
- $('top').append(launcher)
+ $('currentTarget').append(launcher)
  dlg.id='nailPicker';dlg.setAttribute('aria-labelledby','nailPickerTitle')
  dlg.innerHTML='<div class="svline svhead"><h2 id="nailPickerTitle">変える指を選ぶ</h2><button id="pickCancel">閉じる</button></div><div class="copyBody"><p id="scopeHelp"></p><div id="selectBoth"><button>両手の10本</button><button>薬指以外の8本</button><button>選択を外す</button></div><div id="pickNails"></div><p role="status" id="scopeNote"></p><button id="useGroup" class="wide primary"></button></div>'
  document.body.append(dlg)
@@ -63,6 +63,8 @@ export function fingerGroup({$,names,pick,colour}){
   const r=keys.filter(k=>k[0]==='R').length,l=keys.length-r,key=keys[0]
   let who=keys.length===1?(key[0]==='R'?'右':'左')+names[+key[1]]:[r?'右'+r+'本':'',l?'左'+l+'本':''].filter(Boolean).join(' ＋ ')
   if(keys.length===8&&keys.every(k=>k[1]!=='3'))who='薬指以外の8本'
-  launcher.textContent=who+'・'+(back?'裏':'表')+'　'+(focus?'1本ずつ':'10本から選ぶ')+' ⌄'
+  const target=who+'・'+(back?'裏':'表')
+  launcher.textContent=target+' ▾'
+  launcher.setAttribute('aria-label',target+'　'+(focus?'1本ずつ':'10本から選ぶ'))
  }
 }

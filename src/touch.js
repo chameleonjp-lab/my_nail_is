@@ -57,7 +57,7 @@ export function guard({working,told}){
  let held=window.history.state?.hold?location.hash:null
  addEventListener('pointerdown',()=>{
   if(!working()||held===location.hash)return
-  window.history.pushState({hold:true},'');held=location.hash
+  window.history.pushState({...window.history.state,hold:true},'');held=location.hash
  },true)
  addEventListener('popstate',()=>{
   if(held===null)return

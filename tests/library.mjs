@@ -116,3 +116,44 @@ await assert.rejects(readArchive(file.slice(0,file.size-1),name))
 await assert.rejects(readArchive(await archiveFile([{meta,sel:{R:[],L:[]}}]),name))
 await assert.rejects(readArchive(await archiveFile([{meta,sel:{R:make(),L:[{...base.L[0],j:55},...base.L.slice(1)]}}]),name))
 console.log('PASS storage, conflict forks, delete undo, cursor, single/batch archive')
+
+// Each trash entry has its own deadline and keeps both independent copies.
+const retention=library({open(){throw Error('temporary storage')}})
+const ten={R:make(),L:make()}
+for(const [i,nail] of [...ten.R,...ten.L].entries()){
+ nail.hex='#34567'+i
+ nail.back={hex:'#76543'+i}
+ nail.parts=[{kind:i,u:.5,v:.5,size:1,color:'#ffffff'}]
+}
+const sakura=(await retention.commit({id:'s',name:'桜'},ten,null)).meta
+const ume=(await retention.commit({id:'u',name:'梅'},right,null)).meta
+await retention.remember(sakura)
+await retention.rememberReset(sakura)
+const reset=(await retention.commit(sakura,base,sakura)).meta
+await assert.rejects(retention.rememberReset(sakura))
+const realNow=Date.now
+let now=realNow()
+try{
+ Date.now=()=>now
+ const s=await retention.trash(reset)
+ now+=30000
+ const u=await retention.trash(ume)
+ assert.deepEqual(await retention.list(),[])
+ assert.equal((await retention.recent()).length,2)
+ const first=await retention.restoreTrash(s)
+ await assert.rejects(retention.restoreTrash(s))
+ for(const kind of ['reset',true])assert.deepEqual((await retention.before(first.id,kind)).sel,ten)
+ const second=await retention.restoreTrash(u)
+ assert.deepEqual((await retention.read(second.id)).sel,right)
+ const early=await retention.trash(first)
+ now+=1000
+ const late=await retention.trash(second)
+ now+=59000
+ await assert.rejects(retention.restoreTrash(early))
+ assert.deepEqual(await retention.recent(),[late])
+ assert.equal(await retention.read(first.id),undefined)
+ assert.equal(await retention.hasBefore(first.id,'reset'),false)
+ await retention.restoreTrash(late)
+ assert.equal((await retention.list()).length,1)
+}finally{Date.now=realNow}
+console.log('PASS pre-reset checkpoint, mixed surfaces, independent deletion deadlines')

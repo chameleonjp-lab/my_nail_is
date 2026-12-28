@@ -1221,3 +1221,9 @@ main.full[data-strip=art] #panel #allArts{flex:none}
  main:not(.full) #paint #surface{min-width:0;overflow-x:auto;scrollbar-width:none}
  main:not(.full) #paint #surface button{padding-inline:4px}
 }
+
+main #statusDock #resumeScope{width:auto;max-width:100%;padding:3px 6px;margin:0;min-height:44px;font-size:13px}
+main #statusDock :is(#placedInfo,#loadernote){margin-inline-start:6px;justify-content:safe center;align-items:safe center}
+@media(max-height:540px) and (orientation:portrait){
+ main:not(.full):has(#paint:not([hidden]),#config:not([hidden])) #stage:not(.zoomRoom){min-height:222px;flex-basis:44dvh}
+}

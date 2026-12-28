@@ -58,7 +58,7 @@ try{
     db.close()
     if(!read.result){reject(Error('Missing stored design '+id));return}
     const x=read.result.sel
-    resolve(['R','L'].flatMap(h=>x[h].map(n=>[n.hex,n.back?.hex??null])))
+    resolve(['R','L'].flatMap(h=>x[h].map(n=>[n.hex,n.back?.hex??null,n.parts?.length||0])))
    }
   }
  }),id)
@@ -134,7 +134,28 @@ try{
  assert.deepEqual(await read(),copy)
  await tap('#undo');await saved()
  copy[8]='#a93558';assert.deepEqual(await read(),copy)
- await tap('#redo')
+ await tap('#redo');await saved()
+ // Add one ornament to the other nine nails, leaving each base colour intact.
+ await tap('#tabs button:nth-child(6)')
+ await tap('#jTypes button:first-child');await tap('#aimGo');await saved()
+ const original=await snapshot(key())
+ assert.equal(original.reduce((n,x)=>n+x[2],0),1)
+ await tap('#openCopy');await tap('#copyIntent [data-action=add]');await tap('#pieceHere')
+ await tap('#pieceDlg [data-piece="0"]')
+ const targets=at('#pieceDlg [data-target]:enabled')
+ assert.equal(await targets.count(),9)
+ for(let i=0;i<9;i++){
+  await targets.nth(i).tap()
+  assert.ok((await at('#pieceApply').innerText()).startsWith((i+1)+'本に'))
+ }
+ await at('#pieceApply:enabled').waitFor()
+ assert.match(await at('#pieceApply').innerText(),/1個ずつ追加/)
+ await tap('#pieceApply');await saved()
+ assert.deepEqual(await snapshot(key()),original.map(([color,back])=>[color,back,1]))
+ await tap('#undo');await saved()
+ assert.deepEqual(await snapshot(key()),original)
+ await tap('#undo');await saved()
+ console.log('PASS add without replacing colours, then restore all nine nails with one undo')
  await tap('#tabs button:nth-child(4)')
  await tap('#allArts')
  assert.equal(await at('#artGrid button').count(),44)

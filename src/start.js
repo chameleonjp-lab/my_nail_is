@@ -467,6 +467,9 @@ function detail(h,active){
 }
 let timer;
 // A short message below the nail. It can carry one button, such as the way back.
+// A non-interactive message beside a button needs its own hit area. Otherwise
+// touch adjustment can redirect a press on the message to the nearby button.
+for(const el of [$('loadernote'),$('placedInfo')])el.addEventListener('click',e=>e.stopPropagation())
 function note(t,act){
  const box=$('loadernote');box.textContent=t;box.classList.toggle('act',!!act);clearTimeout(timer)
  if(act){const b=document.createElement('button');b.textContent=act[0];b.onclick=()=>{note('');act[1]()};box.append(b)}
@@ -707,13 +710,13 @@ const describeKeys=keys=>{
 }
 const resumeScope=document.createElement('button')
 resumeScope.id='resumeScope';resumeScope.hidden=true
-$('top').after(resumeScope)
+$('currentTarget').after(resumeScope)
 function refreshScope(keys){
  if(previousScope&&(previousScope.visit!==visit||previousScope.focus!==side+id||keys.length>1||current().tipSize))previousScope=null
  resumeScope.hidden=!previousScope||mode!==0||room!=='make'
  if(!resumeScope.hidden){
   const group=previousScope.keys
-  resumeScope.textContent='前の'+describeKeys(group)+'に戻す'
+  resumeScope.textContent='前の'+group.length+'本に戻す'
   resumeScope.setAttribute('aria-label','前の'+group.map(titleOf).join('、')+'に戻す')
  }
  if(tab!==1)return

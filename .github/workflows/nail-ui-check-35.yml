@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ["mobile","chrome","guide","layout","diag","paint","finish","styles"]
+        suite: ["mobile","chrome","layout","selection","original","look","color","targets"]
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     container: mcr.microsoft.com/playwright:v1.57.0-noble
@@ -28,47 +28,38 @@ jobs:
           npx --no-install esbuild src/start.js --bundle --minify --outfile=dist/studio.js
           node --check dist/studio.js
           git hash-object dist/studio.js
+      - if: matrix.suite == 'original'
+        uses: actions/checkout@v5
+        with:
+          ref: dfc69a42c5504cb4740e35e60b2f8a713a872174
+          persist-credentials: false
+          path: original
       - if: matrix.suite == 'mobile'
         run: |
           node tests/mobile-editor-screen.mjs
       - if: matrix.suite == 'chrome'
         run: |
+          sed -i '/const note=await at/i\ page.on("console",m=>console.log(m.text().slice(0,100)))\n await page.evaluate(()=>{for(const k of ["pointerdown","touchstart","click"])document.addEventListener(k,e=>console.log(k,e.target.id||e.target.nodeName,e.clientX,e.clientY),true)})' tests/mobile-editor-screen.mjs
           node tests/mobile-editor-screen.mjs --chromium
-      - if: matrix.suite == 'guide'
-        run: |
-          PHONE_WORKERS=2 node tests/phone.mjs guide
       - if: matrix.suite == 'layout'
         run: |
           PHONE_WORKERS=2 node tests/phone.mjs layout
-      - if: matrix.suite == 'diag'
+      - if: matrix.suite == 'selection'
         run: |
-          node --input-type=module <<'JS'
-          import {chromium} from 'playwright'
-          const browser=await chromium.launch()
-          const page=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:402,height:874}})
-          page.setDefaultTimeout(15000)
-          await page.route('http://localhost/**',r=>r.fulfill({path:'dist/'+(new URL(r.request().url()).pathname.slice(1)||'index.html')}))
-          await page.goto('http://localhost/',{waitUntil:'domcontentloaded'})
-          await page.tap('#startNew');await page.waitForSelector('main[aria-busy=false] #fingers .on')
-          for (const [width,height] of [[390,664],[750,330],[320,500],[568,320],[402,874]]){
-           await page.setViewportSize({width,height})
-           for(const tab of [2]){
-           await page.tap('#tabs button:nth-child('+tab+')')
-           await page.waitForTimeout(300)
-           console.log(width,height,tab,await page.evaluate(()=>['header','main','#stage','#viewport','#tabs','#statusDock','#panel','#top','#editScope','#paint','#colorRow','#finishes','#patternTarget','#surface','#patternPanel+h2'].map(sel=>{let {x,y,width:w,height:h}=document.querySelector(sel).getBoundingClientRect();return sel+' '+[x,y,w,h].map(Math.round)+':'+(document.elementFromPoint(x+30,y+h/2)?.tagName||'-')}).join(' ')))
-           }
-          }
-          await browser.close()
-          JS
-      - if: matrix.suite == 'paint'
+          node tests/selection-screen.mjs
+      - if: matrix.suite == 'original'
         run: |
-          PHONE_WORKERS=2 node tests/phone.mjs paint
-      - if: matrix.suite == 'finish'
+          cd original
+          PHONE_WORKERS=2 node tests/phone.mjs look
+      - if: matrix.suite == 'look'
         run: |
-          PHONE_WORKERS=2 node tests/phone.mjs finish
-      - if: matrix.suite == 'styles'
+          PHONE_WORKERS=2 node tests/phone.mjs look
+      - if: matrix.suite == 'color'
         run: |
-          PHONE_WORKERS=2 node tests/phone.mjs look,course
+          PHONE_WORKERS=2 node tests/phone.mjs colour,art
+      - if: matrix.suite == 'targets'
+        run: |
+          PHONE_WORKERS=1 node tests/phone.mjs targets,fingertips
   bundle:
     permissions:
       contents: write

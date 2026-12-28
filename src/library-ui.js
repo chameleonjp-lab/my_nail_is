@@ -211,8 +211,8 @@ export function libraryUI({$,make,studio,lib,newId,list,here,records,picked}){
  const note=(lasting,works)=>{
   retry.hidden=lasting
   $('worksWarn').textContent=lasting?'作品はこのブラウザに保存されます':'閉じると消えます'
-  $('worksWhy').textContent=lasting?'データを消すと作品も消えます。残したい作品はファイルに書き出してください。':lib.blocked()?'古い画面で保存を終えてから、そのタブを閉じて「再読み込み」を押してください。今の画面は閉じず、必要な作品を書き出してください。':'一時的に保管しています。閉じる前に作品を書き出してください。'
-  $('worksHow').textContent=works.length?'「⋯」から1点ずつ、または一覧からまとめて保存できます。':'写真と、続きから作れる作品ファイルを別々に保存できます。'
+  $('worksWhy').textContent=lasting?'ブラウザのデータを消すと作品も消えるため、大切な作品はファイルに書き出してください。':lib.blocked()?'古い画面で保存を終えてから、そのタブを閉じて「再読み込み」を押してください。今の画面は閉じず、必要な作品を書き出してください。':'一時的に保管しています。閉じる前に作品を書き出してください。'
+  $('worksHow').textContent=works.length?'「⋯」から1点ずつ、または一覧からまとめて保存できます。':'完成画像は「撮影」から写真に保存できます。後で編集するには作品ファイルも残してください。'
   all.hidden=!works.length;filter()
   refreshRecent().catch(()=>{info.textContent='最近削除した作品を確認できません。再読み込みしてください。'})
  }

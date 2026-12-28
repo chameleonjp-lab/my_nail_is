@@ -228,7 +228,7 @@ const parts={
   await o.draw([.3,.4],[.7,.4]);o.check('4-6 数字が出ない',!await o.p.isVisible('#hud')&&await o.ask('!!work().layer'))
   await o.tap('#zplus');await o.tap('#zplus');const z=await o.ask('zoom');await o.kid('fingers',3);o.check('4-3 拡大を保つ',Math.abs(await o.ask('zoom')-z)<1e-6&&z>1.4,z)
   await o.tap('#center');await o.tap('#panelToggle',400);await o.tap('#colourSelect');o.check('4-2 閉じて描く',await o.seen('#inks button.on')&&!await o.p.isVisible('#tabs'));await o.kid('inks',3);o.check('4-2 色',await o.ask('ink')==='#2b2026')
-  await o.kid('tools',3);o.check('4-2 筆',await o.ask('tool')===2);await o.draw([.5,.5]);o.check('4-2 描ける',await o.ask('!!work().layer'))
+  await o.tap('#brushSelect');await o.kid('tools',3);o.check('4-2 筆',await o.ask('tool')===2);await o.draw([.5,.5]);o.check('4-2 描ける',await o.ask('!!work().layer'))
   await o.tap('#panelToggle',400);await o.tab(1);await o.kid('wear',1);await o.tab(3);await o.p.locator('#file').scrollIntoViewIfNeeded();await o.p.$eval('#file',e=>e.click());await o.wait(200);o.check('3-10 理由',(await o.note()).includes('付け爪で使えます'),await o.note())
  }],[phone,async o=>{
   await o.make('machine');await o.tab(3);await o.draw([.3,.6],[.7,.6]);const old=await o.ask('window.keep=work().layer,history.length')

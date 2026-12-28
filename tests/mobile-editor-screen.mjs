@@ -54,7 +54,7 @@ try{
  await tap('#coach button:first-child')
  await page.route('**/Salon_R.glb*',r=>r.abort(),{times:1})
  await page.reload({waitUntil:'domcontentloaded'})
- await at('#tryLoad').waitFor()
+ await at('#tryLoad').waitFor().catch(async e=>{console.log(errors,await page.evaluate(()=>[location.hash,document.querySelector('main').dataset.failed,document.querySelector('#saved').textContent]));throw e})
  assert.match(await at('#loadReason').innerText(),/右手/)
  assert.equal(await at('#load').isVisible(),false)
  assert.equal(await at('main').getAttribute('aria-busy'),'false')

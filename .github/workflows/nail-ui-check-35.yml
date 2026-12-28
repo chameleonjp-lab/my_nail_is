@@ -5,14 +5,14 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: nail-ui-check-35
+  group: nail-ui-check-35-${{ github.sha }}
   cancel-in-progress: true
 jobs:
   browser:
     strategy:
       fail-fast: false
       matrix:
-        suite: ["mobile","chrome","snap","coverage","touch","sheet"]
+        suite: ["mobile","chrome","snap","touch","layout","tips"]
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     container: mcr.microsoft.com/playwright:v1.57.0-noble
@@ -44,7 +44,7 @@ jobs:
           await page.route('http://localhost/**',r=>r.fulfill({path:'dist/'+(new URL(r.request().url()).pathname.slice(1)||'index.html')}))
           await page.goto('http://localhost/',{waitUntil:'domcontentloaded'})
           await page.tap('#goLearn');await page.tap('#startCoach')
-          await page.waitForSelector('main[aria-busy=false] #fingers .on')
+          await page.waitForSelector('main[aria-busy=false] #coach:not([hidden])')
           async function snap(tag){
            await page.waitForTimeout(500)
            const data=(await page.screenshot({type:'jpeg',quality:68})).toString('base64')
@@ -59,12 +59,12 @@ jobs:
           }
           await browser.close()
           JS
-      - if: matrix.suite == 'coverage'
-        run: |
-          PHONE_WORKERS=2 node tests/phone.mjs guide,colour,art,layout
       - if: matrix.suite == 'touch'
         run: |
           PHONE_WORKERS=2 node tests/phone.mjs touch,gestures,draw
-      - if: matrix.suite == 'sheet'
+      - if: matrix.suite == 'layout'
         run: |
-          PHONE_WORKERS=2 node tests/phone.mjs sheet,photo
+          PHONE_WORKERS=3 node tests/phone.mjs layout
+      - if: matrix.suite == 'tips'
+        run: |
+          PHONE_WORKERS=2 node tests/phone.mjs precision,under

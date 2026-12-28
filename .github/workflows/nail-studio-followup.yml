@@ -5,14 +5,14 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: nail-qa-nine-a
+  group: nail-qa-phone-26
   cancel-in-progress: true
 jobs:
   verify:
     strategy:
       fail-fast: false
       matrix:
-        suite: [unit, design_one, design_two, design_three]
+        suite: [phone, phone2, phone3, phone4, palette]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -28,20 +28,25 @@ jobs:
           npx --no-install esbuild src/start.js --bundle --minify --outfile=dist/studio.js
           node --check dist/studio.js
           git diff --stat -- dist/studio.js
-      - if: matrix.suite != 'unit' && matrix.suite != 'phone'
+      - if: matrix.suite != 'unit' && !startsWith(matrix.suite, 'phone')
         run: npx --no-install playwright install --with-deps webkit
-      - if: always() && matrix.suite == 'unit'
+      - if: startsWith(matrix.suite, 'phone')
+        run: npx --no-install playwright install --with-deps chromium
+      - if: always() && matrix.suite == 'phone'
         run: |
-          git diff --exit-code --stat -- dist/studio.js
-      - if: always() && matrix.suite == 'unit'
+          PHONE_WORKERS=1 node tests/phone.mjs precision
+      - if: always() && matrix.suite == 'phone2'
         run: |
-          find dist -type f -print0 | sort -z | xargs -0 sha256sum
-      - if: always() && matrix.suite == 'design_one'
+          PHONE_WORKERS=1 node tests/phone.mjs draw,art,under
+      - if: always() && matrix.suite == 'phone3'
         run: |
-          node tests/nine-designs-screen.mjs winter plaid silk
-      - if: always() && matrix.suite == 'design_two'
+          PHONE_WORKERS=1 node tests/phone.mjs layout,touch
+      - if: always() && matrix.suite == 'phone4'
         run: |
-          node tests/nine-designs-screen.mjs tweed dot glass
-      - if: always() && matrix.suite == 'design_three'
+          PHONE_WORKERS=1 node tests/phone.mjs photo
+      - if: always() && matrix.suite == 'palette'
         run: |
-          node tests/nine-designs-screen.mjs flower argyle navy
+          node tests/selection-screen.mjs
+      - if: always() && matrix.suite == 'palette'
+        run: |
+          node tests/palette-screen.mjs

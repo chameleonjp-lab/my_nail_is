@@ -912,4 +912,7 @@ body:not([data-page=make]) #directRescue{display:none!important}
 @media(max-width:599px) and (min-height:601px) and (max-height:810px){
  main:not(.full) #stage:not(.zoomRoom){flex-basis:clamp(280px,calc(100dvh - 395px - env(safe-area-inset-bottom)),50dvh)}
  main:not(.full):has(#studio:not([hidden])) #stage:not(.zoomRoom) #sides{left:71px}
+ /* Keep enough space between adjacent fingertips while choosing from the full hand. */
+ main:not(.full):has(#studio:not([hidden])) #stage:has(#viewbar button:nth-child(5).on){flex-basis:50dvh}
+ main:not(.full) #stage:has(#viewbar button:nth-child(5).on) #float{top:3px}
 }

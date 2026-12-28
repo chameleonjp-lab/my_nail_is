@@ -1,4 +1,5 @@
-import {archiveFile,readArchive} from './archives.mjs'
+import {variantName} from './works.mjs'
+import {archiveFile,readArchive,nameImports} from './archives.mjs'
 // Extra library actions live next to each work, not over the drawing surface.
 export function libraryUI({$,make,studio,lib,newId,list,here,records,picked}){
  const btn=(id,label,fn)=>{
@@ -42,7 +43,7 @@ export function libraryUI({$,make,studio,lib,newId,list,here,records,picked}){
  query.oninput=filter
  const [download,zone]=modal('archiveDownload','編集できる作品を保存')
  const link=make('a','ファイルに保存','primary'),summary=make('p')
- zone.append(summary,link,make('small','写真の代わりに、あとから続きを編集できるデータを保存します。参考写真は含めません。'))
+ zone.append(summary,link,make('small','写真の代わりに、あとから続きを編集できるデータを保存します。作品名・色見本・希望メモ・爪のデザインを含み、参考写真と控えは含めません。'))
  let linkUrl
  const clearUrl=()=>{if(linkUrl){URL.revokeObjectURL(linkUrl);linkUrl=null}}
  download.addEventListener('close',()=>{if(!download.open)clearUrl()})
@@ -77,14 +78,26 @@ export function libraryUI({$,make,studio,lib,newId,list,here,records,picked}){
   if(!item)return
   file.value='';read.disabled=true;info.textContent='作品を確認しています…'
   try{
-   const rows=await readArchive(item,newId,studio.verify)
+   const skipped=[],rows=await readArchive(item,newId,studio.verify,skipped)
+   const changed=nameImports(rows,await lib.list())
+   const space=await navigator.storage?.estimate?.().catch(()=>null)
+   const free=space?.quota-space?.usage
+   const notice=[
+    skipped.length?'確認できない作品（'+skipped.slice(0,8).join('、')+'番など、計'+skipped.length+'点）は追加しません。':'',
+    changed.length?'同名の'+changed.length+'点は別名にします。':'',
+    'ファイル '+(item.size/1048576).toFixed(2)+' MB'+(Number.isFinite(free)?' ／ 空きの目安 '+Math.floor(free/1048576)+' MB':''),
+    free<item.size?'空き容量が不足する可能性があります。':''
+   ].filter(Boolean).join('\n')
    const preview=rows.slice(0,3).map(r=>'「'+r.meta.name+'」').join('、')+(rows.length>3?' ほか':'')
-   if(!confirm(preview+' の計'+rows.length+'点を新しい作品として読み込みます。元の作品は変更しません。')){info.textContent='';return}
-   await lib.importMany(rows)
+   if(!confirm(notice+'\n'+preview+' の計'+rows.length+'点を新しい作品として読み込みます。元の作品は変更しません。')){info.textContent='';return}
+   await lib.importMany(rows,true)
    query.value='';fav.setAttribute('aria-pressed','false')
-   info.textContent=rows.length+'点を読み込みました。'
+   info.textContent=rows.length+'点を追加しました。'+(skipped.length?skipped.length+'点を除きました。':'')
    await list()
-  }catch(e){console.warn(e);info.textContent='読み込めませんでした。ファイルの内容・大きさと端末の空き容量を確認してください。'}
+  }catch(e){
+   console.warn(e)
+   info.textContent='読み込めませんでした。'+(e.name==='QuotaExceededError'?'空き容量を確認してください。':e.name==='Error'?e.message:'ファイルの内容と空き容量を確認してください。')
+  }
   finally{read.disabled=false}
  }
  const retry=btn('archiveRetry','再読み込み',async()=>{await lib.retry();await list()})
@@ -183,7 +196,52 @@ export function libraryUI({$,make,studio,lib,newId,list,here,records,picked}){
   await lib.importMany([{meta:{id:key,name:'以前の版・'+w.name.slice(0,24),created:now,updated:now,side:w.side},sel:row.sel}])
   $('workDlg').close();await list()
  })
- actions.append(keep,branch,match,favorite,btn('archiveOne','作品を書き出す',single),original)
+ const remember=btn('rememberWork','この状態を控える',async()=>{
+  const w=picked()
+  if(!w||here()!=='home')return
+  if(await lib.hasBefore(w.id)&&!confirm('前の控えを、今の状態で置き換えますか？'))return
+  await lib.remember(w)
+  $('workDlg').close();info.textContent='「'+w.name+'」の控えを残しました。'
+ })
+ const [prior,box]=modal('priorDlg','控えから別作品を作る')
+ const when=make('p'),view=make('div','','archiveCanvas')
+ let checkpoint,serial=0
+ function clear(){for(const c of view.querySelectorAll('canvas'))c.width=0;view.replaceChildren()}
+ prior.onclose=()=>{if(!prior.open){serial++;clear();checkpoint=null}}
+ const restore=btn('restoreBefore','別作品として戻す',async()=>{
+  const row=checkpoint
+  if(!row||here()!=='home')return
+  const now=Date.now(),id=newId()
+  const meta={...row.meta,id,name:variantName(row.meta.name,id,'控え'),created:now,updated:now}
+  await lib.importMany([{meta,sel:row.sel}])
+  prior.close();$('workDlg').close();await list()
+  if(here()==='home'){
+   info.textContent='「'+meta.name+'」を追加しました。元作品はそのままです。'
+   await studio.picture(meta);await list()
+  }
+ })
+ async function showPrior(hand){
+  const n=++serial
+  clear()
+  const row=checkpoint
+  switchHand.textContent=hand==='R'?'左手を見る':'右手を見る'
+  switchHand.onclick=()=>showPrior(hand==='R'?'L':'R')
+  when.textContent=new Date(row.at).toLocaleString('ja-JP')+'　'+(hand==='R'?'右手':'左手')
+  try{
+   const frame=await studio.priorPicture(row.sel,hand)
+   if(n!==serial||!prior.open)frame.width=0
+   else view.append(frame)
+  }catch{if(n===serial)view.textContent='見本を表示できません。'}
+ }
+ const switchHand=make('button');switchHand.type='button'
+ box.append(when,view,switchHand,restore)
+ const see=btn('seeBefore','控えを見る・戻す',async()=>{
+  const w=picked(),row=await lib.before(w.id)
+  if(!row)throw Error('控えがありません。')
+  if(w!==picked()||!$('workDlg').open)return
+  checkpoint=row;prior.showModal();await showPrior(row.meta.side||'R')
+ })
+ actions.append(keep,branch,match,remember,see,favorite,btn('archiveOne','作品を書き出す',single),original)
  $('workForm').prepend(actions)
  $('workDlgTitle').textContent='作品の管理'
  const rescue=btn('directRescue','救出',single)
@@ -192,6 +250,8 @@ export function libraryUI({$,make,studio,lib,newId,list,here,records,picked}){
  function edit(w){
   const home=here()==='home'
   keep.hidden=branch.hidden=match.hidden=home;favorite.hidden=!home
+  remember.hidden=!home;see.hidden=true
+  if(home)lib.hasBefore(w.id).then(found=>{if(w===picked())see.hidden=!found}).catch(()=>{})
   original.hidden=true
   if(home)lib.hasLegacy(w.id).then(found=>{if(w===picked())original.hidden=!found}).catch(()=>{})
   favorite.textContent=w.favorite?'お気に入りを外す':'お気に入りにする'

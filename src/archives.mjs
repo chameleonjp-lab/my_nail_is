@@ -97,7 +97,22 @@ async function checkData(root){
  }
  await walk(root)
 }
-export async function readArchive(file,newId,verify){
+// Check names against both the library and earlier entries in this file.
+export function nameImports(rows,existing){
+ const used=new Set(existing.map(w=>w.name)),changed=[]
+ for(const {meta} of rows){
+  const base=meta.name
+  let i=0
+  while(used.has(meta.name)){
+   const end='・読込'+(++i)
+   meta.name=base.slice(0,30-end.length).replace(/[\uD800-\uDBFF]$/,'')+end
+  }
+  used.add(meta.name)
+  if(i)changed.push(meta.name)
+ }
+ return changed
+}
+export async function readArchive(file,newId,verify,skipped){
  if(file.size>maxFile||file.size<12)reject('この作品ファイルは読み込めません。上限は192 MBです。')
  const read=async(a,b)=>new Uint8Array(await file.slice(a,b).arrayBuffer())
  const head=new DataView((await read(0,12)).buffer)
@@ -106,7 +121,8 @@ export async function readArchive(file,newId,verify){
  const header=await read(12,12+n)
  if(checksum(header)!==head.getUint32(8))reject()
  const {version,list,sizes}=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(header))
- if(version!==1||!Array.isArray(list)||list.length<1||list.length>500||!Array.isArray(sizes)||sizes.length>40000)reject()
+ if(version!==1)reject('作品ファイルの版が未対応です。第1版を選んでください。')
+ if(!Array.isArray(list)||list.length<1||list.length>500||!Array.isArray(sizes)||sizes.length>40000)reject()
  let offset=12+n
  const blocks=[]
  for(const [type,size,crc] of sizes){
@@ -132,14 +148,21 @@ export async function readArchive(file,newId,verify){
   return x
  }
  const rows=[]
- for(const entry of list){
-  const {meta,sel}=restore(entry)
-  if(!meta||typeof meta.name!=='string')reject()
-  checkHands(sel);await checkData(sel)
-  if(verify)await verify(sel)
-  const now=Date.now()
-  rows.push({meta:{...archiveMeta(meta),id:newId(),created:now,updated:now},sel})
+ for(const [i,entry] of list.entries()){
+  try{
+   const {meta,sel}=restore(entry)
+   if(!meta||typeof meta.name!=='string')reject()
+   checkHands(sel);await checkData(sel)
+   if(verify)await verify(sel)
+   const now=Date.now()
+   rows.push({meta:{...archiveMeta(meta),id:newId(),created:now,updated:now},sel})
+  }catch(error){
+   // Never salvage a broken manifest or a corrupt shared block.
+   if(!skipped)throw error
+   skipped.push(i+1)
+  }
  }
+ if(!rows.length)reject('爪か画像の記録を確認できません。元のファイルを選び直してください。')
  return rows
 }
 // Only a small validated subset of editor state is passed to the workbench.

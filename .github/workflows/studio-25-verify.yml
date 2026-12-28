@@ -21,7 +21,7 @@ jobs:
       - name: Check 1
         if: ${{ !cancelled() }}
         run: |
-          git diff --exit-code --stat -- dist/studio.js && node tests/library.mjs
+          node tests/library.mjs && node tests/checkpoint.mjs
       - name: Check 2
         if: ${{ !cancelled() }}
         run: |

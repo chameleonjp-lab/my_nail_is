@@ -2449,18 +2449,25 @@ function touched(){
  unsaved=true;saveNote('保存中…');clearTimeout(saveTimer);saveTimer=setTimeout(saveWork,Math.max(0,Math.min(900,waiting+5000-performance.now())))
 }
 let persistent=true,savedVersion=null,leavingCheck,branchBusy=false
+// Retain one immutable snapshot until its paired write succeeds, including retries.
+let pendingBefore=null
+function keepBefore(){
+ pendingBefore={meta:{...meta,cursor:editorPoint(),side},data:portable(sel)}
+}
 function saveWork(){
  clearTimeout(saveTimer)
  if(!unsaved||!workId||room!=='make')return saving
  unsaved=false
- const m=meta,data=portable(sel),point=editorPoint()
+ const m=meta,data=portable(sel),point=editorPoint(),before=pendingBefore
  const writing=saving.then(async()=>{
   try{
    if(!m.name)m.name=nextName(await lib.list())
    const packed=await pack(data,toBlob)
    const hues=[...new Set([...data.R,...data.L].flatMap(s=>[s.hex,s.label,s.natural?.hex,s.natural?.label,s.back?.hex,s.back?.label]).filter(Boolean))]
    const row={...m,cursor:point,side:point.side,hues}
-   const result=await lib.commit(row,packed,savedVersion)
+   const copy=before&&pendingBefore===before?{meta:before.meta,sel:await pack(before.data,toBlob)}:null
+   const result=await lib.commit(row,packed,savedVersion,copy)
+   if(copy&&before===pendingBefore)pendingBefore=null
    if(m!==meta)return true
    const old=m.id
    Object.assign(m,{...result.meta,name:m.name===row.name?result.meta.name:m.name,swatches:m.swatches,sheetMemo:m.sheetMemo})
@@ -2548,6 +2555,14 @@ async function forkDesign(){
  finally{main.inert=false;branchBusy=false}
 }
 const forkForArt=forkDesign
+async function priorPicture(data,hand){
+ const at=visit,h=await load(hand)
+ const design=adopt(await unpack({R:[],L:[],[hand]:data[hand]},toCanvas))
+ if(at!==visit)throw Error('作品が変わりました')
+ const meshes=savedNails(h,design[hand])
+ try{return thumbnail({renderer,scene},h,meshes,.56)}
+ finally{meshes.forEach(dispose);render=true}
+}
 async function compareWorks(key,hSide){
  const at=visit,h=await load(hSide)
  const one=async design=>{
@@ -2603,7 +2618,7 @@ async function leaveSpace(){
  releaseSealCache()
  history=[];future=[];merging=''
  if(from==='lesson'){Object.assign(lesson,{sel,side,id});return}
- savedVersion=null;workId=null;meta=null
+ savedVersion=null;workId=null;meta=null;pendingBefore=null
 }
 async function openWork(key){
  if(room==='make'&&workId===key)return
@@ -2627,6 +2642,7 @@ async function openWork(key){
    const [saved,row]=await lib.readWork(key)
    if(my!==visit)return
    if(!!saved!==!!row)throw Error('作品の記録が一致しません')
+   if(saved&&![1,2].includes(saved.v))throw Error('作品の保存形式に対応していません')
    if(saved){next=adopt(await unpack(saved.sel,toCanvas));m=row}
    else if(!prepared.has(key)){alert('この作品は削除されたか、別のブラウザで作られました。');pageUI.go('');return}
   }
@@ -2720,7 +2736,7 @@ async function photographWork(m){
 }
 const pageUI=pages({$,lib,studio:{
  beforeLeave:approveLeave,key:()=>room==='make'?workId:null,
- retain:retainWork,snapshot:workSnapshot,branch:forkDesign,compare:compareWorks,verify:sel=>unpack(sel,toCanvas),
+ priorPicture,retain:retainWork,snapshot:workSnapshot,branch:forkDesign,compare:compareWorks,verify:sel=>unpack(sel,toCanvas),
  prepare:(key,o)=>prepared.set(key,o),open:openWork,lesson:openLesson,picture:drawPicture,photograph:photographWork,
  leave:()=>{++visit;return leaveSpace()},work:()=>meta?({...meta,id:workId,name:meta.name||'新しい作品'}):null,
  rename:name=>{meta.name=name;touched()}

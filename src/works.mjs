@@ -193,6 +193,8 @@ export function library(idb){
       await unique(s,w.id)
       await s('works').put(w)
       await s('designs').put(memory.designs.get(w.id))
+      const original=memory.designs.get('legacy:'+w.id)
+      if(original)await s('designs').put(original)
      }
     })
    }catch(error){db.close();throw error}

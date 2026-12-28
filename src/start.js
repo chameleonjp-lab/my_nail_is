@@ -2430,6 +2430,7 @@ function editorPoint(){
   group:typeof captureNailGroup==='function'?captureNailGroup():null}
 }
 function saveNote(text){
+ if(!persistent&&text==='保存中…')text='閉じると消えます'
  $('saved').textContent=text
  $('saved').dataset.status=text==='保存済み'?'saved':text==='保存できません'||text.includes('消えます')?'warning':''
  $('workName').textContent=meta?.name||'新しい作品'

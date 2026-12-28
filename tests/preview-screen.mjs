@@ -17,22 +17,15 @@ try{
   return r.fulfill({path:dist+f})
  })
  const tap=selector=>p.locator(selector).tap()
- const shot=async name=>{
-  if(!process.env.SCREEN_REVIEW)return
-  const image=(await p.screenshot({type:'jpeg',quality:85,scale:'css'})).toString('base64')
-  for(let i=0;i<image.length;i+=12000)console.log('NAIL_PREVIEW',name,i,image.slice(i,i+12000))
- }
  await p.goto('http://localhost/')
  await tap('#startNew')
  await p.waitForFunction(()=>document.body.dataset.page==='make'&&document.querySelector('#load').hidden)
- await shot('edit')
- await tap('#editScope');await shot('scope');await tap('#pickCancel')
+ await tap('#editScope');await tap('#pickCancel')
  await tap('#tabs button:nth-child(4)')
  for(let i=1;i<=44;i++){
   await tap('#artShelf [data-art="'+i+'"]')
   await tap('#sample')
   await p.locator('#artPreview[open]').waitFor()
-  if(i===1)await shot('try')
   if(i%4===0){await tap('#artSeeMix');await tap('#artBefore')}
   await tap('#artCancel')
   assert.equal(await p.locator('#undo').isDisabled(),true,'history changed on cancel '+i)

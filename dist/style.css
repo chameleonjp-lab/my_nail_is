@@ -849,3 +849,11 @@ body:not([data-page=make]) #directRescue{display:none!important}
 #copyDlg details summary{font-size:14px;color:#813652;padding:9px 0}
 #fitAcross{font-size:14px;width:100%;margin:5px 0;color:#763454;border:1px solid #e6c6d0;background:#fff6fa}
 @media(max-height:620px) and (max-width:600px){#top:has(#editScope:not([hidden])){position:static}#editScope{min-height:32px}}
+
+/* Keep the temporary-store warning readable while the rescue action is visible. */
+@media(max-width:425px){
+ header:has(#directRescue:not([hidden])){gap:3px;padding-inline:6px}
+ header:has(#directRescue:not([hidden])) #back{min-width:40px;padding-inline:6px}
+ header:has(#directRescue:not([hidden])) #back span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #workTitle:has(+ #directRescue:not([hidden])){padding-inline:2px}
+}

@@ -56,7 +56,7 @@ export function powderCoat(tool,p,reserve,previous){
  if(!powderTools.includes(tool)||!valid(p.color)||points.some(q=>!Number.isFinite(q.x+q.y)))return null
  const mask=previous?previous.mask:cfg.mask||area(points,zone,reserve)
  if(mask&&(mask.length!==N||!mask.some(Boolean)))return null
- const spec={tool,zone:previous?.zone||zone,mask,seed:previous?.seed??(p.seed|0),
+ const spec={tool,...(previous?.mirrorX?{mirrorX:true}:{}),zone:previous?.zone||zone,mask,seed:previous?.seed??(p.seed|0),
   color:p.color,color2:valid(p.color2)?p.color2:p.color,
   diameter:bound(cfg.diameter,.06,1.2,tool==='foil'?.56:.16),
   count:Math.round(bound(cfg.count,1,3000,tool==='foil'?45:420)),
@@ -98,7 +98,8 @@ export function sprinkle(coat,add){
  if(mask||direction!=='even'){
   cdf=new Float64Array(N)
   for(let i=0;i<N;i++){
-   if(!mask||mask[i])sum+=weight(coat,((i%W)+.5)/W,((i>>8)+.5)/H)
+   const pos=coat.mirrorX?(i^255):i
+   if(!mask||mask[pos])sum+=weight(coat,((pos%W)+.5)/W,((pos>>8)+.5)/H)
    cdf[i]=sum
   }
   if(!sum)return 0
@@ -112,7 +113,7 @@ export function sprinkle(coat,add){
    while(l<r){const k=(l+r)>>1;if(cdf[k]>v)r=k;else l=k+1}
    x=(l%W+x)/W;y=((l>>8)+y)/H
   }
-  add(x,y,rnd(n+4)<coat.mix,rnd(n+5))
+  add(coat.mirrorX?1-x:x,y,rnd(n+4)<coat.mix,rnd(n+5))
  }
  return count
 }

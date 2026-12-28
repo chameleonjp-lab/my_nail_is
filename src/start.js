@@ -1,3 +1,5 @@
+import {faceOf,transferDesign,verifySelection} from './partial-copy.mjs'
+import {flipDesign} from './mirror.mjs'
 import {editedNail,toFit,chords} from './edits.mjs'
 import {fingerGroup} from './finger-group.js'
 import {liftFor,pointShift} from './pointing.mjs'
@@ -63,7 +65,7 @@ import {cursorInfo} from './archives.mjs'
 import {pages,LOOK,newId} from './pages.js'
 import {patternPanel} from './pattern-panel.js'
 import {paintGradient,mirrorBand,matchPreset,foundation,clearTip,placeInk,ornaments,inZone,maskLight,cutout} from './band.mjs'
-import {cloneAll,changedNails,designFor} from './designs.mjs'
+import {cloneAll,changedNails} from './designs.mjs'
 import {copier} from './copy.js'
 const paths={aim:'M19 12a7 7 0 1 1-14 0a7 7 0 1 1 14 0M12 2V8M12 16V22M2 12H8M16 12H22',coat:'M4 9Q12 3 20 9M4 9V13Q12 7 20 13V9M6 16Q12 12 18 16V19Q12 15 6 19Z',save:'M12 3V14M7.5 10L12 14.5L16.5 10M4 15V20H20V15',down:'M5 9L12 16L19 9',up:'M5 15L12 8L19 15',back:'M15 5L8 12L15 19',help:'M9 9.5a3 3 0 1 1 4.6 2.5Q12 13 12 14.6M12 18h.01M21.5 12a9.5 9.5 0 1 1-19 0a9.5 9.5 0 1 1 19 0',more:'M5 12h.01M12 12h.01M19 12h.01',undo:'M9 5L4 10L9 15M4 10H14a5.5 5.5 0 0 1 0 11H10',redo:'M15 5L20 10L15 15M20 10H10a5.5 5.5 0 0 0 0 11H14',eye:'M2 12Q12 2 22 12Q12 22 2 12ZM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0',turn:'M20 5V11H14M19.5 11A8 8 0 1 0 20 14',copy:'M9 9H20V20H9ZM5 15H4V4H15V5',shape:'M7 20V10Q7 4 12 2Q17 4 17 10V20Q12 23 7 20ZM7 16Q12 13 17 16',bottle:'M9.5 2H14.5V9H9.5ZM7 21V13Q7 9 10 9H14Q17 9 17 13V21Z',brush:'M21 3L11 13M11 12Q6 12 6 16Q6 20 3 21Q11 22 13 17Q13 14 11 12',spark:'M11 4L13 11L20 13L13 15L11 22L9 15L2 13L9 11ZM19 2V7M16.5 4.5H21.5',sticker:'M4 4H20V13L13 20H4ZM20 13H13V20',gem:'M6 4H18L22 10L12 21L2 10ZM2 10H22M6 4L9 10L12 21L15 10L18 4',camera:'M3 7H7L9 4H15L17 7H21V20H3ZM16 13a4 4 0 1 1-8 0a4 4 0 1 1 8 0',book:'M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20',fit:'M3 9V4H8M16 4H21V9M21 15V20H16M8 20H3V15',reset:'M3 4V10H9M3.5 10A9 9 0 1 1 5 18',mesh:'M12 2L22 8V17L12 22L2 17V8ZM12 2V22M2 8L12 14L22 8M2 17L12 14L22 17M2 8L8 5L12 14L16 5L22 8',hand:'M7 13V5a1.6 1.6 0 0 1 3.2 0v6-8a1.6 1.6 0 0 1 3.2 0v8-6a1.6 1.6 0 0 1 3.2 0v7-4a1.6 1.6 0 0 1 3.2 0v7q0 7-7 7q-4 0-7-4l-3-5q-1-4 2-2l2.2 2',play:'M7 4L20 12L7 20Z',pause:'M8 5V19M16 5V19'};
 const icon=n=>'<svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="'+paths[n]+'"/></svg>';
@@ -233,7 +235,12 @@ function polish(s,an=false,ratio=1,baseOnly=false,spec){
  c.globalAlpha=an?1:cover[s.sheer||0];c.fillStyle=colors[s.col];c.fillRect(0,0,512,896);c.globalAlpha=1
  if(!an||!demo){
   if(s.art===2&&!s.second)c.globalAlpha=cover[s.sheer||0]
-  if(!s.band||s.band.fill==='keep'||![1,4].includes(s.art))pattern(c,s,ratio)
+  if(!s.band||s.band.fill==='keep'||![1,4].includes(s.art)){
+   c.save()
+   if(s.patternFlip){c.translate(512,0);c.scale(-1,1)}
+   pattern(c,s,ratio)
+   c.restore()
+  }
   c.globalAlpha=1
   if(s.gradient)paintGradient(c,s.gradient)
   if(s.finish===2){let g=c.createLinearGradient(0,0,512,240);['#26074933','#ffccfb55','#fff9dba0','#58c4ff49','#92369845'].forEach((v,i)=>g.addColorStop(i/4,v));c.fillStyle=g;c.fillRect(0,0,512,896)}
@@ -491,6 +498,7 @@ function sync(){
  $('sides').hidden=practice||learning||!tab||mode===2;on('sides',Number(under));$('plainBack').hidden=!under||!adorned(a.back)
  $('pose').hidden=mode!==0;$('lesson').hidden=mode!==2;
  $('tipFit').hidden=tab!==0||learning
+ transferFit.textContent=loose?'今の柄を手に合わせる':'今の柄をチップに写す'
  $('tipControls').hidden=!loose;on('fitTabs',Number(loose))
  if(loose){
   for(const key of ['Width','Length','Round']){
@@ -762,10 +770,24 @@ click('lr',k=>{const target=k?'L':'R';if(nailGroup){const next=nailGroup.find(t=
 click('lengthChoices',i=>update({E:[7,15,25,40][i]}))
 $('len').oninput=e=>update({E:+e.target.value},'length');$('len').onchange=()=>merging='';
 // Save the other fit in the same format as a saved design. Never nest backups.
-function fitMode(loose){
+function fitMode(loose,carry=false){
  if(!!current().tipSize===loose)return
  const fitted=sel[side].map((s,k)=>toFit(s,getHand().spec[k],loose,
   item=>portable({R:[item],L:[]}).R[0],saved=>adopt({R:[saved],L:[]}).R[0]))
+ if(carry){
+  const checks=[]
+  for(const [k,t] of fitted.entries()){
+   const from=sel[side][k],spec=getHand().spec[k],a=tipSpec(spec,from),b=tipSpec(spec,t)
+   const next=transferDesign(from,t,a,b,['color','pattern','ink','seals','parts','finish'])
+   const oldLength=from.tipSize?.length??(spec.L+from.E)
+   const len=t.tipSize?.length??(spec.L+t.E)
+   const clipped=edgeParts(faceOf(next).parts||[],{width:b.W,length:len})
+   const resize=Math.abs(a.W/oldLength-b.W/len)>.01
+   checks.push(names[k]+'　幅 '+a.W.toFixed(1)+' → '+b.W.toFixed(1)+' mm'+(resize?'（柄の比率が変わります）':'')+(clipped.length?'　縁の飾り '+clipped.join('、')+' 番':''))
+   fitted[k]=next
+  }
+  if(!confirm('今の片手5本の柄と飾りを写し、切り替え先の表を入れ替えます。\n'+checks.join('\n')+'\n元の作品と切り替え先の寸法・裏は残ります。続けますか？'))return
+ }
  for(const [k,s] of fitted.entries()){
   if(!s.parts?.some(p=>p.lattice))continue
   const {error,patch}=linkedChange(getHand(),k,s,{},true)
@@ -778,6 +800,10 @@ function fitMode(loose){
 }
 $('fitLoose').onclick=()=>fitMode(true)
 $('fitHand').onclick=()=>fitMode(false)
+const transferFit=document.createElement('button')
+transferFit.id='fitAcross'
+$('fitTabs').after(transferFit)
+transferFit.onclick=()=>fitMode(!current().tipSize,true)
 function resizeTips(sizes){
  const candidates=[]
  for(const [k,d] of sizes){
@@ -2344,18 +2370,27 @@ document.addEventListener('keydown',e=>{
 copier({
  $,names,source:()=>({side,id}),busy:busyNail,
  ready:()=>{if(stroke||seals.started()){note('シールを貼り終えてから写してください');return false}putDownMachine();return true},
- apply:async targets=>{
-  const from=current(),here={side,id,visit}
+ apply:async(targets,groups,mirror,exact,active)=>{
+  const origin=current(),here={side,id,visit}
   await Promise.all([...new Set(targets.map(t=>t.side))].map(load))
-  if(here.visit!==visit||here.side!==side||here.id!==id)return
-  const copies=[]
+  if(!active()||here.visit!==visit||here.side!==side||here.id!==id||current()!==origin)return '写す元を選び直してください'
+  const from=mirror?flipDesign(origin):origin,copies=[],alerts=[]
+  const originSize=tipSpec(getHand().spec[id],from)
   for(const t of targets){
-   const target=sel[t.side][t.id],next=designFor(from,tipSpec(getHand().spec[id],from),tipSpec(hands[t.side].spec[t.id],target))
-   for(const key of ['tipSize','otherFit']){delete next[key];if(target[key])next[key]=target[key]}
-   const error=fitLinks(hands[t.side],t.id,next)
-   if(error){note(names[t.id]+'　'+error);return}
+   const target=sel[t.side][t.id],h=hands[t.side],label=titleOf(t.side+t.id)
+   const reason=verifySelection(from,target,groups)
+   if(reason)return label+'　'+reason
+   const spec=tipSpec(h.spec[t.id],target)
+   const next=transferDesign(from,target,originSize,spec,groups,exact)
+   const error=fitLinks(h,t.id,next)
+   if(error)return label+'　'+error
+   if(groups.some(k=>['all','shape','parts'].includes(k))){
+    const parts=faceOf(next).parts||[],outside=edgeParts(parts,next.tipSize||{width:spec.W,length:spec.L+(next.cap?next.E:.6)})
+    if(outside.length)alerts.push(label+'の飾り '+outside.join('、')+' 番')
+   }
    copies.push([t,next])
   }
+  if(alerts.length&&!confirm('縁にかかる可能性があります。\n'+alerts.join('\n')+'\nこのまま写しますか？'))return '対象の指や飾りの大きさを変更できます'
   saveState()
   for(const [t,next] of copies){
    sel[t.side][t.id]=next
@@ -2363,7 +2398,8 @@ copier({
   }
   Object.values(hands).forEach(h=>{h.root.visible=h===getHand()&&mode!==1})
   if(mode===3){turn=!outer().tipSize;if(!turn)getHand().root.visible=false;aim(turn?4:0);refreshTools()}else sync()
-  note(targets.length+'本に写しました')
+  undoNote(targets.length+'本に写しました')
+  return ''
  }
 })
 const sheetRows=design=>describeDesign(design,{names,forms,labels,patterns,colors},{L:hands.L?.spec,R:hands.R?.spec})
@@ -2540,7 +2576,7 @@ async function putDesign(next,{side:hand='R',id:nail=1,all:group=false,mode:m=0}
  await changeSide(hand)
  if(at===visit&&getHand()){
   if(typeof restoreNailGroup==='function')restoreNailGroup(point?.group||null)
-  if(nailGroup){await Promise.all([...new Set(nailGroup.map(k=>k[0]))].map(load));if(at===visit)sync()}
+  if(nailGroup){sync();await Promise.all([...new Set(nailGroup.map(k=>k[0]))].map(load));if(at!==visit)return;sync()}
   if(point){zoom=point.zoom;size()}
  }
  if(at===visit&&hand==='L'&&!hands.R)load('R').catch(console.error)

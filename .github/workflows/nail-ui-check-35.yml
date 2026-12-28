@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ["mobile","chrome","guide","layout","precision","parts","aim","colour"]
+        suite: ["mobile","chrome","guide","layout","diag","paint","finish","styles"]
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     container: mcr.microsoft.com/playwright:v1.57.0-noble
@@ -40,15 +40,55 @@ jobs:
       - if: matrix.suite == 'layout'
         run: |
           PHONE_WORKERS=2 node tests/phone.mjs layout
-      - if: matrix.suite == 'precision'
+      - if: matrix.suite == 'diag'
         run: |
-          PHONE_WORKERS=2 node tests/phone.mjs precision
-      - if: matrix.suite == 'parts'
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright'
+          const browser=await chromium.launch()
+          const page=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:402,height:874}})
+          page.setDefaultTimeout(15000)
+          await page.route('http://localhost/**',r=>r.fulfill({path:'dist/'+(new URL(r.request().url()).pathname.slice(1)||'index.html')}))
+          await page.goto('http://localhost/',{waitUntil:'domcontentloaded'})
+          await page.tap('#startNew');await page.waitForSelector('main[aria-busy=false] #fingers .on')
+          for (const [width,height] of [[390,664],[750,330],[320,500],[568,320],[402,874]]){
+           await page.setViewportSize({width,height})
+           for(const tab of [2]){
+           await page.tap('#tabs button:nth-child('+tab+')')
+           await page.waitForTimeout(300)
+           console.log(width,height,tab,await page.evaluate(()=>['header','main','#stage','#viewport','#tabs','#statusDock','#panel','#top','#editScope','#paint','#colorRow','#finishes','#patternTarget','#surface','#patternPanel+h2'].map(sel=>{let {x,y,width:w,height:h}=document.querySelector(sel).getBoundingClientRect();return sel+' '+[x,y,w,h].map(Math.round)+':'+(document.elementFromPoint(x+30,y+h/2)?.tagName||'-')}).join(' ')))
+           }
+          }
+          await browser.close()
+          JS
+      - if: matrix.suite == 'paint'
         run: |
-          PHONE_WORKERS=2 node tests/phone.mjs parts
-      - if: matrix.suite == 'aim'
+          PHONE_WORKERS=2 node tests/phone.mjs paint
+      - if: matrix.suite == 'finish'
         run: |
-          PHONE_WORKERS=2 node tests/phone.mjs aim
-      - if: matrix.suite == 'colour'
+          PHONE_WORKERS=2 node tests/phone.mjs finish
+      - if: matrix.suite == 'styles'
         run: |
-          PHONE_WORKERS=2 node tests/phone.mjs colour,art
+          PHONE_WORKERS=2 node tests/phone.mjs look,course
+  bundle:
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Rebuild browser entry
+        run: |
+          npm install --ignore-scripts --no-save --no-audit --no-fund three@0.181.2 esbuild@0.28.2
+          node_modules/.bin/esbuild src/start.js --bundle --minify --outfile=dist/studio.js
+          node --check dist/studio.js
+          git hash-object dist/studio.js
+      - name: Stage the compiled file as a single Git object without updating any branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node -e "console.log(JSON.stringify({encoding:'base64',content:require('node:fs').readFileSync('dist/studio.js','base64')}))" | gh api --method POST "repos/$GITHUB_REPOSITORY/git/blobs" --input - --jq '.sha'

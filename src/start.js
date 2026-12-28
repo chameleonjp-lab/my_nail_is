@@ -2334,7 +2334,22 @@ const dabbing=()=>artMode?desk.single():tool===2||tool===FILL
 // The button, or the second finger: put the part down, or lower and lift the brush.
 function press(){
  if(!canSight()||turn)return
- if(putting()){const held=stroke?.action==='sight'?stroke.pointer:null;stroke=null;if(partsMode)rackUI.put();else seals.put();if(held&&!$('jShift').open)startSight(held);aimBar();return}
+ if(putting()){
+  const held=stroke?.action==='sight'?stroke.pointer:null
+  const items=()=>partsMode?work().parts:work().seals
+  const before=items()?.length||0
+  stroke=null
+  if(partsMode)rackUI.put();else seals.put()
+  if(held&&!$('jShift').open)startSight(held)
+  aimBar()
+  const after=items()?.length||0
+  if(after>before){
+   const hidden=under&&partsMode&&solo.userData.covers(items().at(-1))
+   const count=after+(partsMode?'個':'枚')
+   note(titleOf(side+id)+'に'+count+'配置済み'+(hidden?'。装着すると隠れます':'')+($('aimBar').hidden?'':'。次は見本'))
+  }
+  return
+ }
  if(stroke&&stroke.action!=='sight'){const e=stroke.pointer;finishStroke();startSight(e);return}
  const e=stroke?.pointer,action=actionNow()
  if(dabbing()){
@@ -2842,7 +2857,7 @@ function saveWork(){
    const old=m.id
    prepared.delete(old)
    if(window.history.state?.newNail===old){
-    const {newNail,...state}=window.history.state
+    const {newNail,designStart,...state}=window.history.state
     try{window.history.replaceState(state,'')}catch{}
    }
    Object.assign(m,{...result.meta,name:m.name===row.name?result.meta.name:m.name,swatches:m.swatches,sheetMemo:m.sheetMemo})
@@ -3024,24 +3039,24 @@ async function openWork(key){
  await leaveSpace();await saving
  if(my!==visit)return
  previewSource=null
- const o=prepared.get(key)||{}
+ const entry=window.history.state
+ const o=prepared.get(key)||(entry?.newNail===key?entry.designStart:null)||{}
  let next=o.sel,m=null
  persistent=await lib.lasting()
  if(my!==visit)return
  try{
-  if(o.collection!=null){
-   const set=await prepareCollection(o.collection,o.step,()=>my===visit)
-   if(!set||my!==visit)return
-   next=adopt(set)
-  }
-  else if(o.sample!=null)next=adopt(sampleDesign(o.sample))
   if(!next){
    const [saved,row]=await lib.readWork(key)
    if(my!==visit)return
    if(!!saved!==!!row)throw Error('作品の記録が一致しません')
    if(saved&&![1,2].includes(saved.v))throw Error('作品の保存形式に対応していません')
    if(saved){next=adopt(await unpack(saved.sel,toCanvas,true));m=row}
-   else if(!prepared.has(key)&&window.history.state?.newNail!==key){alert(!persistent?'保存先を開けません。作品一覧で再読み込みしてください。':'この作品は削除されたか、別のブラウザで作られました。');pageUI.go('');return}
+   else if(o.collection!=null){
+    const set=await prepareCollection(o.collection,o.step,()=>my===visit)
+    if(!set||my!==visit)return
+    next=adopt(set)
+   }else if(o.sample!=null)next=adopt(sampleDesign(o.sample))
+   else if(!prepared.has(key)&&entry?.newNail!==key){alert(!persistent?'保存先を開けません。作品一覧で再読み込みしてください。':'この作品は削除されたか、別のブラウザで作られました。');pageUI.go('');return}
   }
  }catch(e){
   // Never continue on an empty hand here. Its first change would replace the work.
@@ -3052,7 +3067,11 @@ async function openWork(key){
  // History entries for untouched drafts may be revisited with Back/Forward.
  // Saved rows always win. No empty design is inserted for a visit.
  if(!m&&prepared.has(key)&&!o.sel&&location.hash==='#make/'+key){
-  try{window.history.replaceState({...window.history.state,newNail:key},'')}catch{}
+  try{
+   const {name,sample,collection,step,side,id}=o
+   window.history.replaceState({...window.history.state,newNail:key,designStart:{name,sample,collection,step,side,id}},'')
+   prepared.delete(key)
+  }catch{}
  }
  if(m||o.sel)prepared.delete(key)
  next??={R:fresh(),L:fresh()}
@@ -3070,10 +3089,10 @@ async function openWork(key){
   const ready=await putDesign(next,point||{side:o.side,id:o.id,all:o.id==null},point)
   if(my!==visit)return
   if(!ready){$('tryLoad').onclick=mount;return}
- opening=-1
- loadingEditor(false)
- saveNote(statusText())
- if(o.sel)touched()
+  opening=-1
+  loadingEditor(false)
+  saveNote(statusText())
+  if(o.sel)touched()
   if(o.coach){foldPanel(false);guide.start()}
  }
  await mount()

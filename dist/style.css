@@ -1193,6 +1193,7 @@ main.full[data-strip=art] #panel #allArts{flex:none}
  main:not(.full) #paint #surface{margin-top:3px}
  main:not(.full) #paint .seg{padding-block:1px}
  main:not(.full) #stage:has(#coach:not([hidden])){flex-basis:44dvh;min-height:0}
+ main:not(.full):has(#studio:not([hidden])) #stage:has(#coach:not([hidden])){flex-basis:51dvh}
 }
 @media(max-width:940px){
  main:not(.full) #fingers{min-width:0;overflow-x:auto}
@@ -1211,4 +1212,12 @@ main.full[data-strip=art] #panel #allArts{flex:none}
  main.full #panel{grid-column:2;grid-row:2}
  main.full[data-strip=draw] #drawSummary{flex-wrap:wrap}
  main #stage #actionRow #panelToggle{line-height:1.15}
+}
+
+@media(max-width:599px) and (min-height:601px) and (max-height:730px){
+ main:not(.full):has(#paint:not([hidden])) #stage:not(.zoomRoom):has(#viewbar button:nth-child(5).on){flex-basis:clamp(292px,calc(100dvh - 374px),50dvh)}
+}
+@media(max-width:800px),(max-height:540px){
+ main:not(.full) #paint #surface{min-width:0;overflow-x:auto;scrollbar-width:none}
+ main:not(.full) #paint #surface button{padding-inline:4px}
 }

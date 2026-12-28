@@ -72,6 +72,8 @@ try{
   for(const k of [3,6]){
    await tab(k);await page.waitForTimeout(100);await geometry(w+'x'+h+' tab'+k)
   }
+  await tap('#panelToggle');await page.waitForTimeout(220);await geometry(w+'x'+h+' wide parts')
+  await tap('#panelToggle')
   const fits=await page.evaluate(()=>{
    const b=document.querySelector('#workTitle').getBoundingClientRect(),t=document.querySelector('.titleRow span').getBoundingClientRect(),s=document.querySelector('#saved')
    return t.width>0&&t.right<=b.right+.1&&t.top>=0&&s.clientWidth>=s.scrollWidth-1
@@ -88,7 +90,7 @@ try{
  assert.equal(await at('#workNameInput').inputValue(),name)
  await tap('#closeWork')
 
- await tab(2);await tap('#lr button:first-child');await tap('#fingers button:nth-child(2)')
+ await tab(2);await tap('#lr button:first-child');await at('#fingers').getByText('人差し指',{exact:true}).tap()
  await tap('#editScope');await tap('#selectBoth button:nth-child(2)');await tap('#useGroup')
  await at('#nailPicker').waitFor({state:'hidden'})
  await tab(3)

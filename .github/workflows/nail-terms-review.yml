@@ -18,7 +18,7 @@ jobs:
       - env:
           FILM: ${{matrix.film}}
         run: |
-          pip -q install pillow imageio-ffmpeg numpy
+          pip -q install pillow imageio-ffmpeg numpy opencv-python-headless
           python - <<'PY'
           import imageio_ffmpeg as ff,base64,io,os
           from PIL import Image,ImageDraw
@@ -28,16 +28,42 @@ jobs:
           print(next(it))
           def put(im,name):
            b=io.BytesIO();im.save(b,format='JPEG',quality=88);print('SHOT',name,base64.b64encode(b.getvalue()).decode())
-          ref=None
-          for i,frame in enumerate(it):
-           if film=='guide' and not 90<=i<=185:continue
-           if film=='technique' and not (63<=i<=235 or 646<=i<=870 or 935<=i<=1190 or 1690<=i<=2030 or 2350<=i<=2455 or 2710<=i<=2870): continue
-           img=Image.frombytes('RGB',(360,756),frame)
-           if i in [104,148,663,675,694,711,742,804,956,970,1005,1150,1727,1740,1930,2398,2740,2754,2849]:put(img,str(i))
-           a=np.asarray(img.convert('L'),np.int16)
-           cells=[a[612:647,210:],a[540:552,50:200],a[555:569,50:235],a[635:670,62:250],a[20:50,65:210],a[658:690,0:360],a[575:616,200:]]
-           delta=[round(100*np.mean(np.abs(c-r)>36),1) for c,r in zip(cells,ref)] if ref is not None else [100]
-           if max(delta)>4 or i in [100,101,102,103,104]:
-            print('D',i,delta);ref=cells
+          import cv2
+          cv2.setNumThreads(1)
+          labels=[(104,219,615,271,644,'斜めカット'),(663,94,654,140,684,'フレンチ'),(956,20,654,70,685,'二色の花柄'),(1005,98,623,204,640,'二色の花柄'),(2754,90,642,182,660,'フレンチ'),(2754,95,534,174,550,'フレンチ'),(711,58,554,211,573,'マグネットジェルを塗る'),(1727,68,27,139,49,'ミラーパウダー')]
+          refs={}
+          for fi in ['guide','technique']:
+           reader=ff.read_frames('dist/'+fi+'.mp4',output_params=['-s','360x756'])
+           next(reader)
+           for n,b in enumerate(reader):
+            for k,(r,x,y,X,Y,t) in enumerate(labels):
+             if n==r and (fi=='guide')==(k==0):refs[k]=cv2.cvtColor(np.frombuffer(b,np.uint8).reshape(756,360,3),cv2.COLOR_RGB2GRAY)[y:Y,x:X].copy()
+            if n>=(104 if fi=='guide' else 2754):break
+           reader.close()
+          def find(a):
+           hits=[]
+           for k,(r,x,y,X,Y,t) in enumerate(labels):
+            if k and film=='guide':continue
+            if k==0:xa,ya,u,v=200,611,360,650
+            elif k==7:xa,ya,u,v=65,20,150,52
+            elif k in [1,2]:xa,ya,u,v=14,652,345,690
+            elif k in [5,6]:xa,ya,u,v=52,523,240,594
+            else:xa,ya,u,v=85,580,230,698
+            box=a[ya:v,xa:u]
+            if not k:box=np.pad(box,((0,0),(0,40)),constant_values=252)
+            _,q,_,(dx,dy)=cv2.minMaxLoc(cv2.matchTemplate(box,refs[k],cv2.TM_CCOEFF_NORMED))
+            if q>0.51:hits.append([k,xa+dx,ya+dy,round(q,2)])
+           return hits
+          prev={}
+          seen=set()
+          for i,b in enumerate(it):
+           img=Image.frombytes('RGB',(360,756),b)
+           hits=find(np.asarray(img.convert("L")))
+           for k,x,y,q in hits:
+            if prev.get(k)!=(x,y):print("BEGIN",i,k,x,y,q);prev[k]=(x,y)
+           for k in list(prev):
+            if not any(z[0]==k for z in hits):print('END',i,k);del prev[k]
+           if (film=='guide' and 99<=i<=105) or (film=='technique' and (i in [100,2398,2404] or (940<=i<1240 or 2730<=i<2900) and any(k in (3,4) and (k,y) not in seen for k,x,y,q in hits))):
+            put(img.crop((0,520,360,699)),i);seen.update((k,y) for k,x,y,q in hits)
           
           PY

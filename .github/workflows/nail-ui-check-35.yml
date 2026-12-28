@@ -34,7 +34,7 @@ jobs:
           await page.route('http://localhost/**',r=>r.fulfill({path:'dist/'+(new URL(r.request().url()).pathname.slice(1)||'index.html')}))
           await page.goto('http://localhost/',{waitUntil:'domcontentloaded'})
           await page.tap('#startNew');await page.waitForSelector('main[aria-busy=false] #fingers .on')
-          for (const [width,height] of [[402,874],[320,568],[568,320],[874,402]]){
+          for (const [width,height] of [[402,874],[320,568],[568,320],[874,402],[402,710]]){
            await page.setViewportSize({width,height})
            for(const tab of [3,6]){
            await page.tap('#tabs button:nth-child('+tab+')')

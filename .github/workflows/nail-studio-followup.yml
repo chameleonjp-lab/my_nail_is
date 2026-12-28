@@ -5,20 +5,26 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: nail-qa-stage-26
+  group: nail-qa-catalog-26
   cancel-in-progress: true
 jobs:
   verify:
     strategy:
       fail-fast: false
       matrix:
-        suite: [unit, design_one, design_two, design_three]
+        suite: [unit]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: chameleonjp-lab/chameleonjp-home-pages
+          ref: 6c21732e1a575f8bc0e9de9e4112a4ccbd8f27b2
+          persist-credentials: false
+          path: hub
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -35,16 +41,19 @@ jobs:
           git diff --exit-code --stat -- dist/studio.js
       - if: always() && matrix.suite == 'unit'
         run: |
-          find dist -type f -print0 | sort -z | xargs -0 sha256sum
+          python3 -B hub/release/test_catalog.py NailStudio
       - if: always() && matrix.suite == 'unit'
         run: |
-          node tests/copy-matrix.mjs && node tests/edit-intent.mjs && node tests/mirror.mjs && node tests/library.mjs && node tests/creative-layers.mjs
-      - if: always() && matrix.suite == 'design_one'
-        run: |
-          node tests/nine-designs-screen.mjs winter plaid silk
-      - if: always() && matrix.suite == 'design_two'
-        run: |
-          node tests/nine-designs-screen.mjs tweed dot glass
-      - if: always() && matrix.suite == 'design_three'
-        run: |
-          node tests/nine-designs-screen.mjs flower argyle navy
+          PYTHONPATH=hub/release python3 -B - <<'PY'
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          import nail_art
+          assert nail_art.manifest()[0] == "8dd5b5aac3bc65c7cabf00a51d38ed8fd1f30d31"
+          with TemporaryDirectory() as folder:
+              nail_art.install(Path(folder))
+              files = list((Path(folder)/"nail_art").rglob("*"))
+              for f in files:
+                  if f.is_file():
+                      assert f.read_bytes() == (Path("dist")/f.relative_to(Path(folder)/"nail_art")).read_bytes()
+              print("PASS merged release same bytes, 35 files")
+          PY

@@ -114,7 +114,7 @@
 <div class="line" id="magHeight"><label for="gap">距離</label><input type="range" id="gap" min="0" max="15" step="0.5" value="2"><output id="gapVal"></output></div>
 <div class="line" id="airGap"><label for="sprayGap">吹付距離</label><input type="range" id="sprayGap" min="10" max="100" step="1" value="50"><output id="sprayGapVal"></output></div>
 <div class="line" id="orient"><label for="axis">向き</label><input type="range" id="axis" min="-180" max="180" step="1" value="-28"><output id="axisVal"></output></div>
-<div class="artTop" id="freeActions"><button id="magAll">全面に磁性ジェル</button><button id="unmask">型を外す</button><button id="setGel" class="primary">硬化</button></div>
+<div class="artTop" id="freeActions"><button id="magAll">全面にマグネットジェル</button><button id="unmask">型を外す</button><button id="setGel" class="primary">硬化</button></div>
 <div class="line"><label for="lamp">光の向き</label><input type="range" id="lamp" min="-180" max="180" value="0"><button id="strobe" aria-pressed="false">撮影光</button></div></div></div>
 <div id="jewels" hidden>
 <div id="jTypes" class="row"></div>
@@ -157,7 +157,7 @@
 <div class="line" id="jLineRow"><select id="jLine" aria-label="並べ方"></select><select id="jGap" aria-label="すき間"><option value=".985">すき間なし</option><option value="1.15">少しあける</option><option value="1.6">広くあける</option></select><button id="jRow">まとめて並べる</button></div>
 <div class="line" id="jClearRow"><button id="jClear">全部外す</button></div>
 <p>爪の上の薄いパーツは見本です。サイズ・回転・色を決めてから置けます。置いたパーツは、押したまま動かせます。何もない所を押すと、次の見本に戻ります。</p>
-<p>カット石・スクエア・しずく・オーバルは、透け方と反射を変えられます。飾りを選んで「上に置く」を押すと、中心からの距離と角度を選べます。「縁に12個」でフレームにまとめて飾れます。</p>
+<p>ラインストーン・スクエア・しずく・オーバルは、透け方と反射を変えられます。飾りを選んで「上に置く」を押すと、中心からの距離と角度を選べます。「縁に12個」でフレームにまとめて飾れます。</p>
 </div>
 <div id="paintKit">
 <div id="inkRow"><div id="inks" aria-label="筆の色"></div><button id="ink"><span></span>色を作る</button><button id="pick" aria-pressed="false" aria-label="爪の上の色を使う">爪から色</button></div>
@@ -205,10 +205,10 @@
 <p class="small" role="status" id="fitWarning"></p></div></section>
 <div id="wear" class="seg" aria-label="土台"><button>自爪</button><button class="on">付け爪</button></div>
 <p id="naturalNote" class="small">自爪のままでも、色・描く・アート・シール・パーツ・仕上げで飾れます。形や長さを変えるときは「付け爪」を選びます。</p>
-<section id="config"><div class="line"><h2>爪の形（カットスタイル）</h2><output id="desc"></output></div><div id="shapeTabs" class="seg" aria-label="形のグループ"><button>基本の形</button><button>派生形・立体形</button></div><div id="shapes" class="row"></div><p id="formNote" class="small"></p>
+<section id="config"><div class="line"><h2>爪の形</h2><output id="desc"></output></div><div id="shapeTabs" class="seg" aria-label="カットスタイルの分類"><button>基本の形</button><button>応用形・立体形</button></div><div id="shapes" class="row"></div><p id="formNote" class="small"></p>
 <div class="line space"><label for="len">延長する長さ</label><input type="range" id="len" min="3" max="40" step="0.5" value="7"><output id="mm"></output></div><div id="lengthChoices"><button>7 mm</button><button>15 mm</button><button>25 mm</button><button>40 mm</button></div><p id="totalLength"></p>
 <div class="line"><label for="rise">厚みの高さ</label><input type="range" id="rise" min="0" max="60" step="5" value="0"><output id="riseOut"></output></div>
-<div class="line"><label for="curve">先端のカーブ</label><input type="range" id="curve" min="0" max="70" step="5" value="0"><output id="curveOut"></output></div><button id="goFile" class="link">先端をヤスリで自分の形に整える</button></section>
+<div class="line"><label for="curve">先端のカーブ（Cカーブ）</label><input type="range" id="curve" min="0" max="70" step="5" value="0"><output id="curveOut"></output></div><button id="goFile" class="link">先端をヤスリで自分の形に整える</button></section>
 <section id="paint"><div class="line"><h2>ベースの色</h2><output id="cname"></output></div><div id="colorRow"><div id="colors" class="row"></div><button id="mixBase">写真・調色<span>・色見本</span></button></div>
 <h2>模様</h2><div id="finishes" class="seg"><button>単色</button><button>フレンチ</button><button>グラデ</button><button>花柄</button><button>斜めフレンチ</button><button>ハーフムーン</button><button>縦グラデ</button><button>チーク</button></div>
 <div class="line" id="secondRow" hidden><label for="second" id="secondLabel">模様の色</label><input type="color" id="second"><button id="chooseSecond">色見本</button></div>

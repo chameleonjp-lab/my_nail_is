@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {fileURLToPath} from 'node:url'
+import {collections} from '../src/collections.js'
 const pw=createRequire(import.meta.url)('playwright')
 const dir=fileURLToPath(new URL('../dist/',import.meta.url))
 const chromium=process.argv.includes('--chromium')
@@ -36,7 +37,7 @@ try{
   })
   await settled()
   await p.locator('#setPhoto img').evaluate(im=>im.decode())
-  assert.equal(await p.locator('#setTitle').innerText(),'青緑のクリアフレンチ')
+  assert.equal(await p.locator('#setTitle').innerText(),collections.find(c=>c.key==='glass').name)
   if(j<2){
    await tap('#setClose')
    await p.waitForFunction(()=>!document.querySelector('#setPhoto img'))

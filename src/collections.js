@@ -51,10 +51,10 @@ function wreath(){
 }
 // i is the finger. Step 0 is the base, 1 adds the surface, 2 the final details.
 export const collections=[
- {key:'winter',name:'雪夜のリース',shape:3,length:6,focus:3,stages:[
+ {key:'winter',name:'クリスマスネイル（ツリー・リース）',shape:3,length:6,focus:3,stages:[
    'オーバルを6 mm延長。親指と薬指は淡いアイボリー、残りの3本は深い赤にします。',
-   '赤い3本に中央の光だまりを作り、直径0.12 mmの赤と淡い金のラメを重ねます。親指に「金糸のツリー」を貼ります。',
-   '親指は星の下に石とパールを4段に。薬指の金のフレームには石など12粒とリボンを固定します。人差し指と小指に雪を添えます。'],
+   '赤い3本は磁石で中央に光を集め、直径0.12 mmの赤と淡い金のラメを重ねます。親指にゴールドのツリーのシールを貼ります。',
+   '親指は星の下にラインストーン、パール、スタッズを4段に並べます。薬指のゴールドのフレームに12粒のパーツとリボンを固定します。人差し指と小指に雪を添えます。'],
   nail(i,step){
    const cream=i===0||i===3,s={hex:cream?'#faf0dc':'#951a31'}
    if(!step)return s
@@ -66,7 +66,7 @@ export const collections=[
    if(step===2&&cream)s.parts=i===0?tree():wreath()
    return s
   }},
- {key:'plaid',name:'琥珀のチェック',shape:5,length:10,focus:2,stages:[
+ {key:'plaid',name:'チェックネイル（ボルドー）',shape:5,length:10,focus:2,stages:[
    'アーモンドを10 mm延長。赤茶と深いワイン色を交互に塗ります。',
    '斜めに磁石を動かして光を集めます。光を細長く残し、赤い微粒子を散らします。',
    '「色」のチェックで縦横の線を黒に。太線の間に細線を残し、「反射の上に柄を重ねる」をオンにします。'],
@@ -76,10 +76,10 @@ export const collections=[
    if(step===2)s.weave=check('plaid',axis('#0b0510',12,60,39+i*4),axis('#0e0711',11,60,43-i*5),100)
    return s
   }},
- {key:'silk',name:'薄絹のリボン',shape:5,length:10,focus:3,stages:[
+ {key:'silk',name:'リボンネイル（シアーピンク）',shape:5,length:10,focus:3,stages:[
    'アーモンドにシアーのローズピンクを塗ります。',
-   '淡いピンクの磁性ジェルを重ね、光を縦長に寄せます。細かな銀のラメは弱めにします。',
-   '親指と薬指に「シール」から「透けるリボン」を重ね、中央にカット石を置きます。中指は大小の石を散らします。'],
+   '淡いピンクのマグネットジェルを重ね、光を縦長に寄せます。細かな銀のラメは弱めにします。',
+   '親指と薬指に半透明のリボンのシールを貼り、中央にラインストーンを置きます。中指には大小のラインストーンを散らします。'],
   nail(i,step){
    const s={hex:'#ba7e8a',sheer:1}
    if(step)s.layer=dust(light('#f8cad0',78-i*3,.75,1.85,'line',228+i*12,448),38+i,'#e3bcc0',silver,.09,1340,.17,.4)
@@ -90,7 +90,7 @@ export const collections=[
    if(step===2&&i===2)s.parts=[ice(.32,.32,.8),ice(.71,.56,1.1),ice(.36,.79,1.3)]
    return s
   }},
- {key:'tweed',name:'ローズツイード',shape:1,length:3,focus:2,stages:[
+ {key:'tweed',name:'ツイードネイル（ピンク・ベージュ）',shape:1,length:3,focus:2,stages:[
    'スクエアオフに整え、中指に淡いローズ、ほかの4本は砂色を塗ります。',
    'シャンパン色と銀のラメを混ぜ、先端に向かって密度を高くします。',
    '中指だけツイードに。縦は赤茶、横は生成り、細い金糸を間に入れます。交差する糸の太さと傾きは別々に調整できます。'],
@@ -100,7 +100,7 @@ export const collections=[
    if(step===2&&i===2)s.weave={...check('tweed',axis('#813337',5.6,20,16,3),axis('#fff9ea',5,17,60,1)),threads:true,accent:'#e6bd76',shine:72}
    return s
   }},
- {key:'dot',name:'赤と白の水玉フレンチ',shape:3,length:7,focus:2,stages:[
+ {key:'dot',name:'ドットフレンチ（赤・白）',shape:3,length:7,focus:2,stages:[
    'オーバルを7 mm延長し、透ける桜色の下地を作ります。',
    '「色」のフレンチで中指の先端は白、ほかは赤。両端が深くなるようカーブを付けます。',
    '先端だけに白と黒の水玉を2列ずつ入れます。中指の境界に小さな赤いリボンを飾ります。'],
@@ -111,20 +111,20 @@ export const collections=[
    if(step===2&&i===2)s.parts=[gem(12,'#cb1122',.68,.17,3.2,18)]
    return s
   }},
- {key:'glass',name:'青緑のクリアフレンチ',shape:2,length:4,focus:1,stages:[
+ {key:'glass',name:'クリアフレンチ（ブルーグリーン）',shape:2,length:4,focus:1,stages:[
    'ラウンドの5本に、深い青緑を塗ります。',
    '青みのある淡い緑の光を斜めに入れます。爪ごとに光の向きを少し変えます。',
-   '「透明な先端」で色の残りを0%にし、「筆とアート」は根元側に限定します。先端に磁性ジェルが残らず、背景が透けます。'],
+   '「透明な先端」で色の残りを0%にし、「筆とアート」は根元側に限定します。先端にマグネットジェルが残らず、背景が透けます。'],
   nail(i,step){
    const s={hex:'#47635c'}
    if(step)s.layer=light('#9dd4bf',54+i*4,.97,1.62,'arc')
    if(step===2)s.band={...defaultBand(),fill:'clear',depth:11,bow:5,rounding:-47,opacity:0,ink:'body'}
    return s
   }},
- {key:'flower',name:'ワインと白い八重花',shape:0,length:5,focus:3,stages:[
+ {key:'flower',name:'3Dフラワー（ボルドー）',shape:0,length:5,focus:3,stages:[
    '親指と薬指をクリーム色、ほかをワイン色に。先端はスクエアにします。',
    '人差し指と中指に「多色ぼかし」を使い、根元へ向けて赤紫を明るくします。',
-   '薬指に高精細の八重花を置きます。外側の花びらを透かし、内側を濃くします。親指と中指に小さな金のスタッズを散らします。'],
+   '薬指に白い3Dフラワーを置きます。外側の花びらを透かし、内側を濃くします。親指と中指に小さな金のスタッズを散らします。'],
   nail(i,step){
    const s={hex:[0,3].includes(i)?'#f3e4c7':'#340c1e',reflection:2}
    if(step&&[1,2].includes(i))s.gradient={angle:0,flow:null,stops:['#3d0b1b','#711e38',i===1?'#bf8293':'#943454'].map((color,k)=>({color,at:[8,53,95][k],width:6,opacity:100}))}
@@ -136,10 +136,10 @@ export const collections=[
    if(step===2&&[0,2].includes(i))s.parts=Array.from({length:8},(_,j)=>stud(.23+(j%3)*.24+(j%2)*.04,.2+Math.floor(j/3)*.29+(j%2)*.07,.6))
    return s
   }},
- {key:'argyle',name:'からし色とオリーブの菱形',shape:3,length:4,focus:1,stages:[
+ {key:'argyle',name:'アーガイル柄（マスタード・オリーブ）',shape:3,length:4,focus:1,stages:[
    '黄、白、銀、黄、緑の順に地色を塗ります。',
    '中指は銀のラメを多めに。人差し指は縦横ともに45度傾けた金の格子を作ります。',
-   '格子の左右の区画を黄と緑に塗り分けます。薬指には中央にカット石、その両側に金の粒を並べます。'],
+   '格子の左右の区画を黄と緑に塗り分けます。薬指には中央にラインストーン、その両側にゴールドのスタッズを並べます。'],
   nail(i,step){
    const s={hex:['#f3b51b','#fffbec','#c9c4b9','#f3b51b','#4c552c'][i],reflection:i===0||i===3?2:1}
    if(step&&i===2)s.layer=dust(null,109,silver,'#fffcea',.18,2900,.35,.79)
@@ -150,10 +150,10 @@ export const collections=[
    if(step===2&&i===3)s.parts=[stud(.33,.51,.8),ice(.5,.51,1.2),stud(.67,.51,.8)]
    return s
   }},
- {key:'navy',name:'紺と銀の幅広チップ',shape:1,length:3,focus:0,loose:true,stages:[
+ {key:'navy',name:'幅広チップ（ネイビー・シルバー）',shape:1,length:3,focus:0,loose:true,stages:[
    '「爪だけで調整」の幅広の5枚を使います。親指を銀、2枚目と4枚目を紺、残りをベージュに。',
    '親指に細かい銀のラメを重ねます。紺の2枚は根元側にラメを集めます。',
-   '親指は紺の太線でチェックを作り、金糸を重ねます。3枚目に金の曲線と小粒の石を添えます。'],
+   '親指は紺の太線でチェックを作り、金糸を重ねます。3枚目にゴールドの曲線と小粒のラインストーンを添えます。'],
   nail(i,step){
    const s={hex:['#c8c3c4','#020420','#e3c0b1','#020420','#e3c0b1'][i],tipSize:wideTip(i),reflection:i===1||i===3?0:1}
    if(step&&[0,1,3].includes(i))s.layer=dust(null,312+i,silver,'#fafafa',.18,i?640:2700,.46,.85,i?'root':'even',i?.25:1)

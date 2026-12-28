@@ -920,3 +920,7 @@ body:not([data-page=make]) #directRescue{display:none!important}
 /* Keep panel dimensions stable until the first colour is actually editable. */
 main[aria-busy="true"] > :not(#stage),main[aria-busy="true"] #stage > :not(#load){visibility:hidden}
 main[aria-busy="true"] #load{z-index:12;pointer-events:auto}
+#config #desc{max-width:68%;white-space:normal;overflow-wrap:anywhere;text-align:right}
+#shapeTabs:has(button:nth-child(2).on) + #shapes{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(min-width:600px){#shapeTabs:has(button:nth-child(2).on) + #shapes{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.filmExample{max-width:100%;overflow-wrap:anywhere;white-space:normal}

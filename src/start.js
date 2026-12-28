@@ -2941,5 +2941,5 @@ click('filters',i=>{
  if(head)$('book').scrollTop+=head.getBoundingClientRect().top-document.querySelector('.btop').getBoundingClientRect().bottom-6
  else{$('search').value='';find()}
 });
-$('openbook').onclick=async()=>{$('book').showModal();if(!book){try{book=await fetch('./book.json').then(r=>r.json());find()}catch{$('items').textContent='資料を読み込めませんでした。'}}}
+$('openbook').onclick=async()=>{$('book').showModal();if(!book){try{book=await fetch('./book.json?v=27').then(r=>r.json());find()}catch{$('items').textContent='資料を読み込めませんでした。'}}}
 $('close').onclick=()=>$('book').close()

@@ -128,24 +128,26 @@ export function polish(mesh,finish){
 // Diffuse contact shadow. Blur the existing footprint, including the hole
 // in a frame. Keep the small mask shared across sizes and colours.
 const masks=new Map()
+const maskScale=p=>42*Math.min(1,120/(p.form3d?.width??100))
 function mask(part,plans){
- const {kind,relief}=part,key=kind===21&&relief.body?'body':kind
- if(masks.has(key))return masks.get(key)
+ const {kind,relief}=part,key=kind===21&&relief?.body?'body':kind
+ const altered=!!part.form3d
+ if(!altered&&masks.has(key))return masks.get(key)
  // The round working area for editing relief strokes would cast an opaque
  // disc. Use small footprints under the actual folds and petals instead.
- if(kind===18)plans=Array.from({length:5},(_,i)=>{
+ if(!altered&&kind===18)plans=Array.from({length:5},(_,i)=>{
   const a=Math.PI/2+i*2*Math.PI/5
   return {edge:oval(.265*Math.cos(a),.265*Math.sin(a),.209,.151,a)}
  })
- if(kind===19)plans=[-1,1].flatMap(side=>[
+ if(!altered&&kind===19)plans=[-1,1].flatMap(side=>[
   {edge:oval(side*.214,.11,.224,.119,side*.28)},
   {edge:oval(side*.131,-.235,.18,.062,-side*.83)}
  ])
- if(kind===20)plans=[{edge:oval(0,0,.138,.455)},...[-1,1].map(s=>({edge:oval(s*.237,0,.067,.445)}))]
- if(kind===21)plans=relief.body?[{edge:oval(-.205,.065,.23,.235)},{edge:oval(.105,0,.357,.24)}]:[{edge:oval(0,0,.384,.389)}]
- const side=64,alpha=new Float32Array(side*side),tmp=alpha.slice()
+ if(!altered&&kind===20)plans=[{edge:oval(0,0,.138,.455)},...[-1,1].map(s=>({edge:oval(s*.237,0,.067,.445)}))]
+ if(!altered&&kind===21)plans=relief.body?[{edge:oval(-.205,.065,.23,.235)},{edge:oval(.105,0,.357,.24)}]:[{edge:oval(0,0,.384,.389)}]
+ const scale=maskScale(part),side=64,alpha=new Float32Array(side*side),tmp=alpha.slice()
  for(let y=0;y<side;y++)for(let x=0;x<side;x++){
-  const p=[(x-31.5)/42,(y-31.5)/42]
+  const p=[(x-31.5)/scale,(y-31.5)/scale]
   if(plans.some(o=>holds(o.edge,p)&&!(o.hole&&holds(o.hole,p)))&&(kind!==1||Math.hypot(...p)>.165))alpha[y*side+x]=1
  }
  const blur=(src,dst,d)=>{
@@ -163,7 +165,8 @@ function mask(part,plans){
  }
  const map=new T.DataTexture(data,side,side)
  map.magFilter=map.minFilter=T.LinearFilter;map.needsUpdate=true
- masks.set(key,map);return map
+ if(!altered)masks.set(key,map)
+ return map
 }
 
 // A single bounds table per nail keeps the work of placing a row small.
@@ -196,11 +199,11 @@ export function shade(item,geometry,part,plans){
  const p=new T.Vector3(),dir=new T.Vector3()
  const {position,normal}=geometry.attributes,index=geometry.index.array
  const vertices=[],uv=[],faces=[],used=new Map()
- const radius=1.1*item.scale.x
+ const scale=maskScale(part),radius=1.1*item.scale.x*42/scale
  function vertex(k){
   if(used.has(k))return used.get(k)
   p.fromBufferAttribute(position,k).addScaledVector(dir.fromBufferAttribute(normal,k),.000008).applyMatrix4(inv)
-  uv.push(.5+p.x*42/64,.5+p.y*42/64)
+  uv.push(.5+p.x*scale/64,.5+p.y*scale/64)
   p.applyMatrix4(local);vertices.push(p.x,p.y,p.z)
   const i=vertices.length/3-1;used.set(k,i);return i
  }
@@ -224,12 +227,14 @@ export function shade(item,geometry,part,plans){
   for(let k=0;k<10;k++)transmitted+=(k<5?2:1)*T.MathUtils.clamp(part.relief[k]?.sheer??part.relief.sheer??24,0,75)
   opacity=1-.62*transmitted/1500
  }
+ if(part.form3d)opacity*=.22+.78*(part.form3d.opacity??100)/100
  const previous=parent.children.find(m=>m.material?.userData.contact)
  if(previous){
   previous.geometry.dispose();previous.geometry=g;previous.material.opacity=opacity
   return
  }
  const material=new T.MeshBasicMaterial({map:mask(part,plans),color:0x260915,transparent:true,depthWrite:false,opacity})
+ if(part.form3d)material.addEventListener('dispose',()=>material.map.dispose())
  material.userData.contact=true
  const shadow=new T.Mesh(g,material)
  shadow.raycast=()=>{};shadow.userData.moving=true;shadow.renderOrder=part.kind>=18?.9:2.9

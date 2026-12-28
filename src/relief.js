@@ -3,6 +3,7 @@
 import * as T from 'three'
 import {oval} from './outline.mjs'
 import {FACE_COUNT} from './contact.mjs'
+import {bloom,tie,animalModel} from './shape-relief.js'
 import {fineRelief} from './fine-relief.js'
 
 const pi=Math.PI,tau=2*pi,{sin,cos}=Math
@@ -82,8 +83,10 @@ export function reliefObject(part){
   m.position.set(x,y,z);m.scale.set(w,h,d)
   return m
  }
- const fine=part.kind<22&&part.relief?.fine
- if(fine)fineRelief(part,{mesh,dome,get,thread,sweep,series})
+ const custom=part.form3d&&({18:bloom,19:tie,21:animalModel})[part.kind]
+ const fine=!!custom||part.kind<22&&part.relief?.fine
+ if(custom)custom(part,{mesh,dome,get,thread,sweep,series})
+ else if(fine)fineRelief(part,{mesh,dome,get,thread,sweep,series})
  if(!fine&&part.kind===18){
   for(let i=0;i<10;i++){
    const inner=i>=5,angle=pi/2-tau*(i+(inner?.5:0))/5,{base,bend}=get(i)
@@ -257,4 +260,22 @@ export function fitThreads(item,nail){
   }
   p.needsUpdate=true;g.computeVertexNormals();g.boundingBox=g.boundingSphere=null
  }
+}
+
+export function fitPad(item,nail){
+ const g=item.children.at(-1)?.geometry,points=g?.attributes.position
+ if(!g?.userData.bondCount)return
+ item.updateMatrix()
+ const height=surfaceDepth([{geometry:nail,matrixWorld:item.matrix.clone().invert()}])
+ if(!rest.has(g))rest.set(g,points.array.slice())
+ const start=rest.get(g)
+ for(let i=0;i<g.userData.bondCount;i++){
+  const x=start[3*i],y=start[3*i+1]
+  let z=height(x,y),scale=1
+  // Only the bottom ring narrows at an unsupported edge.
+  while(z==null&&scale>.04){scale-=.04;z=height(scale*x,scale*y)}
+  points.setXYZ(i,x*scale,y*scale,z??0)
+ }
+ points.needsUpdate=true
+ g.computeVertexNormals();g.boundingBox=g.boundingSphere=null
 }

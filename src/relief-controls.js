@@ -15,7 +15,10 @@ export function reliefEditor($,replace,note){
   if(part)replace({relief:{...part.relief,...change}})
  }
  fine.onchange=()=>setShape({fine:fine.checked})
- body.onchange=()=>setShape({body:body.checked})
+ body.onchange=()=>{
+  if(part?.form3d)replace({form3d:{...part.form3d,pose:body.checked?'side':'head'}})
+  else setShape({body:body.checked})
+ }
  $('reliefHorns').onchange=e=>setShape({horns:e.target.checked})
  $('reliefHornColor').onchange=e=>setShape({hornColor:e.target.value})
  for(const key of ['hornSize','sheer','petal']){
@@ -68,9 +71,10 @@ export function reliefEditor($,replace,note){
   const item=detail(part,index),line=index>=count
   const shape=part.relief??{}
   $('reliefDetail').hidden=kind===4
-  fine.checked=!!shape.fine
+  fine.disabled=!!part.form3d
+  fine.checked=!!shape.fine||fine.disabled
   $('reliefRam').hidden=full.hidden=kind!==3||!fine.checked
-  body.checked=!!shape.body
+  body.checked=part.form3d?.pose?part.form3d.pose!=='head':!!shape.body
   $('reliefHorns').checked=!!shape.horns
   $('reliefHornColor').value=shape.hornColor??'#c9905c'
   range('reliefHornSize',kind===3&&fine.checked&&shape.horns,shape.hornSize??50)

@@ -1,3 +1,4 @@
+import {clipCurves} from './curves.mjs'
 export {newGradient,paintGradient} from './colour-flow.mjs'
 import {drawWeave} from './weave.mjs'
 import {surface} from './forms.mjs'
@@ -96,9 +97,9 @@ export function foundation(c,b){
  }else c.fillStyle=b.color
  c.fillRect(0,0,c.canvas.width,c.canvas.height);c.restore()
 }
-export function placeInk(c,s,layer){
+export function placeInk(c,s,layer,aspect=1/1.75){
  if(!layer)return
- c.save();crop(c,s.band,s.band?.ink);c.drawImage(layer,0,0);c.restore()
+ c.save();clipCurves(c,s.curves,aspect,'ink');crop(c,s.band,s.band?.ink);c.drawImage(layer,0,0);c.restore()
 }
 // The line is specified in nail-width units, including on steep sections of
 // a wave. Work in the same physical frame as the weave, not texture pixels.
@@ -181,7 +182,7 @@ export function ornaments(c,s,aspect,spec){
  if(!(aspect>0))aspect=c.canvas.width/c.canvas.height
  const {band:b,weave}=s
  if(weave){
-  c.save();crop(c,b,weave.zone);drawWeave(c,weave,aspect);c.restore()
+  c.save();clipCurves(c,s.curves,aspect,'weave');crop(c,b,weave.zone);drawWeave(c,weave,aspect);c.restore()
  }
  if(b?.lineWidth>0&&(!b.curve||b.metal))rim(c,b,aspect)
  else if(b?.curve&&b.lineWidth>0){
@@ -209,10 +210,10 @@ export function ornaments(c,s,aspect,spec){
  }
  c.restore()
 }
-export function cutout(hole,b){
- if(!hole||!b||b.ink==='all')return hole
+export function cutout(hole,b,curves,aspect){
+ if(!hole||(!b||b.ink==='all')&&!curves?.length)return hole
  const a=document.createElement('canvas');a.width=hole.width;a.height=hole.height
- placeInk(a.getContext('2d'),{band:b},hole);return a
+ placeInk(a.getContext('2d'),{band:b,curves},hole,aspect);return a
 }
 // Mask reflections at display time, leaving the saved magnet and powder maps intact.
 const masks=new WeakMap()

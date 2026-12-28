@@ -1,3 +1,5 @@
+import {reflectCurves} from './curves.mjs'
+import {mirrorMaterials} from './material-layers.mjs'
 // Reflect an editable nail in its local U axis. All distances along the
 // nail, dimensions, mount indices, pigment seeds and brush samples survive.
 // Selection and fitting belong to the caller, never to the source nail.
@@ -30,6 +32,8 @@ function reflectWeave(w){
  // The even cell shift keeps the parity of an alternating grid.
  invert(w.x,'angle');invert(w.y,'angle')
  if(w.x)w.x.offset=100-(w.x.offset??0)
+ if(w.x?.strands)w.x.strands=Object.fromEntries(Object.entries(w.x.strands).map(([k,t])=>[-Number(k)-1,t]))
+ if(w.y?.strands)for(const t of Object.values(w.y.strands))t.center=100-t.center
  if(w.cells?.marks)w.cells.marks=Object.fromEntries(Object.entries(w.cells.marks).map(([key,v])=>{
   const [i,j]=key.split(':')
   return [(-Number(i)-2)+':'+j,v]
@@ -39,6 +43,8 @@ function reflectionOfPart(part){
  if(Number.isFinite(part.u))part.u=1-part.u
  invert(part,'angle');invert(part.mountAt,'angle')
  if(part.lattice)part.lattice.x=-part.lattice.x-1
+ // Edited forms mirror their complete meshes, including the relief strokes.
+ if(part.form3d){toggle(part.form3d,'mirror');return}
  const kind=part.kind
  if(kind===19||kind===20){
   const r=part.relief??={},k=kind===19?2:0
@@ -132,6 +138,8 @@ export function flipDesign(source){
  }
  function face(s){
   if(!s)return
+  if(s.curves)s.curves=reflectCurves(s.curves)
+  if(s.materials)s.materials=mirrorMaterials(s.materials)
   if(s.art)toggle(s,'patternFlip')
   if(s.file)s.file.reverse()
   if(s.pinch)swap(s.pinch,'left','right')

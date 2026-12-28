@@ -1,5 +1,13 @@
 // Positions are normalized to the nail. Motions use mm, with one anchor
 // per setting and stable child indexes, so a ring moves as one object.
+function reflect(p){
+ p.angle=-(p.angle||0)
+ if(p.form3d){
+  p.form3d={...p.form3d}
+  if(p.form3d.mirror)delete p.form3d.mirror
+  else p.form3d.mirror=true
+ }
+}
 export function settingTransform(parts,selection,action,span,step=.15){
  const roots=[...new Set(selection.map(i=>parts[i]?.over??i))].filter(i=>parts[i])
  if(!roots.length)return {error:'動かしたいパーツを選んでください。'}
@@ -40,7 +48,7 @@ export function settingTransform(parts,selection,action,span,step=.15){
    })
    break
   }
-  case 'mirror':for(const p of points){p.u=1-p.u;p.angle=-(p.angle||0)}break
+  case 'mirror':for(const p of points){p.u=1-p.u;reflect(p)}break
   case 'copy':du=step[0]/width;dv=step[1]/length;break
   default:return {error:'配置を選んでください。'}
  }
@@ -55,7 +63,7 @@ export function settingTransform(parts,selection,action,span,step=.15){
    if(child.over!==root)return
    const part={...child,u,v,over:index}
    if(action==='mirror'){
-    part.angle=-(part.angle||0)
+    reflect(part)
     if(part.mountAt)part.mountAt={...part.mountAt,angle:-part.mountAt.angle}
    }
    next[action==='copy'?next.length:i]=part

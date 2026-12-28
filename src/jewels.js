@@ -1,5 +1,7 @@
+import {maxPartSize,validForm,modelKind} from './shape-data.mjs'
+import {lens,shapeMesh,plansFor,padGeometry} from './shape-mesh.js'
 import {polish,shade} from './jewel-finish.js'
-import {reliefTypes,reliefObject,reliefSwatch,fitThreads} from './relief.js'
+import {reliefTypes,reliefObject,reliefSwatch,fitThreads,fitPad} from './relief.js'
 import {mount,rootOf,mountOffset} from './mounting.js'
 import {boxes,overlaps,touchesNail,fingertip} from './clearance.js'
 import * as T from 'three'
@@ -88,6 +90,22 @@ function rimSupports(parts){
  return new Set(parts.filter(p=>p?.over!=null&&p.mountAt?.radius>0).map(p=>p.over))
 }
 function object(type,color,part={},backed=false){
+ const a=part.form3d
+ if(!a||!validForm(a))return original(type,color,a?{...part,form3d:null}:part,backed)
+ const mode=modelKind(part),mapped=type===11?18:type===12?19:type
+ const data={...part,kind:mapped,fine:true}
+ if(mode==='stone'||mode==='drop')data.form3d={...a,mode}
+ const item=shapeMesh(original(mapped,color,data,backed),data)
+ if((mapped===18||mapped===19||mapped===21)&&a.seatWidth!==0&&part.over==null){
+  const pad=new T.Mesh(padGeometry(a),new T.MeshPhysicalMaterial({color,roughness:.37,
+   transparent:true,opacity:.27,depthWrite:false,clearcoat:.38}))
+  pad.userData.moving=true
+  pad.userData.bond=true
+  item.add(pad)
+ }
+ return item
+}
+function original(type,color,part,backed){
  if(type>=18&&type<18+reliefTypes.length)return reliefObject({...part,kind:type,color,backed})
  const root=new T.Group()
  function add(geo,x,y,z,col=color,metal=.36,rough=.22){
@@ -114,13 +132,37 @@ function object(type,color,part={},backed=false){
   return plate
  }
  function crystal(n=10,ratio=1,drop=false){
+  const f=part.form3d
+  if(f?.mode==='drop'){
+   const m=add(lens(f),0,0,0,color,0,.07)
+   const opacity=f.opacity??Math.round((1-(part.clarity??.72))*100)
+   const gloss=part.shine??.95
+   Object.assign(m.material,{ior:1.4,transmission:(100-opacity)/100,thickness:(.14+.0033*(f.bulge??63))*(f.depth??100)/100,
+    roughness:.045+.18*(1-gloss),specularIntensity:gloss,clearcoat:gloss,clearcoatRoughness:.055})
+   m.material.userData.lens=true
+   m.renderOrder=part.over==null?3:4
+   return
+  }
+  if(f){
+   n=({square:4,octagon:8,round:f.facets??14,pear:f.facets??16,oval:f.facets??16,marquise:f.facets??18})[f.cut]||f.facets||n
+   if(f.cut&&f.cut!=='original'){
+    drop=f.cut==='pear'
+    ratio=f.cut==='oval'?.7:f.cut==='marquise'?.62:drop?.91:1
+   }
+  }
   const vertices=[],faces=[]
   const rings=part.fine?[[.92,0],[1,.13],[.83,.226],[.59,.292],[.33,.34]]:[[.92,0],[1,.13],[.51,.34]]
   for(let j=0;j<rings.length;j++)for(let i=0;i<n;i++){
    let a=(i+(n===4?.5:.5*(j%2)))*tau/n,x=Math.cos(a),y=Math.sin(a)
    const r=(n===4?.69:.5)*rings[j][0]
    const split=part.fine&&n===4&&(j===2||j===3)?(i%2?.014:-.014):0
-   vertices.push(x*r*ratio*(drop?.8-.34*y:1),y*r,rings[j][1]+split)
+   const cut=f?.cut
+   if(cut==='octagon'){
+    const b=(i+.5)*tau/8,u=Math.cos(b),v=Math.sin(b),a=Math.max(Math.abs(u),Math.abs(v))
+    x=u/a;y=v/a
+   }
+   if(cut==='marquise')x*=1-(.56+(f.point??50)*.003)*Math.abs(y)
+   vertices.push(x*r*ratio*(drop?.8-(f?.point!=null?.15+.0036*f.point:.34)*y:1),y*r,rings[j][1]+split)
    let k=i+j*n,next=(i+1)%n+j*n
    if(j){
     // Alternate the facet diagonals as the crown rings turn back.
@@ -184,14 +226,16 @@ function object(type,color,part={},backed=false){
   const item=add(faceted,0,0,.02,color,.33,.12);item.material.flatShading=!part.fine
   if(adjusted)glass(item,part)
   item.userData.plan=()=>({edge:Array.from({length:n},(_,i)=>vertices.slice(3*(n+i),3*(n+i)+2))})
-  if(part.fine){
+  if(part.fine&&f?.bezel!==0){
    // Roll the lip of the setting around the exact perimeter. Sharing a
    // profile with the stone avoids a second, circular band across a drop.
    const profile=[[.926,.014],[1,.13],[.986,.168],[.951,.183],[.916,.177],[.91,.151]]
    const rim=[],idx=[]
    for(const [j,[r,z]] of profile.entries())for(let i=0;i<n;i++){
     const h=3*(n+i),k=j*n+i,next=j*n+(i+1)%n
-    rim.push(vertices[h]*r,vertices[h+1]*r,z)
+    const f0=f?.bezel==null?1:.4+.0235*f.bezel
+    const lip=1+(r-1)*f0,raise=(f0-1)*.073*Math.max(0,Math.min(1,(z-.10)/.083))
+    rim.push(vertices[h]*lip,vertices[h+1]*lip,z+raise)
     if(j)idx.push(k-n,next-n,k,k,next-n,next)
    }
    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(rim,3))
@@ -202,12 +246,12 @@ function object(type,color,part={},backed=false){
    const white=T.MathUtils.smoothstep(Math.min(pigment.r,pigment.g,pigment.b),.26,.64)
    const cool=1-T.MathUtils.smoothstep(pigment.r-pigment.b,.04,.31)
    const setting=new T.Color('#e5bf84').lerp(new T.Color('#cdd4df'),white*cool)
-   add(g,0,0,.02,setting,.84,.19)
+   add(g,0,0,.02,f?.rim||setting,.84,.19)
   }
   if(n!==4&&(!part.fine||backed))ring(0,0,.05,.46,.038,'#f1c47f').scale.x=ratio*(drop?.78:1)
  }
  switch(type){
- case 0:bead(0,0,.055,.5,.5,.4,color,.12);break
+ case 0:bead(0,0,part.form3d?.355:.055,.5,.5,.4,color,.12);break
  case 1:ring(0,0,.16,.332,.168);break
  case 2:crystal();break
  case 3:crystal(4);break
@@ -248,8 +292,21 @@ function object(type,color,part={},backed=false){
    bead(.329*side,.19,.177,.054,.054,.048,'#fff4e4')
   }
   bead(0,0,.151,.054,.213,.063,'#ecb957',.61);break
- case 14:shape([[0,.49],[.133,.26],[.18,0],[.103,-.266],[0,-.48],[-.105,-.26],[-.181,0],[-.13,.26]])
-  shape([[-.008,-.38],[.013,-.32],[0,.36]],'#f9d38b',.017,.158);break
+ case 14:{
+  const outline=[[0,.49],[.133,.26],[.18,0],[.103,-.266],[0,-.48],[-.105,-.26],[-.181,0],[-.13,.26]]
+  const leaf=shape(outline),f=part.form3d
+  if(f?.fill<100)Object.assign(leaf.material,{transparent:true,depthWrite:false,opacity:f.fill/100,visible:f.fill>0})
+  if(f?.edging){
+   const path=new T.CatmullRomCurve3(outline.map(([x,y])=>V(x,y,.154)),true)
+   add(new T.TubeGeometry(path,54,.003+.00022*f.edging,8,true),0,0,0,f.edge||'#d3ae55',.61)
+  }
+  shape([[-.008,-.38],[.013,-.32],[0,.36]],part.form3d?.vein||'#f9d38b',.017,.158)
+  if(part.form3d)for(let side of [-1,1])for(let i=0;i<4;i++){
+   const y=-.25+.126*i,tip=side*(.118-.018*Math.abs(i-1.5))
+   shape([[0,y],[tip,y+.113],[0,y+.014]],part.form3d.vein||'#d3ae55',.009,.154)
+  }
+  break
+ }
  case 15:for(let k=-2;k<=2;k++){
    const m=ring(k*.184,0,.055,.074,.019);m.scale.set(1.42,.81,1);m.rotation.x=k%2?.86:0
   }break
@@ -260,6 +317,11 @@ function object(type,color,part={},backed=false){
  }
  if(part.fine)for(const child of root.children){
   const m=child.material
+  if(m.userData.lens)continue
+  if(part.form3d?.enamel){
+   Object.assign(m,{metalness:.03,roughness:.32,clearcoat:.4})
+   continue
+  }
   polish(child,m.userData.glint?'crystal':m.metalness<.3?'pearl':type===12?'satin':'metal')
  }
  root.userData.jewel=true
@@ -281,6 +343,7 @@ export function seat(item,g,part,base){
  item.position.fromArray(point).addScaledVector(n,.000012)
  item.scale.setScalar(part.size*.001)
  if(part.kind===20||part.kind===22)fitThreads(item,g)
+ if(part.form3d&&item.children.at(-1)?.userData.bond)fitPad(item,g)
  if(part.kind===15){
   // Fit the five individual links to the local curved surface.
   const basis=V(1,0,0).applyQuaternion(item.quaternion)
@@ -310,6 +373,19 @@ function outlines(kind){
  }
  return plans[kind]
 }
+export function partOutline(p,item){
+ return p.form3d&&validForm(p.form3d)&&p.kind!==7?plansFor(p,object,release,item):outlines(p.kind)
+}
+export function partSpan(p,W){
+ const angle=(p.angle||0)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle)
+ let lo=Infinity,hi=-Infinity
+ for(const plan of partOutline(p))for(const [x,y] of plan.edge){
+  const u=p.size*(c*x+s*y)
+  lo=Math.min(lo,u);hi=Math.max(hi,u)
+ }
+ const mm=hi>lo?hi-lo:0
+ return {mm,percent:W>0?100*mm/W:0,left:lo,right:hi}
+}
 const dummy=new T.Group()
 function stand(g,part,base){
  dummy.children.length=0
@@ -323,7 +399,10 @@ function stand(g,part,base){
  }
  const axis=v=>v.applyQuaternion(dummy.quaternion).toArray()
  const place=[dummy.position.toArray().map(v=>v*1000),axis(V(1,0,0)),axis(V(0,1,0)),axis(V(0,0,1))]
- return footing(outlines(part.kind),place,part)
+ const plans=partOutline(part)
+ const foot=footing(plans,place,part)
+ if(part.form3d)foot.reach=part.size*Math.max(1,(part.form3d.width??100)*.008)
+ return foot
 }
 // The nearest spot where a part has room, for one that was put onto its neighbours.
 export function nestle(g,parts,i,[W,L],limit=1,from=0){
@@ -345,14 +424,14 @@ export function nestle(g,parts,i,[W,L],limit=1,from=0){
 export function onPart(part,[W,L],u,v,under=false){
  const x=(u-part.u)*W*(under?-1:1),y=(part.v-v)*-L,a=part.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a),r=part.size*1.06
  const p=[(x*c-y*s)/r,(x*s+y*c)/r]
- return outlines(part.kind).some(o=>holds(o.edge,p)&&!(o.hole&&holds(o.hole,p)))
+ return partOutline(part).some(o=>holds(o.edge,p)&&!(o.hole&&holds(o.hole,p)))
 }
 export function collision(g,parts,mesh=null,hand=null,id=-1){
  const backed=rimSupports(parts),own=[],others=[],bases=new Map(),supports=new Set(parts.map(t=>t?.over))
  // Reject intersecting layouts before building contact surfaces or testing
  // the other fingers. A copy search can try dozens of positions in one tap.
  for(const [i,p] of parts.entries()){
-  if(!p||!Number.isInteger(p.kind)||!types[p.kind]||![p.size,p.u,p.v,p.angle??0].every(Number.isFinite)||p.size<=0||p.size>7||p.u<0||p.u>1||p.v<0||p.v>1)return '配置する範囲を確認してください。'
+  if(!p||!Number.isInteger(p.kind)||!types[p.kind]||![p.size,p.u,p.v,p.angle??0].every(Number.isFinite)||p.size<=0||p.size>maxPartSize||!validForm(p.form3d)||p.u<0||p.u>1||p.v<0||p.v>1)return '配置する範囲を確認してください。'
   const base=parts[p.over]
   if(p.over!=null){
    if(!Number.isInteger(p.over)||p.over>=i||!base||base.over!=null||base.u!==p.u||base.v!==p.v)return '土台を選び直してください。'
@@ -399,8 +478,8 @@ export function decorateNail(mesh,items=[],coat=mesh.userData.coat){
   coatPart(item,coat)
   item.userData.index=index
   if(!seat(item,mesh.geometry,part,support(mesh,part))){release(item);return}
-  if(part.over==null&&(part.kind<18?part.fine:part.kind<22&&part.relief?.fine)){
-   shade(item,mesh.geometry,part,outlines(part.kind))
+  if(part.over==null&&(part.form3d||(part.kind<18?part.fine:part.kind<22&&part.relief?.fine))){
+   shade(item,mesh.geometry,part,partOutline(part,item))
    item.userData.shaded=true
   }
   item.userData.covered=!!mesh.userData.covers?.(part)

@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Nail Studio ｜ オリジナルネイルを作る ｜ カメレオンJPの実験場</title><link rel="stylesheet" href="style.css?v=31"><link rel="stylesheet" href="film-controls.css?v=20"><meta name="theme-color" content="#fffcfb"></head>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Nail Studio ｜ オリジナルネイルを作る ｜ カメレオンJPの実験場</title><link rel="stylesheet" href="style.css?v=32"><link rel="stylesheet" href="film-controls.css?v=20"><meta name="theme-color" content="#fffcfb"></head>
 <body><header><div class="logo"><svg viewBox="0 0 38 38" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M18 32C7 30 3 20 5 12c9 2 13 8 13 20Zm2 0c11-2 15-12 13-20-9 2-13 8-13 20ZM13 16C13 10 16 5 19 3c3 2 6 7 6 13M19 11v15"/></svg><span>Nail Studio</span></div>
 <button id="back" aria-label="戻る"><i data-icon="back"></i><span>トップ</span></button><h1 id="place"></h1><button id="workTitle" aria-haspopup="dialog" aria-label="作品の名前を変える"><span class="titleRow"><b id="workName"></b><span aria-hidden="true">▾</span></span><small id="saved"></small></button>
 <div class="tools"><button id="moreToggle" aria-label="その他のメニュー" aria-expanded="false" aria-controls="more"><i data-icon="more"></i></button><div id="more"><button id="manageWork" aria-haspopup="dialog"><i data-icon="brush"></i>作品の管理</button><button id="helpOpen" aria-haspopup="dialog"><i data-icon="help"></i>使い方</button><button id="reset"><i data-icon="reset"></i>最初に戻す</button></div><button id="openShoot" class="primary" aria-haspopup="dialog" aria-label="仕上がりを撮影"><i data-icon="camera"></i>撮影</button></div></header>
@@ -134,7 +134,7 @@
 <div id="jewels" hidden>
 <div id="jTypes" class="row"></div>
 <div id="jPalette" class="row"></div>
-<div class="line"><label for="jSize">サイズ</label><input id="jSize" type="range" min=".5" max="7" step=".1" value="2"><output id="jSizeOut"></output></div>
+<div class="line"><label for="jSize">サイズ</label><input id="jSize" type="range" min=".5" max="12" step=".1" value="2"><output id="jSizeOut"></output></div>
 <div class="line"><label for="jAngle">回転</label><input id="jAngle" type="range" min="-180" max="180" step="5" value="0"><output id="jAngleOut"></output></div>
 <section id="reliefTools" hidden aria-label="立体の部分編集">
 <div id="reliefDetail" hidden>
@@ -212,6 +212,7 @@
 <section id="tipFit" hidden>
 <div class="seg" id="fitTabs" aria-label="チップの使い方"><button id="fitHand">手用</button><button id="fitLoose">爪だけで調整</button></div>
 <div id="tipControls" hidden>
+<label class="line"><input type="checkbox" id="fitDetails">幅と長さに合わせて飾りも伸縮する</label>
 <div class="line"><label for="tipWidth">幅</label><input id="tipWidth" type="range" min="5" max="22" step=".1"><output id="tipWidthOut"></output></div>
 <div class="line"><label for="tipLength">全長</label><input id="tipLength" type="range" min="4" max="56" step=".1"><output id="tipLengthOut"></output></div>
 <div class="line"><label for="tipRound">角の丸み</label><input id="tipRound" type="range" min="0" max="100" step="1"><output id="tipRoundOut"></output></div>
@@ -288,6 +289,10 @@
 <div class="line"><select id="area" aria-label="採色範囲"><option value="3">周囲 7 × 7</option><option value="0">1画素</option><option value="7">周囲 15 × 15</option></select><small id="diff"></small></div>
 <canvas id="shot" hidden></canvas>
 <section id="photoTools" hidden>
+<details><summary>写真の爪と指を対応づける</summary>
+<label><input id="footPhoto" type="checkbox"> 足の写真</label>
+<p id="footSuggest" hidden></p>
+<p>写真の左から何本目かを選びます。写真の固定中は編集画面にも番号が出ます。</p><div id="photoOrder"></div></details>
 <div class="line"><button id="cropOut" aria-label="写真を縮小">−</button><output id="cropScale"></output><button id="cropIn" aria-label="写真を拡大">＋</button><button id="cropReset">全体</button><button id="pinShot" aria-pressed="false">固定する</button></div>
 <div class="line"><label><input id="multiPick" type="checkbox"> タップごとに色見本に追加</label></div>
 <p>ドラッグで場所を動かせます。固定すると、表示範囲が編集欄に残ります。写真は作品を閉じると外れます。</p>
@@ -340,4 +345,4 @@
 <section id="sheetRows" aria-label="左右10本の形・長さ・色と飾り"></section>
 <div id="sheetImage" tabindex="0" role="region" aria-label="原寸画像。上下左右にスクロールできます" hidden><img id="sheetLarge" alt="書き出すデザイン表の原寸画像"></div>
 </dialog>
-<script src="./studio.js?v=31"></script></body></html>
+<script src="./studio.js?v=32"></script></body></html>

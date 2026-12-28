@@ -1,3 +1,4 @@
+import {materials} from './material-layers.mjs'
 // What each nail is made of, in words, to repeat a design or to show it to someone.
 import {motifs} from './stickers.js'
 import {trims} from './filigree.js'
@@ -26,6 +27,9 @@ function side(s,col,{labels,patterns,colors}){
   s.parts?.some(p=>p.over!=null)?'土台に固定':'',
   s.layer?(arts[s.chosen]?.[1]||(!optical.length&&!s.layer.strokes?'手描き':'')):'',
   ...optical,
+  s.curves?.length?'線と柄 '+tally(s.curves.filter(q=>!q.hide).map(q=>({stroke:'線',mask:'切り抜き',clear:'透明窓',area:'面',flow:'にじみ',dots:'点列',ring:'輪'})[q.kind])):'',
+  s.materials?.length?'素材 '+tally(s.materials.map(m=>materials[m.kind]+' '+m.color)):'',
+  s.parts?.some(p=>p.form3d)?'造形を調整 '+s.parts.filter(p=>p.form3d).length+'個':'',
   s.seals?.length?'シール（'+tally(s.seals.map(x=>trims[x.detail?.style]??((x.kind==='gel'?'全面の':'')+motifs[x.pattern])))+'）':'',
   s.parts?.length?'パーツ（'+tally(s.parts.map(x=>types[x.kind]))+'）':'',
   s.seals?.length?'シール位置 '+tally(s.seals.map(x=>[place(x.x,x.y),x.color,x.detail?.primary,x.detail?.secondary].filter(Boolean).join(' '))):'',

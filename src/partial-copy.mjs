@@ -1,10 +1,11 @@
+import {copySize} from './shape-data.mjs'
 import {designFor,cloneDesign} from './designs.mjs'
 import {revealSeals} from './layers.mjs'
 export const fields={
  color:['col','label','hex','sheer'],
- pattern:['art','band','second','weave','gradient','patternFlip'],
+ pattern:['art','band','second','weave','gradient','patternFlip','curves'],
  ink:['layer','artBase','chosen','seq'],
- seals:['seals'],parts:['parts'],finish:['reflection','coat','finish'],
+ seals:['seals'],parts:['parts'],finish:['reflection','coat','finish','materials'],
  shape:['j','E','file','rise','peak','round','smile','pinch'],back:['back']
 }
 function assign(to,from,keys){
@@ -24,7 +25,7 @@ export function transferDesign(source,target,from,to,groups,exact=false){
   const length=target.tipSize?.length??(to.L+height(groups.includes('shape')?source:target))
   const ratio=Math.min(to.W/from.W,length/(source.tipSize?.length??(from.L+height(source))))
   for(const face of [faceOf(fit),fit.back]){
-   if(face?.parts?.length)face.parts=face.parts.map(p=>({...p,size:Math.max(.5,Math.min(7,p.size*ratio))}))
+   if(face?.parts?.length)face.parts=face.parts.map(p=>({...p,size:copySize(p,ratio)}))
   }
  }
  delete fit.lastService

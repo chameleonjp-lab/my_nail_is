@@ -1,3 +1,7 @@
+import {validStrands} from './thread-tools.mjs'
+import {maxPartSize,validForm} from './shape-data.mjs'
+import {validMaterials} from './material-layers.mjs'
+import {validCurves} from './curves.mjs'
 // .nailstudio: UTF-8 manifest with deduplicated binary blocks. No source
 // photograph, URLs, generated thumbnails or browser keys are ever exported.
 const maxFile=192*1024*1024,maxHeader=8*1024*1024,maxDecoded=256*1024*1024
@@ -56,13 +60,14 @@ function checkHands(sel){
   for(const n of sel[h]){
    if(!Number.isInteger(n?.j)||n.j<0||n.j>=20||typeof n.cap!=='boolean'||!isHex(n.hex)||!Number.isFinite(n.E)||n.E<0||n.E>56)reject()
    for(const f of [n,n.back,n.natural,n.otherFit,n.otherFit?.back,n.otherFit?.natural].filter(Boolean)){
+    if(!validStrands(f.weave?.x)||!validStrands(f.weave?.y)||!validCurves(f.curves)||!validMaterials(f.materials))reject()
     if(f.hex!=null&&!isHex(f.hex))reject()
     if(f.layer&&!f.layer.$canvas)reject()
     if(f.tipSize&&!(f.tipSize.width>=5&&f.tipSize.width<=22&&f.tipSize.length>=4&&f.tipSize.length<=56))reject()
     for(const k of ['parts','seals'])if(f[k]!=null&&(!Array.isArray(f[k])||f[k].length>2048||f[k].some(p=>!p||typeof p!=='object')))reject()
     for(const [i,p] of (f.parts||[]).entries()){
      if(!Number.isInteger(p.kind)||p.kind<0||p.kind>22||!isHex(p.color)||
-        ![p.size,p.u,p.v,p.angle??0].every(Number.isFinite)||p.size<=0||p.size>7||p.u<0||p.u>1||p.v<0||p.v>1)reject()
+        ![p.size,p.u,p.v,p.angle??0].every(Number.isFinite)||p.size<=0||p.size>maxPartSize||!validForm(p.form3d)||(p.settingLocked!=null&&typeof p.settingLocked!=='boolean')||p.u<0||p.u>1||p.v<0||p.v>1)reject()
      if(p.over!=null){
       const base=f.parts[p.over]
       if(!Number.isInteger(p.over)||p.over>=i||!base||base.over!=null||base.u!==p.u||base.v!==p.v)reject()

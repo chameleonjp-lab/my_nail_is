@@ -46,7 +46,7 @@ function travel(v,fn,key=''){
  }
  return out
 }
-const fields={second:'模様',band:'先端',gradient:'ぼかし',weave:'織り柄',parts:'パーツ',seals:'シール',coat:'仕上げ'}
+const fields={second:'模様',band:'先端',gradient:'ぼかし',weave:'織り柄',curves:'線と柄',materials:'素材',parts:'パーツ',seals:'シール',coat:'仕上げ'}
 const extra={strokes:'筆',powders:'ラメ・箔'}
 export function colourGroups(design,colors,names){
  const list=[]

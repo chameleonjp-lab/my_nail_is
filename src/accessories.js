@@ -196,9 +196,9 @@ export function rack({$,list,buttons,on,items,save,mesh,redraw,note,undoNote,cla
   $('jStackNote').textContent=stack>=0?types[host.kind]+'に固定します。中心からの距離は土台のサイズに対する割合です。':
    paired?child?'「外す」でこの1個だけ外せます。ドラッグすると土台ごと動きます。':'移動・回転・複製・取り外しは上下まとめて行います。':''
   $('jRow').disabled=stack>=0
-  $('jFine').hidden=style.kind>=18
+  $('jFine').hidden=style.kind>=18||!!style.form3d
   on('jFine',style.fine?1:0)
-  $('jGlass').hidden=!isStone(style.kind)
+  $('jGlass').hidden=!isStone(style.kind)||style.form3d?.mode==='drop'
   const clarity=style.clarity??0
   on('jOpacity',clarity===0?0:clarity<.7?1:2)
   for(const [id,v] of [['jClarity',clarity],['jShine',style.shine??.7]]){

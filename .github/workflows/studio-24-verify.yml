@@ -5,14 +5,14 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: studio-visual-check
+  group: nail-studio-integration
   cancel-in-progress: true
 jobs:
   verify:
     strategy:
       fail-fast: false
       matrix:
-        suite: [preview]
+        suite: [unit, select, reference, art, first, middle, last, preview]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -28,7 +28,41 @@ jobs:
           npx --no-install esbuild src/start.js --bundle --minify --outfile=dist/studio.js
           node --check dist/studio.js
           git diff --stat -- dist/studio.js
+      - name: Export public dist bundle for the review branch
+        if: matrix.suite == 'unit'
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs'
+          const code=readFileSync('dist/studio.js','utf8')
+          const check=code.split('').reduce((n,c)=>Math.imul(n,31)+c.charCodeAt(0)|0,0)
+          console.log('STUDIO_SIZE',code.length,check)
+          for(let n=0;n<code.length;n+=12000)console.log('STUDIO_JS',n,JSON.stringify(code.slice(n,n+12000)))
+          JS
       - if: matrix.suite != 'unit'
         run: npx --no-install playwright install --with-deps webkit
+      - if: always() && matrix.suite == 'unit'
+        run: node tests/mirror.mjs
+      - if: always() && matrix.suite == 'unit'
+        run: node tests/copy-matrix.mjs
+      - if: always() && matrix.suite == 'unit'
+        run: node tests/edit-intent.mjs && node tests/library.mjs && node tests/creative-layers.mjs && node tests/palette-sheet.mjs
+      - if: always() && matrix.suite == 'unit'
+        run: bash scripts/verify.sh
+      - if: always() && matrix.suite == 'select'
+        run: node tests/selection-screen.mjs
+      - if: always() && matrix.suite == 'select'
+        run: node tests/studio-save-screen.mjs
+      - if: always() && matrix.suite == 'reference'
+        run: node tests/palette-screen.mjs
+      - if: always() && matrix.suite == 'art'
+        run: node tests/gel-screen.mjs --webkit
+      - if: always() && matrix.suite == 'art'
+        run: node tests/lighting-screen.mjs --webkit
+      - if: always() && matrix.suite == 'first'
+        run: node tests/repeat-screen.mjs winter plaid silk
+      - if: always() && matrix.suite == 'middle'
+        run: node tests/repeat-screen.mjs tweed dot glass
+      - if: always() && matrix.suite == 'last'
+        run: node tests/repeat-screen.mjs flower argyle navy
       - if: always() && matrix.suite == 'preview'
-        run: SCREEN_REVIEW=1 node tests/preview-screen.mjs
+        run: node tests/preview-screen.mjs

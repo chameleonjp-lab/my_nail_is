@@ -24,7 +24,7 @@ function canvas(){
    },
    createLinearGradient:()=>({addColorStop(){}}),fillRect(){},drawImage(){}
   }),
-  toBlob(done,type){assert.equal(type,'image/png');pending.push({done,width:c.width,height:c.height})}
+  toBlob(done,type){assert.equal(type,'image/png');pending.push({done,canvas:c,width:c.width,height:c.height})}
  }
  canvases.add(c)
  return c
@@ -106,6 +106,22 @@ assert.equal(el('saveShot').href,undefined)
 assert.equal(el('photograph').src,undefined)
 assert.equal(allocated,0)
 assert.ok([...canvases].every(c=>!c.width),'no photo canvas is retained after close')
+// A transparent frame must remain readable while WebKit encodes it.
+click('openShoot');click('tones',6);await wait()
+const active=pending[0].canvas
+click('frames',1)
+assert.ok(active.width>0)
+await complete();await wait()
+assert.equal(active.width,0)
+// Interrupt a never-settling preview decode with a different background.
+el('photograph').decode=()=>new Promise(()=>{})
+await complete()
+click('tones',3)
+delete el('photograph').decode
+await wait();await complete()
+assert.ok(el('saveShot').href.startsWith('blob:'))
+click('endShoot')
+assert.ok([...canvases].every(c=>!c.width))
 const thumb=thumbnail(api,hand,[cap],.03)
 assert.deepEqual([thumb.width,thumb.height],[36,45])
 thumb.width=0

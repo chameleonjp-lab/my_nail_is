@@ -239,22 +239,41 @@ export function showcase(api){
  const setSide=group('shotSide',['右手','左手'],i=>{side=i?'L':'R';update()})
  const setDigit=group('shotFinger',api.names,i=>{digit=i;update()})
  const setAngle=group('shotAngle',['左に傾ける','正面','右に傾ける'],i=>{turn=(i-1)*12;update()})
+ let stopDecode,activeCanvas
  function release(){
+  // WebKit need not settle decode() when a pending src is removed.
+  stopDecode?.()
   $('shareShot').hidden=true;preview.removeAttribute('src');$('saveShot').removeAttribute('href')
   if(url)URL.revokeObjectURL(url)
   url=shot=null
  }
  function clearPlate(){
-  if(plate)plate.width=0
+  if(plate&&plate!==activeCanvas)plate.width=0
   plate=null
  }
  // Only one PNG may be encoding at a time. Changes replace the pending
  // request, including across close/reopen, without retaining unused canvases.
  let encoding=false,queued=false
+ function encode(canvas){
+  return new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>reject(Error('PNG encoding did not complete')),15000)
+   try{canvas.toBlob(b=>{clearTimeout(timer);resolve(b)},'image/png')}
+   catch(e){clearTimeout(timer);reject(e)}
+  })
+ }
+ async function decode(){
+  if(!preview.decode)return
+  let timer
+  try{
+   await Promise.race([preview.decode(),new Promise((resolve,reject)=>{
+    stopDecode=resolve;timer=setTimeout(()=>reject(Error('Preview timeout')),10000)
+   })])
+  }finally{clearTimeout(timer);stopDecode=null}
+ }
  async function finish(id){
   const {width,height}=plate,clear=output!==2&&tone===CLEAR,plain=output!==2&&!clear&&tone!==STRIPES
   const canvas=plain?surface(width,height):plate
-  encoding=true
+  encoding=true;activeCanvas=canvas
   try{
    if(plain){
     const c=canvas.getContext('2d'),g=c.createLinearGradient(0,0,width*.88,height)
@@ -263,14 +282,14 @@ export function showcase(api){
     c.shadowOffsetX=14;c.shadowOffsetY=24;c.shadowBlur=40;c.shadowColor=tone?'#42182b30':'#42182b1c'
     c.drawImage(plate,0,0)
    }
-   const b=await new Promise(done=>canvas.toBlob(done,'image/png'))
+   const b=await encode(canvas)
    if(id!==seq||!dialog.open)return
-   if(!b){msg.textContent='画像を保存できませんでした。';return}
+   if(!b)throw Error('画像を保存できませんでした。')
    // Do not expose a new save link over a previous frame. If a second
    // tap interrupts decoding, retire that URL only after decoding settles.
    const next=URL.createObjectURL(b)
    preview.src=next
-   try{await preview.decode?.()}
+   try{await decode()}
    catch(e){
     if(id===seq&&dialog.open){preview.removeAttribute('src');URL.revokeObjectURL(next);throw e}
    }finally{
@@ -282,12 +301,12 @@ export function showcase(api){
    $('shareShot').hidden=!sharable()
    msg.textContent=output===1?'上段は左、下段は右。左から親指順です。'+(clear?'市松部分は透明です。':''):clear?'市松模様の所は透明です。ほかの写真や文字の上に重ねられます。':width.toLocaleString('ja')+' × '+height.toLocaleString('ja')+'　画像の長押しでも保存できます。'
   }finally{
-   if(plain)canvas.width=0
-   encoding=false
+   if(canvas!==plate)canvas.width=0
+   activeCanvas=null;encoding=false
    if(queued&&dialog.open)update(false)
   }
  }
- async function update(redraw=true){
+ async function update(redraw=true,retry=0){
   const id=++seq
   clearTimeout(memoTimer)
   setOutput(output);setPose(style);setSide(side==='R'?0:1);setDigit(digit);setAngle(1+turn/12);setTint(tone)
@@ -313,7 +332,11 @@ export function showcase(api){
     }else plate=capture(api,hands,source,output===1?BOARD:style,digit,turn,1,tone===STRIPES)
    }
    await finish(id)
-  }catch(e){if(id===seq){msg.textContent='撮影できませんでした。ほかのポーズを選んでください。';console.error(e)}}
+  }catch(e){
+   if(id!==seq||!dialog.open)return
+   if(!retry){console.warn('撮影を再試行します',e);return update(true,1)}
+   msg.textContent='撮影できませんでした。もう一度背景かポーズを選んでください。';console.error(e)
+  }
  }
  // On a phone the share sheet can put the picture straight into the photo library.
  const file=()=>new File([shot],$('saveShot').download,{type:'image/png'})

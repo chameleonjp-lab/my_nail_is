@@ -1,0 +1,37 @@
+name: Nail terminology review
+on:
+  push:
+    branches: [codex/nail-terms-media-check-29]
+permissions:
+  contents: read
+jobs:
+  media:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        film: [guide, technique]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Frames
+        run: |
+          pip -q install pillow imageio-ffmpeg
+          python - <<'PY'
+          import imageio_ffmpeg as ff,base64,io,re,subprocess
+          from PIL import Image
+          film='${{matrix.film}}'
+          path='dist/'+film+'.mp4'
+          it=ff.read_frames(path,size=(300,530))
+          print(next(it))
+          times=[float(x) for x in re.findall(r"\[([\d.]+),'",open('src/film-controls.js').read().split(film+'Film:[')[1].split('\n ]')[0])]
+          at=[int(20*t)+14 for t in times]
+          print(at)
+          for i,frame in enumerate(it):
+           if i in at:
+            b=io.BytesIO();Image.frombytes('RGB',(300,530),frame).save(b,format='JPEG',quality=80)
+            print('SHOT',i,base64.b64encode(b.getvalue()).decode())
+          print('ALL',i+1)
+          for path in ['dist/'+film+'.webp','dist/arts.webp','dist/samples.webp']:
+           img=Image.open(path);img.thumbnail((650,650));b=io.BytesIO();img.convert('RGB').save(b,format='JPEG');print('SHOT',path,base64.b64encode(b.getvalue()).decode())
+          PY

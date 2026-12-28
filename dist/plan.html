@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Nail Studio 第16版｜実装計画と検証結果</title><style>
-body{font:16px/1.82 -apple-system,BlinkMacSystemFont,sans-serif;margin:auto;max-width:840px;background:#fcf8f6;color:#382d34;padding:24px 5vw 80px;overflow-wrap:anywhere}a{color:#91345c;text-underline-offset:4px}h1{font:600 1.48rem/1.55 serif;color:#60213c;margin:25px 0}h2{font-size:1.13rem;line-height:1.6;margin-top:28px}header{letter-spacing:.09em;color:#853552;font-weight:650;border-bottom:1px solid #dfc5ca;padding-bottom:16px}section{border-top:1px solid #dfc5ca;margin-top:28px;padding-top:10px}table{border-collapse:collapse;width:100%;font-size:.93rem}td,th{padding:10px;border:1px solid #ebd5da;text-align:left}th{background:#f3e3e8}details{border-top:1px solid #eddadd;padding:12px 0}summary{color:#782744;cursor:pointer;font-weight:600}nav{display:flex;gap:15px;flex-wrap:wrap}li{margin-bottom:10px}#qa{background:white;border:1px solid #ebd5da;border-radius:16px;padding:0 19px}strong{color:#782744} @media(max-width:600px){table,tbody,tr,td{display:block}thead{display:none}tr{margin-bottom:15px}td:first-child{background:#f4e5e9;font-weight:650}#qa{padding:0 12px}td{font-size:.95rem}td{border-bottom:0}td:last-child{border-bottom:1px solid #ebd5da}}</style><header>NAIL STUDIO　 /　11</header><p><a href="./">施術画面に戻る</a></p><nav><a href="#plan">実装計画</a><a href="#qa">検証結果</a><a href="#arts">44種の工程</a><a href="#research">調査資料</a></nav><div id="plan"><h1>Nail Studio 第16版　合わせてから、描く・置く</h1>
+body{font:16px/1.82 -apple-system,BlinkMacSystemFont,sans-serif;margin:auto;max-width:840px;background:#fcf8f6;color:#382d34;padding:24px 5vw 80px;overflow-wrap:anywhere}a{color:#91345c;text-underline-offset:4px}h1{font:600 1.48rem/1.55 serif;color:#60213c;margin:25px 0}h2{font-size:1.13rem;line-height:1.6;margin-top:28px}header{letter-spacing:.09em;color:#853552;font-weight:650;border-bottom:1px solid #dfc5ca;padding-bottom:16px}section{border-top:1px solid #dfc5ca;margin-top:28px;padding-top:10px}table{border-collapse:collapse;width:100%;font-size:.93rem}td,th{padding:10px;border:1px solid #ebd5da;text-align:left}th{background:#f3e3e8}details{border-top:1px solid #eddadd;padding:12px 0}summary{color:#782744;cursor:pointer;font-weight:600}nav{display:flex;gap:15px;flex-wrap:wrap}li{margin-bottom:10px}#qa{background:white;border:1px solid #ebd5da;border-radius:16px;padding:0 19px}strong{color:#782744} @media(max-width:600px){table,tbody,tr,td{display:block}thead{display:none}tr{margin-bottom:15px}td:first-child{background:#f4e5e9;font-weight:650}#qa{padding:0 12px}td{font-size:.95rem}td{border-bottom:0}td:last-child{border-bottom:1px solid #ebd5da}}</style><header>NAIL STUDIO　 /　11</header><p><a href="./">施術画面に戻る</a></p><nav><a href="#plan">実装計画</a><a href="#qa">検証結果</a><a href="#arts">44種の工程</a><a href="#research">調査資料</a></nav><div id="plan"><h1>Nail Studio 第16版　合わせてから、描く・置く</h1><p>リンク先のメーカー名や資料名は出典を示しています。製品ごとの手順はその製品に限った例です。</p>
 <p>置いてみないと大きさや向きが分からない、飾りを詰めて並べられない、という指摘を受けて直しました。手ぶれ補正、図形の補正、描画範囲の指定を用意しました。</p>
 <table>
 <thead>
@@ -274,7 +274,7 @@ body{font:16px/1.82 -apple-system,BlinkMacSystemFont,sans-serif;margin:auto;max-
 <li>甘皮、研磨、先端と側面、フォーム、チップの密着、ジェルとアクリルの造形、補修、フィルインと材料別オフ。残す厚みと取り除く範囲を区別する。</li>
 </ol>
 <p>44種それぞれで正しい操作、誤った道具、無操作、固定後の変更を検査する。画面上で実際に確認した範囲と数値検査を分ける。見本操作でコースの合格にしない。
-OPI French Illusion は土台と先端の固定を分け、Magnet Ombre Effect は左右の色を固定前になじませる。Daily Charme Blooming Gel は未硬化の下地で広がり、Maniology は版から拾って移す。操作用の距離や時間、強度、判定幅は近似。化学反応や製品の安全性を予測するものではない。</p>
+グラデーションを使うフレンチの例では土台と先端の固定を分け、マグネットグラデーションの例では左右の色を固定前になじませる。にじみ用ジェルでは未硬化の下地に色が広がり、スタンピングでは版から拾って移す。操作用の距離や時間、強度、判定幅は近似。化学反応や製品の安全性を予測するものではない。</p>
 </details>
 </details>
 </div><section id="qa"><h1>第16版の検証結果</h1>
@@ -733,17 +733,17 @@ OPI French Illusion は土台と先端の固定を分け、Magnet Ombre Effect �
 </thead>
 <tbody>
 <tr>
-<td><a href="https://www.opi.com/en-GB/blog/pro-tips/velvet-nails-meet-optical-waves">OPI・Optical Waves</a></td>
+<td><a href="https://www.opi.com/en-GB/blog/pro-tips/velvet-nails-meet-optical-waves">OPI・波模様</a></td>
 <td>平たい棒を交差する方向に動かす。曲線に沿わせるときは丸い磁石を傾ける。</td>
 <td>棒で向きのある帯を作り、丸型で局所の光を曲げる。軌跡・距離で結果が変化するかを比べる。</td>
 </tr>
 <tr>
-<td><a href="https://www.opi.com/en-GB/nail-art/french-illusion">OPI・French Illusion</a></td>
+<td><a href="https://www.opi.com/en-GB/nail-art/french-illusion">OPI・フレンチ</a></td>
 <td>全面を整えて固めた後、先端だけに別の模様を作る。</td>
 <td>下地の向きを保存し、先端を加工しても残りの領域が変わらないことを確認する。</td>
 </tr>
 <tr>
-<td><a href="https://www.opi.com/en-GB/nail-art/magnet-ombre-effect">OPI・Magnet Ombre</a></td>
+<td><a href="https://www.opi.com/en-GB/nail-art/magnet-ombre-effect">OPI・マグネットグラデーション</a></td>
 <td>左右に異なる色を塗り、境目をぼかしてから磁石で光を整える。</td>
 <td>色と反射を別々に記録。磁石が色の境目を書き換えないことを確認する。</td>
 </tr>
@@ -758,12 +758,12 @@ OPI French Illusion は土台と先端の固定を分け、Magnet Ombre Effect �
 <td>通常の粒、光の筋、正面光で強く返る粒を別々に計算し比較する。</td>
 </tr>
 <tr>
-<td><a href="https://images.universalcompanies.com/Usage/ChromeStix_StepByStep.pdf">Gelish・Chrome Stix</a>・<a href="https://dailycharme.com/products/unichrome-aurora-unicorn-chrome-powder">Daily Charme・Aurora</a></td>
+<td><a href="https://images.universalcompanies.com/Usage/ChromeStix_StepByStep.pdf">Gelish・ミラーパウダー</a>・<a href="https://dailycharme.com/products/unichrome-aurora-unicorn-chrome-powder">Daily Charme・オーロラパウダー</a></td>
 <td>対応する下地に薄く粉を擦り付けて仕上げる。</td>
 <td>擦った箇所に金属反射や干渉色を追加。手を傾けて下地との違いを比較する。</td>
 </tr>
 <tr>
-<td><a href="https://dailycharme.com/collections/aurora-nails">Daily Charme・Glass Film</a>・<a href="https://threejs.org/docs/#MeshPhysicalMaterial">Three.js・光学特性</a></td>
+<td><a href="https://dailycharme.com/collections/aurora-nails">Daily Charme・フィルム</a>・<a href="https://threejs.org/docs/#MeshPhysicalMaterial">Three.js・光学特性</a></td>
 <td>薄膜の色と反射には見る角度や光の方向が関係する。</td>
 <td>粒と薄片は爪の上の同じ点に留め、爪の向きで反射を変える。</td>
 </tr>
@@ -812,12 +812,12 @@ OPI French Illusion は土台と先端の固定を分け、Magnet Ombre Effect �
 </tr>
 <tr>
 <td>研磨</td>
-<td>ツヤを落とす工程は材料別。上記CNDでの240グリットはその製品の例。</td>
+<td>ツヤを落とす工程は材料別。上記の資料にある240グリットはその製品の例。</td>
 <td>人工材料用の一部コースで光沢除去を追加。往復で細かな傷、粉、表面や側部の形状変化を区別し、模型の下限を超えない。</td>
 </tr>
 <tr>
 <td>造形</td>
-<td><a href="https://www.cnd.com/products/cnd-plexigel-builder">CND Builder</a>の盛り上がりと、<a href="https://onglesdor.com/en/amfile/file/download/file/44/product/6004/">CND PERFECT COLOR 資料の写し</a>の3区画、液1.5対粉1の製品例を参照。</td>
+<td><a href="https://www.cnd.com/products/cnd-plexigel-builder">CND・造形用ジェル</a>の盛り上がりと、<a href="https://onglesdor.com/en/amfile/file/download/file/44/product/6004/">CND・アクリルの資料の写し</a>の3区画、液1.5対粉1の製品例を参照。</td>
 <td>筆の進行方向へ材料を配る。アクリルでは液の割合と時間で動きやすさが変わり、ジェルでは筆跡をなじませる。実際に筆を動かしてから側面で頂点を調整する。</td>
 </tr>
 <tr>
@@ -842,7 +842,7 @@ OPI French Illusion は土台と先端の固定を分け、Magnet Ombre Effect �
 </tr>
 <tr>
 <td>フィルイン</td>
-<td><a href="https://cdn.shopify.com/s/files/1/0794/0010/8323/files/CND-20-0117_CND_PLEXIGEL_Rebalance_F.pdf?v=1709834494">CND PLEXIGEL</a>は密着した土台を残し形を戻す。</td>
+<td><a href="https://cdn.shopify.com/s/files/1/0794/0010/8323/files/CND-20-0117_CND_PLEXIGEL_Rebalance_F.pdf?v=1709834494">CND・補修手順</a>は密着した土台を残し形を戻す。</td>
 <td>材料の厚みを作業量に合わせて局所的に減らし、ゼロまで削らず残す。</td>
 </tr>
 <tr>

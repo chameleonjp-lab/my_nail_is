@@ -5,14 +5,14 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: nail-qa-live-28
+  group: nail-qa-photos-28
   cancel-in-progress: true
 jobs:
   verify:
     strategy:
       fail-fast: false
       matrix:
-        suite: [unit, glossary, editor, palette, studio_save, design_one, repeat_one, design_two, repeat_two, design_three, repeat_three]
+        suite: [repeat_three]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

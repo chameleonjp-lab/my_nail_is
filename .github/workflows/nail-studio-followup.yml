@@ -5,14 +5,14 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: nail-qa-aim-26
+  group: nail-qa-nine-a
   cancel-in-progress: true
 jobs:
   verify:
     strategy:
       fail-fast: false
       matrix:
-        suite: [phone]
+        suite: [unit, design_one, design_two, design_three]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -30,11 +30,18 @@ jobs:
           git diff --stat -- dist/studio.js
       - if: matrix.suite != 'unit' && matrix.suite != 'phone'
         run: npx --no-install playwright install --with-deps webkit
-      - if: matrix.suite == 'phone'
-        run: npx --no-install playwright install --with-deps chromium
-      - if: always() && matrix.suite == 'phone'
+      - if: always() && matrix.suite == 'unit'
         run: |
-          PHONE_WORKERS=1 node tests/phone.mjs precision
-      - if: always() && matrix.suite == 'phone'
+          git diff --exit-code --stat -- dist/studio.js
+      - if: always() && matrix.suite == 'unit'
         run: |
-          PHONE_WORKERS=1 node tests/phone.mjs photo,under
+          find dist -type f -print0 | sort -z | xargs -0 sha256sum
+      - if: always() && matrix.suite == 'design_one'
+        run: |
+          node tests/nine-designs-screen.mjs winter plaid silk
+      - if: always() && matrix.suite == 'design_two'
+        run: |
+          node tests/nine-designs-screen.mjs tweed dot glass
+      - if: always() && matrix.suite == 'design_three'
+        run: |
+          node tests/nine-designs-screen.mjs flower argyle navy

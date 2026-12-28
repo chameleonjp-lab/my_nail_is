@@ -401,6 +401,48 @@ function updateCap(h,i,forPhoto=false){
  let n=cap(h.spec[i],s);h.nails[i].add(n);n.userData.f=i;h.caps[i]=n;
 }
 // At close range show the selected finger without the neighbours blocking a side view.
+// Seal each cut ring in reverse winding. Reuse the skin's vertices so the
+// cap follows the same joints, including while the hand is bending.
+function closeFingerCuts(indices,position){
+ const n=position.count,edges=new Set()
+ const edge=(a,b)=>{
+  if(a!==b&&!edges.delete(b*n+a))edges.add(a*n+b)
+ }
+ for(let i=0;i<indices.length;i+=3){
+  const a=indices[i],b=indices[i+1],c=indices[i+2]
+  edge(a,b);edge(b,c);edge(c,a)
+ }
+ // Weld coincident vertices at UV seams for the ring walk only.
+ const vertex=new Map(),next=new Map()
+ const shared=i=>{
+  const key=position.getX(i)+','+position.getY(i)+','+position.getZ(i)
+  if(!vertex.has(key))vertex.set(key,i)
+  return vertex.get(key)
+ }
+ for(const id of edges){
+  const a=shared(Math.floor(id/n)),b=shared(id%n)
+  if(a===b)continue
+  if(next.get(b)?.delete(a))continue
+  if(!next.has(a))next.set(a,new Set())
+  next.get(a).add(b)
+ }
+ for(const [start,out] of next)while(out.size){
+  const loop=[start]
+  let a=start
+  while(next.get(a)?.size){
+   const b=next.get(a).values().next().value
+   next.get(a).delete(b);a=b
+   if(a===start)break
+   loop.push(a)
+  }
+  if(a!==start||loop.length<3)continue
+  // Alternate sides of the rim so no single skin vertex carries the fan.
+  for(let l=0,r=loop.length-1;l+1<r;){
+   indices.push(loop[l],loop[r],loop[l+1]);l++
+   if(l+1<r){indices.push(loop[l],loop[r],loop[r-1]);r--}
+  }
+ }
+}
 function detail(h,active){
  const o=h.skin;
  h.nails.forEach((n,i)=>n.visible=!active||i===id);
@@ -418,6 +460,7 @@ function detail(h,active){
      }
      if(ok)indices.push(src[j],src[j+1],src[j+2])
    }
+   closeFingerCuts(indices,g.attributes.position)
    part.setIndex(indices);h.parts[id]=part
  }
  o.geometry=active?h.parts[id]:h.baseGeom;o.children.forEach(c=>{if(c.userData.w)c.geometry=o.geometry})
@@ -432,7 +475,10 @@ function note(t,act){
 }
 // Its button belongs to the change and the finger it was shown for.
 const dropOffer=()=>{if($('loadernote').classList.contains('act'))note('')}
-const undoNote=t=>note(t,['戻す',()=>$('undo').click()])
+const undoNote=t=>{
+ if(history.length)history.at(-1).action=t
+ refreshHistory();note(t)
+}
 function extra(){return Math.max(0,...sel[side].map(s=>s.cap?s.E-8:0))}
 let spaLayer,bath
 function size(){
@@ -460,6 +506,11 @@ function size(){
   const fit=Math.max(span/safe,(p?.W||12)*.001*h/room)
   d=Math.max(d,fit/Math.max(1,zoom/1.24))
  }
+ if(view===2&&(mode===1||mode===3)&&p){
+  // Frame the width and arch instead of fitting the entire nail length.
+  const width=p.W*.001
+  d=Math.max(.018,width*1.85/aspect,(width*1.05+span*.15)/safe)/zoom
+ }
  if(guideUI?.job()?.type==='handcare')d=Math.max(.158,.124/aspect)
  framing.position.y=(foot-edge)*d/(2*h)
  camera.left=-d*aspect/2;camera.right=-camera.left;camera.top=d*.5;camera.bottom=-camera.top;camera.updateProjectionMatrix();render=true
@@ -485,10 +536,12 @@ function aim(v=0,reset=true){
  else{
    if(mode!==1&&!outer().tipSize){q.fromArray(p.q);o.fromArray(p.o).multiplyScalar(.001)}
    let ext=mode===2?(demo===0?current().E:4):outer().E;
-   o.add(V(0,(p.L*.5+ext*.5)*.001,-.0017).applyQuaternion(q))
+   // A positive X tilt puts the free edge (+Y) nearest the camera.
+   const tip=v===2&&(mode===1||mode===3)
+   o.add(V(0,(p.L+ext)*.0005,tip?-p.W*.00023:-.0017).applyQuaternion(q))
  }
  space.quaternion.copy(q.invert());space.position.copy(o).negate().applyQuaternion(q);
- const angles=mode===0?[[0,0,0],[0,Math.PI,0],[0,r*1.47,0],[-1.38,0,Math.PI],under?[.05,Math.PI+.16,0]:[.05,-.16,0]]:[[0,0,0],[0,1.47,0],[-1.51,0,0],[0,Math.PI,0],[0,0,0]];
+ const angles=mode===0?[[0,0,0],[0,Math.PI,0],[0,r*1.47,0],[-1.38,0,Math.PI],under?[.05,Math.PI+.16,0]:[.05,-.16,0]]:[[0,0,0],[0,1.47,0],[1.43,0,0],[0,Math.PI,0],[0,0,0]];
  pivot.rotation.set(...angles[v]);if(flipped)facePivot();on('viewbar',v);size();
 }
 function sync(){
@@ -527,7 +580,8 @@ function sync(){
  }
  $('wear').hidden=tab!==0||loose;$('config').hidden=tab!==0||!a.cap||loose;$('naturalNote').hidden=tab!==0||a.cap
  $('patternPanel').hidden=under||learning
- if(tab===1&&!under&&!learning)patternsUI.refresh([workId,side,mode,all,id,scope.join('')].join('-'),mode===0&&!groupActive())
+ refreshScope(scope)
+ if(tab===1&&!under&&!learning)patternsUI.refresh([workId,side,mode,all,id,scope.join('')].join('-'))
  $('paint').hidden=tab!==1;$('finishing').hidden=tab!==FINISH;if(tab===FINISH)finishing.refresh()
  on('sheer',pickOf('sheer',a.cap||under?shown(a,'sheer')||0:[0,1,2,3][holder(a)?.sheer??3]));buttons('sheer')[3].hidden=under||a.cap
  const preset=[1,4].includes(shown(a,'art')),band=holder(a)?.band
@@ -558,6 +612,7 @@ function sync(){
  }
  $('pose').innerHTML=icon('hand')+(want?'指を伸ばす':'指を曲げる');$('pose').classList.toggle('on',!!want)
  list('viewbar',whole?['手の甲','手のひら','側面','先端','爪拡大']:['正面','側面','先端','裏側',...(mode===3&&!practice&&!loose?['手全体']:[])],v=>{
+  note('')
   if(!practice&&(v===0&&under&&mode||v===3&&mode===3&&a.cap)){setUnder(v===3);return}
   if(mode===3){turn=v!==0;anchor=alignPlaced=armed=picking=false;refreshTools();guideUI.inspect(v)}if(v===4&&(want||bend)){bend=want=0;h.mixer.setTime(0);sync()}aim(v)})
  on('viewbar',view);refreshHistory();stripMode();render=true
@@ -603,15 +658,26 @@ let seq=0;
 // Keep the back button available while the selected hand and its palette load.
 function loadingEditor(busy){
  const main=document.querySelector('main')
+ main.removeAttribute('data-failed')
+ $('loadFailure').hidden=true
  main.setAttribute('aria-busy',String(busy))
  for(const node of [...main.children,$('workTitle'),$('more'),$('moreToggle'),$('openShoot')])node.inert=busy
  if(busy)$('load').lastChild.textContent='モデルを準備中'
  $('load').hidden=!busy
 }
-function loadFailed(error){
+function loadFailed(error,failedSide){
  console.warn(error)
- $('load').lastChild.textContent='読み込めませんでした。戻って開き直してください。'
+ const main=document.querySelector('main')
+ loadingEditor(false)
+ main.dataset.failed='true'
+ for(const node of [...main.children,$('workTitle'),$('more'),$('moreToggle'),$('openShoot')])node.inert=node!==$('stage')
+ $('loadReason').textContent=(failedSide==='R'?'右手':failedSide==='L'?'左手':'手のモデル')+'を読み込めませんでした。'
+ $('loadFailure').hidden=false
+ if(room==='make')saveNote('読込エラー')
+ $('tryLoad').focus({preventScroll:true})
 }
+$('leaveLoad').onclick=()=>pageUI.go('')
+
 async function changeSide(s,onLoaded){
  const my=++seq,at=visit
  loadingEditor(true)
@@ -621,16 +687,55 @@ async function changeSide(s,onLoaded){
   if(onLoaded&&getHand()){
    loadingEditor(false)
    note('手を切り替えられませんでした。もう一度お試しください。')
-  }else loadFailed(error)
+  }else loadFailed(error,s)
   return false
  }
  if(my!==seq||at!==visit)return
  try{onLoaded?.();side=s;wake();
   // The bare hand stays covered while a saved work is still being read.
   show();if(opening!==visit)loadingEditor(false);return true}
- catch(error){loadFailed(error);return false}
+ catch(error){loadFailed(error,s);return false}
 }
-let nailGroup=null
+let nailGroup=null,previousScope=null
+const describeKeys=keys=>{
+ if(keys.length===1)return titleOf(keys[0])
+ if(keys.length===10)return '両手10本'
+ if(keys.length===8&&keys.every(k=>k[1]!=='3'))return '薬指以外の8本'
+ if(keys.length<=3)return keys.length+'本（'+keys.map(titleOf).join('・')+'）'
+ const r=keys.filter(k=>k[0]==='R').length,l=keys.length-r
+ return [r&&'右'+r+'本',l&&'左'+l+'本'].filter(Boolean).join('・')
+}
+const resumeScope=document.createElement('button')
+resumeScope.id='resumeScope';resumeScope.hidden=true
+$('top').after(resumeScope)
+function refreshScope(keys){
+ if(previousScope&&(previousScope.visit!==visit||previousScope.focus!==side+id||keys.length>1||current().tipSize))previousScope=null
+ resumeScope.hidden=!previousScope||mode!==0||room!=='make'
+ if(!resumeScope.hidden){
+  const group=previousScope.keys
+  resumeScope.textContent='前の'+describeKeys(group)+'に戻す'
+  resumeScope.setAttribute('aria-label','前の'+group.map(titleOf).join('、')+'に戻す')
+ }
+ if(tab!==1)return
+ const target=describeKeys(writable())+'・'+(under?'裏':'表')
+ for(const b of [$('pm-fingers'),$('patternTarget')]){
+  b.textContent='柄の対象　'+target+'　⌄'
+  b.setAttribute('aria-label',writable().map(titleOf).join('、')+'の'+(under?'裏':'表')+'。色と柄の対象を変更')
+ }
+}
+resumeScope.onclick=()=>{
+ if(!previousScope||previousScope.visit!==visit||previousScope.focus!==side+id||mode!==0||room!=='make')return
+ const {keys,whole}=previousScope
+ if(keys.some(k=>!hands[k[0]]||nailOf(k).tipSize||busyNail(k)||under&&!nailOf(k).cap)){
+  note('前の指をまとめて選べません。「変える指を選ぶ」で対象を確認してください');return
+ }
+ previousScope=null;all=whole;nailGroup=whole?null:keys.slice();merging=''
+ sync()
+}
+const patternTarget=document.createElement('button')
+patternTarget.id='patternTarget';patternTarget.setAttribute('aria-haspopup','dialog')
+patternTarget.onclick=()=>$('editScope').click()
+$('finishes').before(patternTarget)
 const nailOf=key=>sel[key[0]][+key[1]],groupActive=()=>nailGroup&&mode===0&&room==='make'
 const titleOf=key=>(key[0]==='R'?'右':'左')+names[+key[1]]
 function captureNailGroup(){return nailGroup?.slice()||null}
@@ -654,7 +759,7 @@ const scopeUI=fingerGroup({$,names,colour:key=>{
  await Promise.all([...new Set(keys.map(k=>k[0]))].map(load))
  if(!open()||at!==visit)return false
  const first=keys.includes(side+id)?side+id:keys.find(k=>k[0]===side)||keys[0]
- id=+first[1];all=false;merging=''
+ previousScope=null;id=+first[1];all=false;merging=''
  nailGroup=keys.length>1?keys.slice():null
  if(side!==first[0])await changeSide(first[0])
  else show(false)
@@ -724,7 +829,7 @@ function fitLinks(h,k,s){
 }
 const patternsUI=patternPanel({
  aspect:k=>{const key=targetKey(k);return patternAspect(hands[key[0]]||getHand(),+key[1],holder(nailOf(key))||{})},
- names,targets:aimed,read:k=>holder(nailOf(targetKey(k)))||{},finish:()=>merging='',
+ targets:aimed,read:k=>holder(nailOf(targetKey(k)))||{},finish:()=>merging='',
  apply(changes,key){
   if(under||tab!==1||mode>1||inLesson()||!getHand())return
   const edits=[]
@@ -787,19 +892,26 @@ function openTab(k){
  if(!getHand())return
  if(!broad(k)&&busyNail(side+id)){note(names[id]+'は練習の途中です');return}
  storeDrawer()
+ if(room==='make'&&mode===0&&!broad(k)){
+  const keys=editKeys()
+  if(keys.length>1)previousScope={keys:keys.slice(),whole:all,focus:side+id,visit}
+  nailGroup=null;all=false
+ }
  tab=k;note('')
  if(!k&&under){under=false;if(mode===0)aim(0)}
  if(broad(k)){if(mode>1)openMode(0);else{sync();panel.scrollTop=0}}
  else if(mode!==3)openMode(3)
  else{if(view||turn){turn=false;aim(0)}useTools(k);sync();panel.scrollTop=0}
- if(!broad(k)&&nailGroup)note(names[id]+'の1本だけ編集します。上の指選択で変更できます')
+ if(!broad(k)&&previousScope)note(titleOf(side+id)+'の1本だけ編集します')
  panel.querySelectorAll('.on').forEach(bring)
  restoreDrawer()
+ if(broad(k)&&previousScope)panel.scrollTop=0
  if(k===2&&!hinted&&!guide.active()&&matchMedia('(any-pointer: coarse)').matches){hinted=true;remember('hinted',1);note('指の少し上の丸い印に、筆が当たります')}
 }
 const groupable=()=>mode===0&&!inLesson()
 function chooseFinger(k){
- if(mode!==3||!nailGroup?.includes(side+k))nailGroup=null
+ if(under&&groupable()&&k===0&&sel[side].some(s=>!s.cap)){note('裏側は付け爪だけを選んでください');return}
+ previousScope=null;nailGroup=null
  merging=''
  const group=groupable(),next=k-Number(group),practising=guideUI.session(),far=mode===3&&view===4,was=mode
  all=group&&k===0;if(!all)id=next
@@ -811,6 +923,7 @@ click('lr',k=>{
  const target=k?'L':'R'
  // Keep the selection and pose intact until the other model is available.
  return changeSide(target,()=>{
+  previousScope=null
   if(nailGroup){const next=nailGroup.find(t=>t[0]===target);if(next)id=+next[1];else nailGroup=null}
   merging='';if(mode===1&&current().tipSize)mode=0
   bend=want=0;Object.values(hands).forEach(h=>h.mixer.setTime(0))
@@ -919,11 +1032,36 @@ click('sheer',i=>update({sheer:i}))
 $('fabric').onclick=()=>{striped=!striped;sync()}
 $('wire').onclick=()=>{wire=!wire;scene.traverse(n=>{if(n.userData.w)n.visible=wire});sync()};
 $('pose').onclick=()=>{if(view===4)aim();want=want?0:1;sync()};
-$('reset').onclick=e=>{
- if(!getHand())return
- if(!$('reset').dataset.sure){e.stopPropagation();sureReset(true);return}
- saveState();nailGroup=null;tab=0;closeMenus();wire=false;striped=false;flipped=under=false;grip=1;mode=view=bend=want=demo=0;id=1;all=true;sel={R:fresh(),L:fresh()};Object.values(hands).forEach(h=>{h.mixer.setTime(0);h.nails.forEach((n,i)=>updateCap(h,i));h.root.traverse(n=>{if(n.userData.w)n.visible=false})});changeSide('R').then(()=>{if(history.length)note('最初の状態に戻しました。「戻す」で取り消せます')})};
-function sureReset(yes){$('reset').dataset.sure=yes?'1':'';$('reset').lastChild.textContent=yes?'もう一度押すと、10本とも最初に戻します':'最初に戻す'}
+$('reset').onclick=()=>{
+ if(room!=='make'||!getHand()||stroke||!meta)return
+ closeMenus()
+ $('resetName').textContent=meta.name||'新しい作品'
+ $('resetStatus').textContent=''
+ $('resetDialog').showModal()
+}
+$('cancelReset').onclick=()=>$('resetDialog').close()
+$('resetDialog').oncancel=e=>{if($('confirmReset').disabled)e.preventDefault()}
+$('confirmReset').onclick=async()=>{
+ const dialog=$('resetDialog'),at=visit
+ if(!dialog.open||room!=='make'||!meta||stroke||$('confirmReset').disabled)return
+ const ready=()=>dialog.open&&room==='make'&&at===visit&&!leavingCheck
+ $('confirmReset').disabled=$('cancelReset').disabled=true
+ $('resetStatus').textContent='初期化前の控えを保存しています…'
+ try{
+  await load('R')
+  if(!ready())return
+  if(!await retainWork()||!savedVersion||unsaved)throw Error('保存先を確認してください。')
+  if(!ready())return
+  await lib.rememberReset(savedVersion)
+  if(!ready()||unsaved)return
+  dialog.close()
+  saveState();nailGroup=null;tab=0;closeMenus();wire=false;striped=false;flipped=under=false;grip=1;mode=view=bend=want=demo=0;id=1;all=true;sel={R:fresh(),L:fresh()};Object.values(hands).forEach(h=>{h.mixer.setTime(0);h.nails.forEach((n,i)=>updateCap(h,i));h.root.traverse(n=>{if(n.userData.w)n.visible=false})})
+  if(await changeSide('R')&&at===visit)note('10本を初期化しました。作品の管理から初期化前に戻せます。')
+ }catch(error){
+  console.warn(error)
+  if(ready())$('resetStatus').textContent='初期化を中止しました。通信と保存先の空き容量を確認してください。'
+ }finally{$('confirmReset').disabled=$('cancelReset').disabled=false}
+}
 $('center').onclick=()=>{if(mode===3){turn=false;refreshTools();guideUI.inspect(0)}aim()};function mag(f){zoom=T.MathUtils.clamp(zoom*f,.51,6);size()}
 $('zplus').onclick=()=>mag(1.24);$('zminus').onclick=()=>mag(1/1.24);
 // A short tap with two fingers takes the last change back, with three it returns.
@@ -991,7 +1129,7 @@ stage.onpointerup=e=>{
  pts.delete(e.pointerId);
  if(down&&(mode===0||wholeHand(view))&&getHand()&&!guideUI.session()){
   const k=nailAt(e.x,e.y)
-  if(k>=0){if(mode!==3)nailGroup=null;merging='';if(mode===3)chooseFinger(k),aim(0);else{id=k;all=false;sync()}note(names[id]+'を選択')}
+  if(k>=0){previousScope=null;if(mode!==3)nailGroup=null;merging='';if(mode===3)chooseFinger(k),aim(0);else{id=k;all=false;sync()}note(names[id]+'を選択')}
  }down=null
 }
 stage.addEventListener('wheel',e=>{e.preventDefault();mag(Math.exp(-e.deltaY*.0016))},{passive:false})
@@ -1020,15 +1158,15 @@ function unmount(){dispose(shell);solo=shell=null;quiet()}
 // Turn to the other side of the nail. The tools then work on that side.
 let told=false
 function setUnder(to){
- if(to&&groupActive()&&nailGroup.some(k=>!nailOf(k).cap)){note('裏側は付け爪だけを選んでください');return}
+ if(to&&mode===0&&editKeys().length>1&&editKeys().some(k=>!nailOf(k).cap)){note('裏側は付け爪だけを選んでください');return}
  if(to&&!current().cap){note('裏側は付け爪で飾れます',['付け爪に替える',()=>{update({cap:true});setUnder(true)}]);return}
  if(stroke)cancelTouch()
- const turned=under!==to;under=to;merging=''
+ note('');const turned=under!==to;under=to;merging=''
  if(mode===3){
   rackUI.reset()
   if(turned){if(to&&tool===6)tool=0;makeTool()}
   seals.close();unmount();mountSolo();useTools(tab);aim(0)
-  if(to&&!told&&!outer().tipSize){told=true;note('いまは裏側です。点線より下は、指に付けると隠れます')}
+  if(to&&!told&&!outer().tipSize){told=true;note('裏面の点線より下は、指に付けると隠れます')}
  }else aim(under&&mode===0?1:0)
  sync();panel.scrollTop=0
 }
@@ -1063,6 +1201,7 @@ const mixNow=mixer(()=>[mode===3?(partsMode?rackUI.color():ink):colors[shown(cur
   ownColors.add(col);listColors();update({col})
  }
 },{
+ brush:()=>room==='make'&&mode===3&&tab===2&&!machine.active()&&tool!==6,
  active:()=>room==='make',
  canReplace:()=>room==='make'&&!stroke&&!seals.started()&&tab===1,
  get:()=>room==='make'?meta?.swatches:[],
@@ -1111,9 +1250,11 @@ const partError=parts=>collision(solo.geometry,parts,solo,outer().tipSize?null:g
 const rackUI=rack({$,list,buttons,on,aimBar,items:()=>work().parts||[],save:parts=>{
  const warning=parts.length>=(work().parts?.length||0)&&partError(parts)
  if(warning){note(warning);decorateNail(solo,work().parts);render=true;return}
- const more=under&&parts.length>(work().parts?.length||0)&&solo.userData.covers(parts.at(-1))
+ const added=parts.length>(work().parts?.length||0)
+ const more=under&&added&&solo.userData.covers(parts.at(-1))
  saveState();work().parts=parts;commitLayer(work().layer)
- if(more)note('この場所は、指に付けると隠れます')
+ if(added&&partsMode)undoNote(titleOf(side+id)+'に'+partNames[parts.at(-1).kind]+'を配置'+(more?'。装着すると隠れます':''))
+ else if(more)note('この場所は、指に付けると隠れます')
 },mesh:()=>solo,redraw:()=>render=true,note,undoNote,clash:parts=>partError(parts),ready:()=>partsMode&&mode===3&&!turn&&!stroke,under:()=>under,
  span:()=>{const s=outer(),p=tipSpec(getHand().spec[id],s);return [p.W,p.L+s.E]}})
 const machine=drill({
@@ -1276,6 +1417,11 @@ function refreshTools(){
  $('work').classList.toggle('on',!turn&&!aims);$('work').setAttribute('aria-pressed',!turn&&!aims);$('rotate').setAttribute('aria-pressed',turn)
  $('rotate').classList.toggle('on',turn)
  $('wval').textContent=(+$('width').value).toFixed(2)+' mm'
+ $('brushSelect').textContent=tool===6?'ヤスリ':toolNames[placeOf(tool)]
+ $('widthSelect').textContent=$('wval').textContent
+ $('widthSelect').hidden=tool===FILL&&!artMode
+ $('colourSelect').style.setProperty('--ink',ink)
+ $('colourSelect').setAttribute('aria-label','筆の色 '+ink)
  $('fval').textContent=$('flow').value+'%'
  refreshHistory()
  if(lifted!==offFinger())arrange()
@@ -1462,7 +1608,12 @@ document.addEventListener('pointerdown',e=>{
 },true)
 // Shapes, colours and every kind of decoration share one list of changes.
 let merging=''
-function refreshHistory(){$('undo').disabled=!history.length;$('redo').disabled=!future.length}
+function refreshHistory(){
+ const title=history.at(-1)?.action
+ $('undo').disabled=!history.length;$('redo').disabled=!future.length
+ $('undo').title=title?'戻す　'+title:'戻す'
+ $('undo').setAttribute('aria-label',$('undo').title)
+}
 function snapshot(){
  if(!guideUI.session())return {sel:cloneAll(sel),lighting:desk.capture(),under}
  const {file,layer,parts,artBase,chosen,seq,removal,sheetKind,sheetBase}=work()
@@ -1525,7 +1676,7 @@ function commitLayer(layer,restoring=false){
  if(!restoring&&!guideUI.session())freeCoat(work(),layer)
  touched();work().layer=layer;if(!guideUI.session())editedCap=[getHand(),id];unmount();mountSolo();makeTool();refreshTools();guideUI.mark();if(artMode){desk.refresh();refreshTools()}render=true
 }
-$('undo').onclick=()=>{if(stroke)return;if(seals.started()){useTools(4);note('貼りかけのシールを最初に戻しました');return}if(history.length){const s=history.pop();future.push({...snapshot(),under:s.under});restore(s)}}
+$('undo').onclick=()=>{if(stroke)return;if(seals.started()){useTools(4);note('貼りかけのシールを最初に戻しました');return}if(history.length){note('');const s=history.pop();future.push({...snapshot(),under:s.under});restore(s)}}
 $('redo').onclick=()=>{if(stroke)return;if(future.length){const s=future.pop();history.push({...snapshot(),under:s.under});restore(s)}}
 const finishing=finisher()
 function finisher(){
@@ -2200,12 +2351,28 @@ function press(){
  go.onpointerup=e=>{if(e.timeStamp-since>450&&stroke&&stroke.action!=='sight')press()}
  go.onclick=e=>{if(!e.detail&&e.isTrusted)press()}
 }
+$('endPlace').onclick=()=>{
+ if(stroke)cancelTouch()
+ if(!turn)$('rotate').click()
+ note('配置を終えました。再開は「合わせる」から')
+}
+$('endPlace').setAttribute('aria-label','配置を終える')
 function aimBar(){
  const bar=$('aimBar'),chosen=partsMode?rackUI.selection():seals.active()?!seals.ghost()&&!seals.whole():false
  bar.hidden=!sighting()||turn||picking||!!chosen
+ const adding=mode===3&&putting()&&(partsMode||seals.quick())
+ const list=adding?(partsMode?work().parts:work().seals)||[]:[]
+ const count=list.length,unit=partsMode?'個':'枚'
+ const label=adding?(partsMode?'パーツ':'シール')+count+unit+'を配置済み'+(bar.hidden?'':'・次は見本'):''
+ const info=$('placedInfo')
+ if(info.textContent!==label)info.textContent=label
+ if(label)info.setAttribute('aria-label',titleOf(side+id)+(under?'・裏':'・表')+'　'+label)
+ else info.removeAttribute('aria-label')
+ $('endPlace').hidden=!adding
  if(bar.hidden)return
  const working=stroke&&!['sight','parts','sheet'].includes(stroke.action),filing=tool===6&&!artMode
  $('aimGo').textContent=partsMode?'ここに置く':seals.active()?'ここに貼る':working?(filing?'削るのを止める':'描くのを止める'):armed?'やめる':dabbing()?(tool===FILL&&!artMode?'ここを塗る':tool===2&&!artMode?'ここに点を打つ':'ここに付ける'):filing?'ここから削る':'ここから描く'
+ if(adding&&count)$('aimGo').textContent=partsMode?'続けて置く':'続けて貼る'
  bar.classList.toggle('armed',armed||!!working)
 }
 // ---- the sample stroke: width, colour and strength before anything is painted
@@ -2404,14 +2571,27 @@ function stripMode(){
  const main=document.querySelector('main'),name=room==='make'&&mode!==1&&!(tab===4&&!seals.quick())?strips[tab]:''
  if((main.dataset.strip||'')!==name)main.dataset.strip=name
 }
+for(const [name,area] of [['brushSelect','toolbox'],['widthSelect','widthLine'],['colourSelect','inkRow']]){
+ $(name).onclick=()=>{
+  const main=document.querySelector('main')
+  main.dataset.control=main.dataset.control===area?'':area
+  for(const b of $('drawSummary').children)b.setAttribute('aria-pressed',b=== $(name)&&!!main.dataset.control)
+  panel.scrollLeft=0
+  const active=$(area).querySelector('button.on')
+  if(active)bring(active)
+  size()
+ }
+}
 function foldPanel(shut){
+ document.querySelector('main').dataset.control=''
+ for(const b of $('drawSummary').children)b.setAttribute('aria-pressed','false')
  storeDrawer()
  document.querySelector('main').classList.toggle('full',shut);stripMode();panel.scrollTop=panel.scrollLeft=0
  restoreDrawer()
  const chosen=[...panel.querySelectorAll('.on')].filter(b=>b.clientWidth);(shut?chosen.slice(0,1):chosen).forEach(bring)
  $('panelToggle').setAttribute('aria-expanded',!shut)
- $('panelToggle').innerHTML=icon(shut?'up':'down')+(shut?'道具':'閉じる')
- $('panelToggle').setAttribute('aria-label',shut?'道具のメニューを開く':'道具のメニューを閉じる')
+ $('panelToggle').innerHTML=icon(shut?'up':'down')+(shut?'道具':'爪を広く表示')
+ $('panelToggle').setAttribute('aria-label',shut?'道具のメニューを開く':'爪を広く表示')
 }
 $('panelToggle').onclick=()=>foldPanel($('panelToggle').getAttribute('aria-expanded')==='true')
 foldPanel(false)
@@ -2419,7 +2599,7 @@ foldPanel(false)
 const menus=[['viewToggle','viewMenu'],['moreToggle','more']]
 function closeMenus(except){
  for(const [key,menu] of menus)if(menu!==except){$(menu).classList.remove('open');$(key).setAttribute('aria-expanded',false);if(menu==='viewMenu')$(menu).hidden=true}
- if(except!=='more')sureReset(false)
+
 }
 for(const [key,menu] of menus)$(key).onclick=()=>{
  closeMenus(menu)
@@ -2581,7 +2761,16 @@ const sheetRows=design=>describeDesign(design,{names,forms,labels,patterns,color
 const photograph=showcase({get renderer(){return renderer},scene,names,load,title:()=>room==='make'?meta.name:'',
  key:()=>room==='make'?workId:'',rows:()=>sheetRows(sel),
  note:()=>room==='make'?meta?.sheetMemo:'',
- memo:s=>{if(room==='make'&&meta&&s!==(meta.sheetMemo||'')){meta.sheetMemo=s;touched()}},
+ memo:async s=>{
+  const m=meta
+  if(room!=='make'||!m||!await lib.retry()||meta!==m||room!=='make')return false
+  const previous=m.sheetMemo
+  m.sheetMemo=s
+  touched()
+  if(await saveWork()&&persistent)return true
+  if(m===meta&&m.sheetMemo===s)m.sheetMemo=previous
+  return false
+ },
  ready:()=>{
   if(seals.started()){note('シールの貼り付けを完了するか、取り消してから撮影してください');return false}
   putDownMachine();if(mode===1&&!outer().tipSize)openMode(0)
@@ -2649,6 +2838,11 @@ function saveWork(){
    if(copy&&before===pendingBefore)pendingBefore=null
    if(m!==meta)return true
    const old=m.id
+   prepared.delete(old)
+   if(window.history.state?.newNail===old){
+    const {newNail,...state}=window.history.state
+    try{window.history.replaceState(state,'')}catch{}
+   }
    Object.assign(m,{...result.meta,name:m.name===row.name?result.meta.name:m.name,swatches:m.swatches,sheetMemo:m.sheetMemo})
    savedVersion=result.meta
    if(result.forked){
@@ -2788,7 +2982,7 @@ async function putDesign(next,{side:hand='R',id:nail=1,all:group=false,mode:m=0}
    const request=seq
    sync()
    try{await Promise.all([...new Set(nailGroup.map(k=>k[0]))].map(load))}
-   catch(error){if(at===visit&&request===seq)loadFailed(error);return false}
+   catch(error){if(at===visit&&request===seq)loadFailed(error,!hands.R?'R':!hands.L?'L':null);return false}
    if(at!==visit||request!==seq)return false
    sync()
   }
@@ -2800,6 +2994,7 @@ async function putDesign(next,{side:hand='R',id:nail=1,all:group=false,mode:m=0}
 async function leaveSpace(){
  const from=room
  if(!from)return
+ $('tryLoad').onclick=null;note('')
  ++seq // A pending changeSide must not remount the editor after navigation.
  guide.stop();closeMenus();if(stroke)cancelTouch()
  if(typeof mixNow!=='undefined')mixNow.reset?.()
@@ -2844,7 +3039,7 @@ async function openWork(key){
    if(!!saved!==!!row)throw Error('作品の記録が一致しません')
    if(saved&&![1,2].includes(saved.v))throw Error('作品の保存形式に対応していません')
    if(saved){next=adopt(await unpack(saved.sel,toCanvas,true));m=row}
-   else if(!prepared.has(key)){alert(!persistent?'保存先を開けません。作品一覧で再読み込みしてください。':'この作品は削除されたか、別のブラウザで作られました。');pageUI.go('');return}
+   else if(!prepared.has(key)&&window.history.state?.newNail!==key){alert(!persistent?'保存先を開けません。作品一覧で再読み込みしてください。':'この作品は削除されたか、別のブラウザで作られました。');pageUI.go('');return}
   }
  }catch(e){
   // Never continue on an empty hand here. Its first change would replace the work.
@@ -2852,7 +3047,12 @@ async function openWork(key){
   alert('この作品を開けませんでした。');pageUI.go('');return
  }
  if(my!==visit)return
- prepared.delete(key)
+ // History entries for untouched drafts may be revisited with Back/Forward.
+ // Saved rows always win. No empty design is inserted for a visit.
+ if(!m&&prepared.has(key)&&!o.sel&&location.hash==='#make/'+key){
+  try{window.history.replaceState({...window.history.state,newNail:key},'')}catch{}
+ }
+ if(m||o.sel)prepared.delete(key)
  next??={R:fresh(),L:fresh()}
  ownColors.clear();[...next.R,...next.L].forEach(s=>{ownColors.add(s.col);if(s.natural?.col!=null)ownColors.add(s.natural.col);if(s.back?.col!=null)ownColors.add(s.back.col)});listColors()
  room='make';workId=key;unsaved=false
@@ -2860,13 +3060,21 @@ async function openWork(key){
  savedVersion=m
  saveNote('読込中…')
  const point=m?cursorInfo(m.cursor,m.side):null
- const ready=await putDesign(next,point||{side:o.side,id:o.id,all:o.id==null},point)
- if(my!==visit||!ready)return
+ // Keep the decoded work, including unsaved examples, across retries.
+ const mount=async()=>{
+  if(my!==visit||workId!==key)return
+  $('tryLoad').onclick=null
+  saveNote('読込中…')
+  const ready=await putDesign(next,point||{side:o.side,id:o.id,all:o.id==null},point)
+  if(my!==visit)return
+  if(!ready){$('tryLoad').onclick=mount;return}
  opening=-1
  loadingEditor(false)
  saveNote(statusText())
  if(o.sel)touched()
- if(o.coach){foldPanel(false);guide.start()}
+  if(o.coach){foldPanel(false);guide.start()}
+ }
+ await mount()
 }
 async function openLesson(part){
  const my=++visit
@@ -2874,7 +3082,10 @@ async function openLesson(part){
   await leaveSpace()
   if(my!==visit)return
   room='lesson'
-  await putDesign(lesson.sel,lesson)
+  if(!await putDesign(lesson.sel,lesson)){
+   if(my===visit)$('tryLoad').onclick=()=>{room='';openLesson(part)}
+   return
+  }
  }
  if(my===visit&&getHand())foldPanel(false),openMode(part==='demo'?2:busyNail(side+id)?3:0)
 }
@@ -2913,23 +3124,36 @@ async function drawPicture(m){
 // A slow library read must not open a different work after navigation.
 // A burst of requests decodes one set at a time, keeping only the last tap.
 let requestedPhoto=null,readingPhoto=false
-async function photographWork(m){
- requestedPhoto={work:m,at:visit}
+async function photographWork(m,refresh){
+ requestedPhoto={work:m,at:visit,refresh}
  if(readingPhoto)return
  readingPhoto=true
  try{
   while(requestedPhoto){
-   const {work,at}=requestedPhoto
+   const {work:item,at,refresh:reload}=requestedPhoto
    requestedPhoto=null
    if(at!==visit)continue
-   let design
-   try{design=await savedDesign(work.id)}
+   let design,work
+   try{
+    // Match the note to exactly the revision being photographed.
+    const [row,version]=await lib.readWork(item.id)
+    if(!row||!version||row.v>2)throw Error('作品を読み込めませんでした。')
+    work={...version}
+    design=adopt(await unpack(row.sel,toCanvas))
+   }
    catch(e){if(at===visit&&!requestedPhoto)throw e;continue}
    if(at!==visit||requestedPhoto)continue
    const built={}
    photograph({
     current:()=>({digit:1,side:work.side||'R',close:false}),
     key:()=>work.id,rows:()=>sheetRows(design),note:()=>work.sheetMemo,
+    memo:async sheetMemo=>{
+     if(!await lib.retry())return false
+     work.rev=await lib.saveMemo(work,sheetMemo)
+     work.sheetMemo=sheetMemo
+     if(at===visit)reload?.().catch(console.warn)
+     return true
+    },
     designs:h=>built[h.s]??=savedNails(h,design[h.s]),
     close:()=>Object.values(built).flat().forEach(dispose)
    },work.name)

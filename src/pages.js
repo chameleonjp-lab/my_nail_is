@@ -86,11 +86,17 @@ export function pages({$,lib,studio}){
    open.append(make('b',(w.favorite?'★ ':'')+w.name),make('small',day(w.updated)))
    open.onclick=()=>go('make/'+w.id)
    more.setAttribute('aria-label',w.name+'の名前の変更・複製・削除');more.onclick=()=>edit(w)
-   photo.innerHTML=$('openShoot').querySelector('svg').outerHTML+'写真に保存'
+   photo.innerHTML=$('openShoot').querySelector('svg').outerHTML+'撮影・画像保存'
    photo.setAttribute('aria-label',w.name+'をポーズつきの写真にする')
-   photo.onclick=()=>studio.photograph(w).catch(e=>{console.error(e);alert('この作品を開けませんでした。')})
+   photo.onclick=()=>studio.photograph(w,list).catch(e=>{console.error(e);alert('この作品を開けませんでした。')})
    card.append(open,more,photo);return card
   }))
+  const latest=thumbs.get(works[0]?.id)?.img
+  const photo=$('resumePhoto')
+  if(!latest)photo.textContent=works.length?'画像を準備中…':''
+  else if(photo.firstElementChild?.src!==latest.src){
+   const img=latest.cloneNode();img.loading='eager';photo.replaceChildren(img)
+  }
   for(const [id,{img}] of thumbs)if(!keep.has(id)){
    URL.revokeObjectURL(img.src);thumbs.delete(id)
   }
@@ -101,8 +107,8 @@ export function pages({$,lib,studio}){
  }
  function edit(w){
   if(!w)return
-  extra.edit(w)
   picked=w;$('workNameInput').value=w.name;$('workExtra').hidden=here!=='home'
+  extra.edit(w)
   $('dropWork').textContent='削除する';$('dropWork').dataset.sure=''
   $('workDlg').showModal()
  }
@@ -125,14 +131,25 @@ export function pages({$,lib,studio}){
  })
  $('dropWork').onclick=run(async()=>{
   const b=$('dropWork')
-  if(!b.dataset.sure){b.dataset.sure='1';b.textContent='本当に削除する';return}
-  $('workDlg').close();extra.removed(await lib.remove(picked.id,picked));await list()
+  const w=picked
+  if(!b.dataset.sure){b.dataset.sure='1';b.textContent='「'+w.name+'」を削除する（60秒間は復元可）';return}
+  if(b.disabled)return
+  b.disabled=true
+  try{
+   const row=await lib.trash(w)
+   if(w===picked)$('workDlg').close()
+   extra.removed(row);await list()
+  }catch(e){
+   console.warn(e)
+   alert('「'+w.name+'」は削除しませんでした。変更の有無と復元用の空き容量を確認してください。')
+   await list()
+  }finally{b.disabled=false}
  })
  $('back').onclick=()=>go(here==='lesson'?'learn':here==='make'?origin:'')
  $('startNew').onclick=()=>start()
  $('resume').onclick=()=>{if(shown[0])go('make/'+shown[0].id)}
  $('goLearn').onclick=()=>go('learn')
- $('workTitle').onclick=()=>edit(studio.work())
+ $('manageWork').onclick=$('workTitle').onclick=()=>edit(studio.work())
  $('startCoach').onclick=()=>start({name:'はじめての作品',coach:true})
  $('goPractice').onclick=()=>go('learn/practice')
  $('goDemo').onclick=()=>go('learn/demo')

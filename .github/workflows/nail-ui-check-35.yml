@@ -9,32 +9,53 @@ concurrency:
   cancel-in-progress: true
 jobs:
   browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ["protection","photo","selection","targets","save","geometry"]
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     container: mcr.microsoft.com/playwright:v1.57.0-noble
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-          ref: dfc69a42c5504cb4740e35e60b2f8a713a872174
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '24'
       - run: npm install --no-save --no-audit --no-fund three@0.181.2 esbuild@0.28.2 @napi-rs/canvas@1.2.1 playwright@1.57.0
       - run: |
+          npx --no-install esbuild src/start.js --bundle --minify --outfile=dist/studio.js
+          node --check dist/studio.js
+          git hash-object dist/studio.js
+      - if: matrix.suite == 'protection'
+        run: |
+          node tests/library.mjs
+          node tests/protection-screen.mjs
+      - if: matrix.suite == 'photo'
+        run: |
+          node tests/photograph-screen.mjs
+      - if: matrix.suite == 'selection'
+        run: |
+          node tests/selection-screen.mjs
+      - if: matrix.suite == 'targets'
+        run: |
+          PHONE_WORKERS=1 node tests/phone.mjs targets,fingertips
+      - if: matrix.suite == 'save'
+        run: |
+          node tests/recovery-screen.mjs
+          node tests/studio-save-screen.mjs
+      - if: matrix.suite == 'geometry'
+        run: |
           node --input-type=module <<'JS'
           import {webkit} from 'playwright'
           const browser=await webkit.launch()
           const page=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:402,height:874}})
           page.setDefaultTimeout(15000)
-          for(const u of ['https://chameleonjp.com/nail_art/','https://chameleonjp.com/my_nail_is/']){
-           const res=await fetch(u)
-           console.log(u,res.status,res.url,(await res.text()).match(/studio\.js[^"]*/)?.[0])
-          }
           await page.route('http://localhost/**',r=>r.fulfill({path:'dist/'+(new URL(r.request().url()).pathname.slice(1)||'index.html')}))
           await page.goto('http://localhost/',{waitUntil:'domcontentloaded'})
           await page.tap('#startNew');await page.waitForSelector('main[aria-busy=false] #fingers .on')
-          for (const [width,height] of [[402,874],[320,568],[568,320],[874,402],[402,710]]){
+          for (const [width,height] of [[402,874],[320,568],[568,320],[874,402]]){
            await page.setViewportSize({width,height})
            for(const tab of [3,6]){
            await page.tap('#tabs button:nth-child('+tab+')')

@@ -229,17 +229,28 @@ export function mixer(open,apply,library){
  $('pinShot').onclick=()=>{pinned=!pinned;pin()}
  $('unpinPhoto').onclick=()=>{pinned=false;pin()}
  $('openReference').onclick=()=>show(null,true)
+ $('foldPhoto').onclick=()=>{
+  const small=$('referenceDock').classList.toggle('small')
+  $('foldPhoto').textContent=small?'＋':'−'
+  $('foldPhoto').setAttribute('aria-label',small?'参考写真を広げる':'参考写真を小さくする')
+ }
+ $('movePhoto').onclick=()=>{
+  const left=$('referenceDock').classList.toggle('left')
+  $('movePhoto').setAttribute('aria-label',left?'参考写真を右側へ':'参考写真を左側へ')
+ }
  $('removePhoto').onclick=forget
  dlg.onclose=()=>{if(!dlg.open){revision++;drag=null;destination=null;referenceOnly=false}}
  function show(input,ref=false){
   if(dlg.open)return
   destination=input?.type==='color'?input:null
-  referenceOnly=ref
+  referenceOnly=ref&&!library.brush()
   ;[original,model,style]=open()
   if(destination)original=destination.value
   if(!original)original='#ffffff'
   const active=library.active()
-  $('applyMix').textContent=ref?'戻る':'色を決定'
+  $('applyMix').textContent=ref?(referenceOnly?'閉じる':'筆に使う'):'色を決定'
+  $('cancelMix').textContent='キャンセル'
+  $('cancelMix').hidden=referenceOnly
   $('savedColours').hidden=!active;$('multiPick').disabled=!active
   $('replacePalette').open=false;$('replacePalette').hidden=ref||!library.canReplace()
   $('swatchInfo').textContent=''

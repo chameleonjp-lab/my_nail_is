@@ -1,29 +1,38 @@
 // Choose which fingers receive a copy of the finished nail.
 export function copier({$,names,source,busy,ready,apply}){
  const dialog=$('copyDlg'),chosen=new Set()
- let from
+ let from,intent=''
+ const intents=document.createElement('div')
+ intents.id='copyIntent'
+ intents.setAttribute('role','group');intents.setAttribute('aria-label','写し方')
+ for(const [key,label] of [['add','飾りを追加'],['part','一部を写す'],['all','全部置き換える']]){
+  const b=document.createElement('button')
+  b.dataset.action=key;b.textContent=label
+  b.onclick=()=>{
+   if(running||intent===key)return
+   intent=key;chosen.clear();controls.open=key==='part'
+   for(const k in checks)checks[k].checked=false
+   refresh()
+  }
+  intents.append(b)
+ }
  const controls=document.createElement('details')
  controls.id='copyScope'
  controls.innerHTML='<summary>写す内容・向き</summary><div id="copyOptions"></div>'
  const opts=controls.lastChild
- const tags={all:'全部を置き換える',color:'色と透け感',pattern:'先端・柄',ink:'描いた絵と光',seals:'シール',parts:'パーツ',finish:'仕上げ',shape:'形・長さ',back:'裏面'}
+ const tags={color:'色と透け感',pattern:'先端・柄',ink:'描いた絵と光',seals:'シール',parts:'パーツ',finish:'仕上げ',shape:'形・長さ',back:'裏面'}
  const checks={}
  for(const [name,value] of Object.entries({...tags,mirror:'左右反転',exact:'石を実寸で'})){
   const label=document.createElement('label'),b=document.createElement('input')
   b.type='checkbox';b.id='copy-'+name;checks[name]=b;label.append(b,value)
-  if(name==='all')label.className='copyAll'
-  b.onchange=()=>{
-   if(name==='all'&&b.checked)for(const k in tags){if(k!=='all')checks[k].checked=false}
-   else if(name in tags)checks.all.checked=false
-   refresh()
-  }
+  b.onchange=refresh
   opts.append(label)
  }
- const selected=()=>Object.keys(tags).filter(k=>checks[k].checked)
+ const selected=()=>intent==='all'?['all']:intent==='part'?Object.keys(tags).filter(k=>checks[k].checked):[]
  const help=dialog.querySelector('.copyBody p'),warn=document.createElement('p'),same=document.createElement('button')
  warn.id='copyWarn';warn.setAttribute('role','status')
  same.textContent='反対の手の同じ指';same.id='otherFinger'
- help.before(controls);$('copyTo').after(warn);dialog.querySelector('.copyQuick').after(same)
+ help.before(intents,controls);$('copyTo').after(warn);dialog.querySelector('.copyQuick').after(same)
  same.onclick=()=>fill(k=>k[0]!==from.side&&+k[1]===from.id)
  let running=false,generation=0
 
@@ -33,18 +42,25 @@ export function copier({$,names,source,busy,ready,apply}){
    const on=chosen.has(b.dataset.nail)
    b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)
   }
-  const parts=selected()
+  const parts=selected(),all=intent==='all',editing=all||intent==='part'
+  for(const b of intents.children)b.setAttribute('aria-pressed',b.dataset.action===intent)
+  const entry=dialog.querySelector('.pieceEntry')
+  if(entry)entry.hidden=intent!=='add'
+  for(const el of [controls,dialog.querySelector('.copyQuick'),same,$('copyTo'),warn,$('copyGo')])el.hidden=!editing
+  for(const name in tags)checks[name].parentElement.hidden=all
   warn.textContent=''
-  const caption=parts.map(k=>tags[k]).join('、')||'写す内容を選んでください'
-  controls.firstChild.textContent=caption+(checks.mirror.checked?'・反転':'')+(checks.exact.checked?'・実寸':'')+'　変更'
-  help.textContent=checks.all.checked?'選んだ指の形、表と裏のデザインをまとめて置き換えます。':'指定した箇所だけ置き換えます。元の指にない飾りは外れます。'
+  const caption=all?'形と表裏':parts.map(k=>tags[k]).join('、')
+  controls.firstChild.textContent=(all?'向き・大きさ':caption||'写す内容を選んでください')+(checks.mirror.checked?'・反転':'')+(checks.exact.checked?'・実寸':'')
+  help.hidden=intent==='add'
+  help.textContent=!editing?'先に写し方を選んでください。':all?'選んだ指の形、表と裏のデザインをまとめて置き換えます。':'選んだ内容だけを置き換えます。元の指にない飾りは、対象に含めた場合に外れます。'
   $('copyGo').disabled=!chosen.size||!parts.length||running
-  $('copyGo').textContent=chosen.size?chosen.size+'本に写す':'写す先を選んでください'
+  $('copyGo').textContent=!parts.length?'写す内容を選んでください':!chosen.size?'写す先を選んでください':chosen.size+'本の'+caption+'を置き換える'
  }
  function open(){
   if(!ready())return
   generation++;running=false;from=source();chosen.clear();controls.open=false
-  for(const k in checks)checks[k].checked=k==='all'
+  intent='';dialog.querySelector('.copyBody').inert=false
+  for(const k in checks)checks[k].checked=false
   $('copyTitle').textContent=hands.find(h=>h[0]===from.side)[1]+'の'+names[from.id]+'を写す'
   $('copyTo').replaceChildren(...hands.map(([side,label])=>{
    const row=document.createElement('div'),title=document.createElement('b')
@@ -59,7 +75,7 @@ export function copier({$,names,source,busy,ready,apply}){
    })
    return row
   }))
-  refresh();dialog.showModal()
+  refresh();dialog.showModal();dialog.scrollTop=0;dialog.querySelector('.copyBody').scrollTop=0
  }
  const [one,both]=dialog.querySelectorAll('.copyQuick button')
  const fill=test=>{
@@ -73,7 +89,7 @@ export function copier({$,names,source,busy,ready,apply}){
   if(running||!chosen.size||!selected().length)return
   const ticket=generation
   const active=()=>dialog.open&&generation===ticket&&!$('pieceDlg')?.open
-  running=true;$('copyGo').disabled=true
+  running=true;dialog.querySelector('.copyBody').inert=true;$('copyGo').disabled=true
   const targets=[...chosen].map(nail=>({side:nail[0],id:+nail[1]}))
   try{
    const error=await apply(targets,selected(),checks.mirror.checked,checks.exact.checked,active)
@@ -81,6 +97,6 @@ export function copier({$,names,source,busy,ready,apply}){
    if(!error)dialog.close()
    else warn.textContent=error
   }catch(e){console.error(e);if(active())warn.textContent='写せませんでした。内容を確認してください。'}
-  finally{if(generation===ticket){running=false;$('copyGo').disabled=!chosen.size||!selected().length}}
+  finally{if(generation===ticket){running=false;dialog.querySelector('.copyBody').inert=false;$('copyGo').disabled=!chosen.size||!selected().length}}
  }
 }

@@ -234,7 +234,76 @@ export function showcase(api){
   return active=>[...row.children].forEach((b,i)=>{const was=b.getAttribute('aria-pressed')==='true';b.setAttribute('aria-pressed',i===active);if(i===active&&!was&&row.scrollWidth>row.clientWidth+2)row.scrollLeft=b.offsetLeft-row.offsetLeft-40})
  }
  const setOutput=group('shotMode',['手に載せる','爪だけ10本','デザイン表'],i=>{output=i;update()})
- const setPose=group('frames',styles,i=>{style=i;update()})
+ const picker=$('posePicker'),detail=$('sheetDetail'),choices=dialog.querySelector('.shootChoices')
+ let sheetRows=[],previewJob=0,session=0,origin
+ const setPose=group('frames',styles,i=>{style=i;picker.close();update()})
+ const cards=[...$('frames').children]
+ cards.forEach((card,i)=>{
+  const type=document.createElement('small'),slot=document.createElement('span')
+  type.textContent=pair(i)?'両手':i===4?'1本':'片手'
+  slot.setAttribute('aria-hidden','true')
+  card.prepend(slot,type)
+ })
+ function clearCards(){
+  ++previewJob
+  for(const card of cards){
+   const slot=card.firstElementChild
+   if(slot.firstElementChild)slot.firstElementChild.width=0
+   slot.replaceChildren()
+  }
+ }
+ $('closePoses').onclick=()=>picker.close()
+ picker.onclose=()=>{if(!picker.open)clearCards()}
+ $('poseTitle').onclick=async()=>{
+  if(picker.open||output)return
+  clearCards()
+  const job=previewJob,current=()=>dialog.open&&picker.open&&job===previewJob
+  picker.showModal();picker.scrollTop=0
+  $('poseMessage').textContent='この作品で見本を準備しています。名前からも選べます。'
+  // Render one small frame at a time from the actual nails. No PNG copies
+  // or cached rig references survive a closed chooser.
+  let failed=0
+  for(let i=0;i<styles.length;i++){
+   await new Promise(next=>requestAnimationFrame(next))
+   if(!current())return
+   try{
+    const hands=await Promise.all((pair(i)?['L','R']:[side]).map(api.load))
+    if(!current())return
+    const image=capture(api,hands,source,i,digit,turn,.12,tone===STRIPES)
+    cards[i].firstElementChild.append(image)
+   }catch{
+    if(!current())return
+    cards[i].firstElementChild.textContent='見本なし'
+    ++failed
+   }
+  }
+  $('poseMessage').textContent=failed?'一部の見本を作れませんでした。名前から選べます。':''
+ }
+ function showRows(asImage){
+  $('readRows').setAttribute('aria-pressed',!asImage)
+  $('readImage').setAttribute('aria-pressed',asImage)
+  $('sheetRows').hidden=asImage
+  $('sheetImage').hidden=!asImage
+  if(asImage){
+   $('sheetLarge').src=url
+   $('sheetImage').scrollTo(0,0)
+  }
+ }
+ $('readRows').onclick=()=>showRows(false)
+ $('readImage').onclick=()=>showRows(true)
+ $('closeSheet').onclick=()=>detail.close()
+ detail.onclose=()=>{
+  if(!detail.open){$('sheetLarge').removeAttribute('src');$('sheetRows').replaceChildren()}
+ }
+ $('inspectSheet').onclick=()=>{
+  if(output!==2||!url||detail.open)return
+  $('sheetRows').replaceChildren(...sheetRows.map(({name,info})=>{
+   const row=document.createElement('details'),label=document.createElement('summary'),text=document.createElement('p')
+   label.textContent=name;text.textContent=info
+   row.append(label,text);return row
+  }))
+  showRows(false);detail.showModal();$('sheetRows').scrollTop=0
+ }
  const setTint=group('tones',backgrounds,i=>{const redraw=tone===STRIPES||i===STRIPES;tone=i;update(redraw)})
  const setSide=group('shotSide',['右手','左手'],i=>{side=i?'L':'R';update()})
  const setDigit=group('shotFinger',api.names,i=>{digit=i;update()})
@@ -243,7 +312,9 @@ export function showcase(api){
  function release(){
   // WebKit need not settle decode() when a pending src is removed.
   stopDecode?.()
-  $('shareShot').hidden=true;preview.removeAttribute('src');$('saveShot').removeAttribute('href')
+  $('shareShot').hidden=$('shareHint').hidden=true
+  $('inspectSheet').disabled=true
+  preview.removeAttribute('src');$('saveShot').removeAttribute('href')
   if(url)URL.revokeObjectURL(url)
   url=shot=null
  }
@@ -298,7 +369,9 @@ export function showcase(api){
    if(id!==seq||!dialog.open)return
    shot=b;url=next;preview.style.aspectRatio=width+'/'+height;preview.classList.toggle('clear',clear)
    $('saveShot').href=url;$('saveShot').download=photoName({title:name,id:source.key?.(),mode:output,style,label:styles[style],side,finger:api.names[digit],turn,tone,both:pair(style),stamp:Date.now(),serial:++serial})
-   $('shareShot').hidden=!sharable()
+   $('shareShot').hidden=$('shareHint').hidden=!sharable()
+   $('inspectSheet').disabled=output!==2
+   preview.alt=output===2?'10本のデザイン表。拡大すると指ごとの詳細を確認できます。':output?'爪だけ10本':styles[style]
    msg.textContent=output===1?'上段は左、下段は右。左から親指順です。'+(clear?'市松部分は透明です。':''):clear?'市松模様の所は透明です。ほかの写真や文字の上に重ねられます。':width.toLocaleString('ja')+' × '+height.toLocaleString('ja')+'　画像の長押しでも保存できます。'
   }finally{
    if(canvas!==plate)canvas.width=0
@@ -311,7 +384,8 @@ export function showcase(api){
   clearTimeout(memoTimer)
   setOutput(output);setPose(style);setSide(side==='R'?0:1);setDigit(digit);setAngle(1+turn/12);setTint(tone)
   $('shotFinger').hidden=!!output||style!==4;$('shotSide').hidden=!!output||pair(style)
-  $('frames').hidden=$('poseTitle').hidden=!!output
+  $('poseTitle').hidden=!!output
+  $('currentPose').textContent=styles[style]
   $('sheetOptions').hidden=output!==2
   $('shotAngle').hidden=$('lightTitle').hidden=$('tones').hidden=$('tonesTitle').hidden=output===2
   msg.textContent='撮影中…';release()
@@ -326,7 +400,8 @@ export function showcase(api){
     if(output===2){
      const sheet=surface(1,1)
      try{
-      plate=layoutSheet(sheet,{title:caption,note:$('sheetMemo').value,rows:source.rows(),
+      sheetRows=source.rows()
+      plate=layoutSheet(sheet,{title:caption,note:$('sheetMemo').value,rows:sheetRows,
        photos:rotation=>capture(api,hands,source,BOARD,digit,rotation,.75,false)})
      }catch(error){sheet.width=0;throw error}
     }else plate=capture(api,hands,source,output===1?BOARD:style,digit,turn,1,tone===STRIPES)
@@ -341,34 +416,74 @@ export function showcase(api){
  // On a phone the share sheet can put the picture straight into the photo library.
  const file=()=>new File([shot],$('saveShot').download,{type:'image/png'})
  function sharable(){
-  try{return matchMedia('(any-pointer: coarse)').matches&&!!navigator.canShare?.({files:[file()]})}catch{return false}
+  try{return typeof navigator.share==='function'&&!!navigator.canShare?.({files:[file()]})}catch{return false}
  }
- $('shareShot').onclick=()=>navigator.share({files:[file()]}).catch(e=>{if(e.name!=='AbortError')msg.textContent='共有できませんでした。「写真を保存」を使ってください。'})
+ $('shareShot').onclick=async()=>{
+  if(!shot||!sharable())return
+  const id=seq
+  try{
+   await navigator.share({files:[file()]})
+   if(id===seq)msg.textContent='共有先で結果を確認してください。'
+  }catch(e){
+   if(id===seq)msg.textContent=e.name==='AbortError'?'共有をキャンセルしました。':'共有できませんでした。「画像をダウンロード」をお試しください。'
+  }
+ }
  // A saved work can be photographed from the list with its own set of nails.
  function open(from,title){
   if(dialog.open)return
   if(source!==api)source.close()
   source=from;name=(title||'Nail-Studio').replace(/[\\/:*?"<>|\s]+/g,'_')
   caption=title||'Nail Studio'
+  ++session
   $('sheetMemo').value=source.note?.()||''
-  const current=from.current()
-  digit=current.digit;side=current.side
+  $('saveMemo').hidden=!source.key?.()||!source.memo
+  busyMemo(false)
+  $('memoStatus').textContent=$('saveMemo').hidden?'練習中は画像だけに反映します。':'作品に保存するまでは、今回の画像だけに反映します。'
+  const current=from.current(),key=[source.key?.(),current.side,current.digit].join('/')
+  if(key!==origin){digit=current.digit;side=current.side;origin=key}
   dialog.showModal();update()
+  dialog.scrollTop=choices.scrollTop=0
  }
  $('sheetMemo').oninput=()=>{
   ++seq;release();queued=false
   if(!encoding)clearPlate()
-  source.memo?.($('sheetMemo').value)
+  $('memoStatus').textContent='この画像だけに反映します。作品のメモは変わりません。'
   msg.textContent='メモを反映中…'
   clearTimeout(memoTimer);memoTimer=setTimeout(()=>{if(dialog.open&&output===2)update()},650)
  }
- $('refreshSheet').onclick=()=>update()
- $('saveShot').addEventListener('click',()=>{msg.textContent='写真を書き出しました。端末の「ダウンロード」か「ファイル」を見てください。'})
+ function busyMemo(state){
+  $('sheetMemo').readOnly=state
+  $('saveMemo').disabled=$('refreshSheet').disabled=state
+ }
+ $('refreshSheet').onclick=()=>{
+  $('memoStatus').textContent='この画像だけに反映します。作品のメモは変わりません。'
+  update()
+ }
+ $('saveMemo').onclick=async()=>{
+  if(!source.memo||!source.key?.()||$('saveMemo').disabled)return
+  const job=session
+  busyMemo(true)
+  $('memoStatus').textContent='作品にメモを保存しています…'
+  try{
+   const ok=await source.memo($('sheetMemo').value)
+   if(job!==session||!dialog.open)return
+   $('memoStatus').textContent=ok?'このブラウザの作品にメモを保存しました。':'保存できません。空き容量とブラウザの保存設定を確認してください。'
+   if(ok&&source===api)caption=api.title()||caption
+   if(output===2)update()
+  }catch(e){
+   if(job===session&&dialog.open)$('memoStatus').textContent='保存できませんでした。作品一覧で変更を確認してください。'
+  }finally{if(job===session)busyMemo(false)}
+ }
+ $('saveShot').addEventListener('click',e=>{
+  if(!url||e.defaultPrevented)return
+  msg.textContent='ダウンロードを開始しました。「ファイル」などで保存先を確認してください。'
+ })
  $('openShoot').onclick=()=>{if(api.ready())open(api,api.title())}
  $('endShoot').onclick=()=>dialog.close()
  dialog.onclose=()=>{
   // The close event is queued; it may belong to a previous opening.
   if(dialog.open)return
+  ++session;picker.close();detail.close();clearCards();sheetRows=[]
   clearTimeout(memoTimer);$('sheetMemo').value='';++seq;queued=false;clearPlate();release();if(source!==api)source.close();source=api;api.resume()
  }
  return open

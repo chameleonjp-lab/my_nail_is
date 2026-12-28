@@ -18,6 +18,7 @@ export function coach({$,host,at,drawn,fit}){
  let k=-1,timer
  function mark(){
   document.querySelectorAll('.coached').forEach(el=>el.classList.remove('coached'))
+  host.closest('main').classList.toggle('firstShape',k===0)
   if(k<0)return
   document.querySelectorAll(steps[k].ring).forEach(el=>el.classList.add('coached'))
  }
@@ -25,13 +26,13 @@ export function coach({$,host,at,drawn,fit}){
   const s=steps[k]
   count.textContent='使い方 '+(k+1)+' / '+steps.length;text.textContent=s.text
   skip.textContent=s.last?'わかりました':'次へ';quit.hidden=!!s.last
-  mark();fit();setTimeout(bringIn,120)
+  mark();fit();requestAnimationFrame(bringIn);setTimeout(bringIn,160)
  }
  // The control to press must be in sight, below the row of fingers.
  function bringIn(){
   const el=k>=0?document.querySelector(steps[k].ring):null,page=el?.closest('aside')
   if(!page)return
-  const r=el.getBoundingClientRect(),b=page.getBoundingClientRect(),top=b.top+$('top').offsetHeight+6
+  const r=el.getBoundingClientRect(),b=page.getBoundingClientRect(),top=b.top+(getComputedStyle($('top')).position==='sticky'?$('top').offsetHeight:0)+6
   if(r.top<top)page.scrollTop-=top-r.top
   else if(r.bottom>b.bottom-6)page.scrollTop+=Math.min(r.bottom-b.bottom+6,r.top-top)
  }

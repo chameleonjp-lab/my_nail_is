@@ -14,9 +14,9 @@ const range=(name,key,min,max,step=1,unit='%',scope='')=>control(name,key,'range
 const select=(name,key,opts)=>'<label class="pm-row">'+name+'<select data-field="'+key+'">'+opts+'</select></label>'
 const choice=(key,items)=>'<div class="pm-choice">'+items.map(([v,t])=>'<button type="button" data-field="'+key+'" value="'+v+'">'+t+'</button>').join('')+'</div>'
 const axis=k=>control('線の色',k+'.color')+range('線幅',k+'.width',0,14,.1)+range('間隔',k+'.spacing',6,60)+range('傾き',k+'.angle',-60,60,1,'°')+range('開始位置',k+'.offset',0,100)
-export function patternPanel({targets,read,apply,names,finish,aspect}){
+export function patternPanel({targets,read,apply,finish,aspect}){
  const box=$('patternPanel')
- box.innerHTML='<div id="pm-tools"><details id="pm-band" data-group="band"><summary>先端・水玉・波と帯<span></span></summary><div>'+
+ box.innerHTML='<button type="button" id="pm-fingers" aria-haspopup="dialog"></button><div id="pm-tools"><details id="pm-band" data-group="band"><summary>先端・水玉・波と帯<span></span></summary><div>'+
  choice('fill',[['color','フレンチ'],['clear','透明な先端'],['keep','境界のみ']])+
  '<div id="pm-bandEdit">'+control('先端の色','color')+range('色の残り','opacity',0,100)+
  range('中央の深さ','depth',2,95)+range('カーブ','bow',-45,45)+range('両脇の丸み','rounding',-100,100)+range('傾き','tilt',-48,48)+
@@ -41,35 +41,27 @@ export function patternPanel({targets,read,apply,names,finish,aspect}){
  '<div id="pm-x">'+axis('x')+'</div><div id="pm-y">'+axis('y')+'</div>'+
  '<p class="pm-note">線幅と間隔は爪の幅を基準にします。片方の線幅を0にすると、しま模様になります。</p></div>'+
  '<button type="button" class="pm-off" data-field="remove">織り柄を外す</button></div></details></div>'+
- '<details id="pm-group"><summary>先端と柄を変える指<span></span></summary><div id="pm-fingers"></div><p class="pm-note">柄を選ぶとチェックした指に適用します。線幅などの調整は、柄を設定した指だけに反映します。通常の指選択に戻すにはチェックを外します。</p></details>'
- const dir=$('pm-dir'),fingers=$('pm-fingers')
- let direction='x',chosen=[],context='',groupAllowed=true
+ '<p class="pm-note">色と同じ指に柄を付けます。線幅などの調整は、その柄が付いた指だけに反映します。</p>'
+ const dir=$('pm-dir')
+ let direction='x',context=''
  const details=[...box.querySelectorAll('[data-group]')]
  for(const el of details)el.ontoggle=()=>{
   if(el.open)for(const other of details)if(other!==el)other.open=false
  }
- fingers.innerHTML=names.map((name,i)=>'<label><input type="checkbox" value="'+i+'">'+name+'</label>').join('')
- const list=()=>groupAllowed&&chosen.length?chosen:targets()
+ // Both the quick buttons and the detail panel use the editor selection.
+ $('pm-fingers').onclick=()=>$('editScope').click()
+ const list=targets
  const extra={box,list,read,apply,finish,aspect}
  const refreshBoundaries=boundaryPanel(extra)
  const refreshLattice=latticePanel(extra)
- fingers.onchange=()=>{
-  finish();chosen=Array.from(fingers.querySelectorAll(':checked'),v=>+v.value)
-  refresh()
- }
+
  dir.onclick=e=>{
   const el=e.target.closest('button');if(!el)return
   direction=el.value;finish();refresh()
  }
- function refresh(next=context,canGroup=groupAllowed){
-  groupAllowed=canGroup
-  if(next!==context||!groupAllowed){
-   context=next;chosen=[]
-   for(const input of fingers.querySelectorAll('input'))input.checked=false
-  }
-  $('pm-group').hidden=!canGroup
+ function refresh(next=context){
+  context=next
   const active=list().map(read).filter(Boolean)
-  box.querySelector('#pm-group span').textContent=chosen.length?chosen.map(i=>names[i].replace('指','')).join('・'):active.length>1?active.length+'本':names[list()[0]]||''
   for(const item of details){
    const g=item.dataset.group,band=g==='band',raw=active.map(s=>s[g]||null),some=raw.some(Boolean)
    const several=raw.some(s=>JSON.stringify(s)!==JSON.stringify(raw[0]))

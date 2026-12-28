@@ -55,15 +55,14 @@ jobs:
             if q>0.51:hits.append([k,xa+dx,ya+dy,round(q,2)])
            return hits
           prev={}
-          seen=set()
           for i,b in enumerate(it):
            img=Image.frombytes('RGB',(360,756),b)
-           hits=find(np.asarray(img.convert("L")))
-           for k,x,y,q in hits:
-            if prev.get(k)!=(x,y):print("BEGIN",i,k,x,y,q);prev[k]=(x,y)
-           for k in list(prev):
-            if not any(z[0]==k for z in hits):print('END',i,k);del prev[k]
-           if (film=='guide' and 99<=i<=105) or (film=='technique' and (i in [100,2398,2404] or (940<=i<1240 or 2730<=i<2900) and any(k in (3,4) and (k,y) not in seen for k,x,y,q in hits))):
-            put(img.crop((0,520,360,699)),i);seen.update((k,y) for k,x,y,q in hits)
+           a=np.asarray(img.convert('L'))
+           for key,area,ref in [('partial',a[612:648,346:],refs[0][:,4:15]),('card',a[651:688,14:155],refs[1]),('sub',a[524:565,88:205],refs[5])]:
+            _,q,_,pos=cv2.minMaxLoc(area,ref,cv2.TM_CCOEFF_NORMED) if False else cv2.minMaxLoc(cv2.matchTemplate(area,ref,cv2.TM_CCOEFF_NORMED))
+            val=pos if q>0.68 else None
+            if val!=prev.get(key):print("R",i,key,val,q);prev[key]=val
+           if (film=='technique' and i in [68,150,232,688,951,1109,1112,1144,1776,1795,2176,2707,2723,2730,2747,3893,3912]) or (film=='guide' and i in [95,148,181]):
+            put(img.crop((0,520,360,700)),i)
           
           PY

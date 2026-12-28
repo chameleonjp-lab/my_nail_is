@@ -2798,7 +2798,7 @@ function openDetails(index){
 }
 for(const [parent,where,text,index] of [
  ['more','prepend','細部を編集',0],['colorRow','after','素材を重ねる・光と透け方',3],
- ['jewels','prepend','立体の形・石の配置',1],['artPanel','prepend','線を描く・柄を切り抜く',0]
+ ['reliefTools','before','立体の形・石の配置',1],['artPanel','prepend','線を描く・柄を切り抜く',0]
 ]){
  const b=document.createElement('button');b.className='open-detail';b.type='button'
  b.textContent=text;b.setAttribute('aria-haspopup','dialog');b.onclick=()=>openDetails(index)

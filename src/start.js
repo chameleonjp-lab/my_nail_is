@@ -2835,7 +2835,10 @@ async function photographWork(m){
 }
 const pageUI=pages({$,lib,studio:{
  beforeLeave:approveLeave,key:()=>room==='make'?workId:null,
- priorPicture,retain:retainWork,snapshot:workSnapshot,branch:forkDesign,compare:compareWorks,verify:sel=>unpack(sel,toCanvas),
+ priorPicture,retain:retainWork,snapshot:workSnapshot,branch:forkDesign,compare:compareWorks,verify:sel=>unpack(sel,async(...args)=>{
+  const canvas=await toCanvas(...args)
+  canvas.width=0;return canvas
+ }),
  prepare:(key,o)=>prepared.set(key,o),open:openWork,lesson:openLesson,picture:drawPicture,photograph:photographWork,
  leave:()=>{++visit;return leaveSpace()},work:()=>meta?({...meta,id:workId,name:meta.name||'新しい作品'}):null,
  rename:name=>{meta.name=name;touched()}

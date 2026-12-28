@@ -70,6 +70,22 @@ export function libraryUI({$,make,studio,lib,newId,list,here,records,picked}){
   if(!visible.length)throw Error('表示中の作品がありません。')
   await output(stored(visible),'Nail-Studio-'+visible.length+'点')
  })
+ // Do not report a failed import if only its thumbnail failed. Queue one at
+ // a time, and skip a stale batch as soon as the reader leaves the library.
+ let pictures=Promise.resolve()
+ function refreshPictures(rows){
+  const ids=rows.map(r=>r.meta.id)
+  pictures=pictures.then(async()=>{
+   for(const id of ids){
+    if(here()!=='home')break
+    const m=records().find(w=>w.id===id)
+    if(!m||m.pictured===m.updated&&m.thumb)continue
+    try{await studio.picture(m)}catch{continue}
+    if(here()!=='home')break
+    await list()
+   }
+  }).catch(()=>{})
+ }
  const file=make('input')
  file.type='file';file.hidden=true // iOS may grey out a custom extension in a filtered picker.
  const read=btn('archiveRead','作品を読み込む',()=>file.click())
@@ -93,7 +109,7 @@ export function libraryUI({$,make,studio,lib,newId,list,here,records,picked}){
    await lib.importMany(rows,true)
    query.value='';fav.setAttribute('aria-pressed','false')
    info.textContent=rows.length+'点を追加しました。'+(skipped.length?skipped.length+'点を除きました。':'')
-   await list()
+   await list();refreshPictures(rows)
   }catch(e){
    console.warn(e)
    info.textContent='読み込めませんでした。'+(e.name==='QuotaExceededError'?'空き容量を確認してください。':e.name==='Error'?e.message:'ファイルの内容と空き容量を確認してください。')
@@ -194,12 +210,12 @@ export function libraryUI({$,make,studio,lib,newId,list,here,records,picked}){
   if(!row)throw Error('この作品に以前の版はありません。')
   const key=newId(),now=Date.now()
   await lib.importMany([{meta:{id:key,name:'以前の版・'+w.name.slice(0,24),created:now,updated:now,side:w.side},sel:row.sel}])
-  $('workDlg').close();await list()
+  $('workDlg').close();await list();refreshPictures([{meta:{id:key}}])
  })
  const remember=btn('rememberWork','この状態を控える',async()=>{
   const w=picked()
   if(!w||here()!=='home')return
-  if(await lib.hasBefore(w.id)&&!confirm('前の控えを、今の状態で置き換えますか？'))return
+  if(await lib.hasBefore(w.id,true)&&!confirm('前の控えを、今の状態で置き換えますか？'))return
   await lib.remember(w)
   $('workDlg').close();info.textContent='「'+w.name+'」の控えを残しました。'
  })
@@ -217,7 +233,7 @@ export function libraryUI({$,make,studio,lib,newId,list,here,records,picked}){
   prior.close();$('workDlg').close();await list()
   if(here()==='home'){
    info.textContent='「'+meta.name+'」を追加しました。元作品はそのままです。'
-   await studio.picture(meta);await list()
+   refreshPictures([{meta}])
   }
  })
  async function showPrior(hand){
@@ -235,13 +251,15 @@ export function libraryUI({$,make,studio,lib,newId,list,here,records,picked}){
  }
  const switchHand=make('button');switchHand.type='button'
  box.append(when,view,switchHand,restore)
- const see=btn('seeBefore','控えを見る・戻す',async()=>{
-  const w=picked(),row=await lib.before(w.id)
+ const seeButton=(id,text,manual)=>btn(id,text,async()=>{
+  const w=picked(),row=await lib.before(w.id,manual)
   if(!row)throw Error('控えがありません。')
   if(w!==picked()||!$('workDlg').open)return
   checkpoint=row;prior.showModal();await showPrior(row.meta.side||'R')
  })
- actions.append(keep,branch,match,remember,see,favorite,btn('archiveOne','作品を書き出す',single),original)
+ const see=seeButton('seeBefore','手動の控えを見る・戻す',true)
+ const auto=seeButton('seeAuto','飾りの追加前を見る・戻す',false)
+ actions.append(keep,branch,match,remember,see,auto,favorite,btn('archiveOne','作品を書き出す',single),original)
  $('workForm').prepend(actions)
  $('workDlgTitle').textContent='作品の管理'
  const rescue=btn('directRescue','救出',single)
@@ -250,8 +268,8 @@ export function libraryUI({$,make,studio,lib,newId,list,here,records,picked}){
  function edit(w){
   const home=here()==='home'
   keep.hidden=branch.hidden=match.hidden=home;favorite.hidden=!home
-  remember.hidden=!home;see.hidden=true
-  if(home)lib.hasBefore(w.id).then(found=>{if(w===picked())see.hidden=!found}).catch(()=>{})
+  remember.hidden=!home;see.hidden=auto.hidden=true
+  if(home)for(const [b,manual] of [[see,true],[auto,false]])lib.hasBefore(w.id,manual).then(found=>{if(w===picked())b.hidden=!found}).catch(()=>{})
   original.hidden=true
   if(home)lib.hasLegacy(w.id).then(found=>{if(w===picked())original.hidden=!found}).catch(()=>{})
   favorite.textContent=w.favorite?'お気に入りを外す':'お気に入りにする'

@@ -140,7 +140,7 @@ export function piecePicker({$,names,types,swatch,titleOf,current,available,list
   const save=make('input'),mirror=make('input')
   save.type=mirror.type='checkbox';save.checked=true
   save.id='pieceBackup';mirror.id='pieceMirror'
-  for(const [input,text] of [[mirror,'位置と向きを左右反転'],[save,'追加前を控える（前の控えを更新）']]){
+  for(const [input,text] of [[mirror,'位置と向きを左右反転'],[save,'追加前を控える（自動の控えを更新）']]){
    const label=make('label');label.append(input,text);tools.append(label)
   }
   const apply=button('指を選んでください',()=>{

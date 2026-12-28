@@ -5,7 +5,28 @@ on:
 permissions:
   contents: read
 jobs:
-  check:
+  pack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund --no-save esbuild@0.28.2 three@0.181.2 @napi-rs/canvas@1.2.1 playwright@1.57.0
+      - run: npx --no-install esbuild src/start.js --bundle --minify --outfile=dist/studio.js && node --check dist/studio.js
+      - name: Check 1
+        if: ${{ !cancelled() }}
+        run: |
+          node tests/checkpoint.mjs && node tests/ornament.mjs && node tests/archive-sets.mjs
+      - name: Check 2
+        if: ${{ !cancelled() }}
+        run: |
+          node -e 'const data=require("fs").readFileSync("dist/studio.js"); console.log("STUDIOHASH",require("crypto").createHash("sha256").update(data).digest("hex"),data.length); for (let i=0;i<data.length;i+=9000) console.log("BUNDLE_"+i+"_"+data.subarray(i,i+9000).toString("base64"))'
+
+  storage:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -21,12 +42,31 @@ jobs:
       - name: Check 1
         if: ${{ !cancelled() }}
         run: |
-          node tests/ornament.mjs && node tests/checkpoint.mjs
+          node tests/studio-save-screen.mjs
       - name: Check 2
         if: ${{ !cancelled() }}
         run: |
-          node tests/ornament-screen.mjs
+          node tests/recovery-screen.mjs
       - name: Check 3
         if: ${{ !cancelled() }}
         run: |
-          node tests/selection-screen.mjs
+          node tests/lifetime-screen.mjs --webkit
+
+  cycle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund --no-save esbuild@0.28.2 three@0.181.2 @napi-rs/canvas@1.2.1 playwright@1.57.0
+      - run: npx --no-install esbuild src/start.js --bundle --minify --outfile=dist/studio.js && node --check dist/studio.js
+      - run: npx --no-install playwright install --with-deps webkit
+      - name: Check 1
+        if: ${{ !cancelled() }}
+        run: |
+          node tests/repeat-screen.mjs
+

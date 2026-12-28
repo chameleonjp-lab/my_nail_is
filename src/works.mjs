@@ -121,9 +121,9 @@ export function differingNails(a,b){
  if(a&&b)for(const side of ['R','L'])for(let i=0;i<5;i++)if(!sameStored(a[side]?.[i],b[side]?.[i]))out.push(side+i)
  return out
 }
-const priorKey=id=>'before:'+id
-const internal=id=>/^(legacy|before):/.test(id)
-const priorRow=(id,meta,sel)=>({id:priorKey(id),v:2,sel,at:Date.now(),
+const priorKey=(id,manual=false)=>(manual?'marked:':'before:')+id
+const internal=id=>/^(legacy|marked|before):/.test(id)
+const priorRow=(id,meta,sel,manual=false)=>({id:priorKey(id,manual),v:2,sel,at:Date.now(),
  meta:{name:meta.name,side:meta.side,cursor:meta.cursor,sheetMemo:meta.sheetMemo,swatches:meta.swatches,hues:meta.hues}})
 export function library(idb){
  let base,held=Promise.resolve()
@@ -173,7 +173,7 @@ export function library(idb){
   if(!id||internal(id)||await s('works').get(id)||await s('designs').get(id))throw stale()
  }
  const putNew=async(s,rows,verify)=>{
-  for(const {meta,sel,version=2,legacy,before} of rows){
+  for(const {meta,sel,version=2,legacy,before,marked} of rows){
    await unique(s,meta.id)
    if(legacy){
     const id='legacy:'+meta.id
@@ -181,6 +181,7 @@ export function library(idb){
     await s('designs').put({...legacy,id})
    }
    if(before)await s('designs').put({...before,id:priorKey(meta.id)})
+   if(marked)await s('designs').put({...marked,id:priorKey(meta.id,true)})
    await s('works').put({...meta,format:version,rev:token()})
    await s('designs').put({id:meta.id,v:version,sel})
    if(verify){
@@ -204,8 +205,10 @@ export function library(idb){
       await s('designs').put(memory.designs.get(w.id))
       const original=memory.designs.get('legacy:'+w.id)
       if(original)await s('designs').put(original)
-      const before=memory.designs.get(priorKey(w.id))
-      if(before)await s('designs').put(before)
+      for(const manual of [false,true]){
+       const checkpoint=memory.designs.get(priorKey(w.id,manual))
+       if(checkpoint)await s('designs').put(checkpoint)
+      }
      }
     })
    }catch(error){db.close();throw error}
@@ -227,13 +230,13 @@ export function library(idb){
     await s('designs').put({id:row.id,v:1,sel})
    })
   },
-  // This single checkpoint is separate from the immutable v1 migration copy.
-  hasBefore:id=>use(['designs'],'readonly',s=>s('designs').has(priorKey(id))),
-  before:id=>use(['designs'],'readonly',s=>s('designs').get(priorKey(id))),
+  // Keep the manual checkpoint independent of the last automatic one and the v1 copy.
+  hasBefore:(id,manual=false)=>use(['designs'],'readonly',s=>s('designs').has(priorKey(id,manual))),
+  before:(id,manual=false)=>use(['designs'],'readonly',s=>s('designs').get(priorKey(id,manual))),
   remember:expected=>use(LISTS,'readwrite',async s=>{
    const id=expected.id,meta=await s('works').get(id),design=await s('designs').get(id)
    if(!matches(meta,expected)||!design||design.v>2||internal(id))throw stale()
-   await s('designs').put(priorRow(id,meta,design.sel))
+   await s('designs').put(priorRow(id,meta,design.sel,true))
   }),
   commit:async(meta,sel,expected,before)=>{
    const next=await serialMeta({...meta})
@@ -296,9 +299,11 @@ export function library(idb){
    const row=await s('designs').get(id)
    const legacy=await s('designs').get('legacy:'+id)
    const before=await s('designs').get(priorKey(id))
+   const marked=await s('designs').get(priorKey(id,true))
    await s('works').drop(id);await s('designs').drop(id);await s('designs').drop('legacy:'+id)
    await s('designs').drop(priorKey(id))
-   if(row&&meta)return {meta,sel:row.sel,version:row.v,legacy,before}
+   await s('designs').drop(priorKey(id,true))
+   if(row&&meta)return {meta,sel:row.sel,version:row.v,legacy,before,marked}
   })
  }
 }

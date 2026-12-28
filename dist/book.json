@@ -358,7 +358,7 @@
     "GLAMOUR UK",
     "12 Stunning Nail Shapes To Consider Before Your Next Mani Appointment",
     "https://www.glamourmagazine.co.uk/article/nail-shapes",
-    "ネイリストへの取材。アーモンデット、リップスティック、フレア、エッジ、アローヘッドの比較。"
+    "ネイリストへの取材。先端の尖り、斜めの切り口、広がり、中央の稜線などの違い。"
    ],
    [
     "S07",
@@ -386,7 +386,7 @@
     "Crystal Nails／Gabó Kovács",
     "Fancy & Fabulous French Fingertips in Scratch Magazine, April 2013",
     "https://www.crystalnails.com/nail-news/15-Fancy---Fabulous-French-Fingertips-in-Scratch-Magazine-April-2013",
-    "講師による8形の作例。ゴシック、ロシアン、エッジ、パイプ、マリリンの造形差。"
+    "講師による8形の作例。横から見た長さと、先端から見たカーブや稜線を比較。"
    ],
    [
     "S11",
@@ -421,7 +421,7 @@
     "StyleSeat",
     "12 Popular Nail Shapes for Your Next Manicure",
     "https://www.styleseat.com/blog/nail-shapes/",
-    "マウンテンピークとスティレットの差、アローヘッドを上から見た輪郭。"
+    "先端の長さや絞りの角度による輪郭の違い。"
    ],
    [
     "S16",
@@ -435,28 +435,28 @@
     "Naio Nails／Kirsty Meakin",
     "Pipe Nails: How to Sculpt a Pipe Shape",
     "https://naio-nails.com/blogs/acrylic-builder-techniques/pipe-nails-how-to-sculpt-a-pipe-shape-with-a-nail-tip-tutorial-with-kirsty",
-    "パイプの側縁と断面。リンク先に工程別の動画参照位置あり。"
+    "深いCカーブの側縁と断面。リンク先に工程別の動画参照位置あり。"
    ],
    [
     "S18",
     "International Nail Competition",
     "Russian Almond",
     "https://internationalnailcompetition.com/en/rt-program/russian-almond-en/",
-    "ロシアンアーモンド競技での先端角度、左右対称、平行性、最高点の評価。"
+    "競技での先端角度、左右対称、平行性、最高点の評価。"
    ],
    [
     "S19",
     "Indigo Nails",
     "Russian almond shaped-nails – see, how to make it step by step",
     "https://www.indigo-nails.com/pl-en/blog/post/video-russian-almond-shaped-nails-see-how-to-make-it-step-by-step",
-    "クラシック形とロシアン形の側面の差、上面と下面の合流角。解説文と動画掲載ページ。"
+    "アーモンドの側面の違い、上面と下面の合流角。解説文と動画掲載ページ。"
    ],
    [
     "S20",
     "NAILS Magazine／Angel Smith",
     "Creating the Edge Nail",
     "https://www.nailsmag.com/articles/creating-the-edge-nail",
-    "エッジ形の型紙の折り目と盛り上げた中央線を作る工程写真。"
+    "型紙の折り目と盛り上げた中央の稜線を作る工程写真。"
    ],
    [
     "S21",
@@ -491,7 +491,7 @@
     "VOGUE JAPAN",
     "ネイルの形、どれにする？ 人気のシェイプ総図鑑",
     "https://www.vogue.co.jp/article/nail-shapes",
-    "日本語の名称とネイリストの解説。エッジ、リップスティック、フレアの写真例。"
+    "日本語の名称とネイリストの解説。中央の稜線、斜めの切り口、フレアの写真例。"
    ],
    [
     "S26",
@@ -2923,7 +2923,7 @@
    ],
    [
     "模様・加飾・転写",
-    "ドットペン",
+    "ドット棒（ドットペン）",
     "両端に球状の先端があるタイプなど",
     "水玉、ヒョウ柄、液だれ風の丸い部分を作る",
     "先端に色を取り、垂直に置いて離す",

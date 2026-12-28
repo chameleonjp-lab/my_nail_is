@@ -1,12 +1,27 @@
 // Check the names across the palette, reference and video chapter links.
 import assert from 'node:assert/strict'
 import {webkit} from 'playwright'
+import {readFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {forms} from '../src/forms.mjs'
 import {collections} from '../src/collections.js'
 const dist=fileURLToPath(new URL('../dist/',import.meta.url))
 const live=process.env.STUDIO_PUBLIC==='1'
 const site=live?'https://chameleonjp.com/nail_art/':'http://localhost/'
+const reference=JSON.parse(await readFile(dist+'book.json','utf8'))
+const techniques=JSON.parse(await readFile(new URL('../src/procedures.json',import.meta.url),'utf8')).arts.slice(1)
+const record=await readFile(dist+'plan.html','utf8')
+const titles=[...record.matchAll(/<summary>(\d{2})　([^<]+)<\/summary>/g)].map(m=>[Number(m[1]),m[2]])
+assert.equal(new Set(forms).size,20)
+assert.equal(techniques.length,44)
+assert.equal(new Set(techniques.map(row=>row[1])).size,44)
+assert.deepEqual(titles,techniques.map((row,i)=>[i+1,row[1]]))
+assert.deepEqual(reference[0].rows.slice(0,20).map(row=>row[1]),forms)
+for(const {rows,sources} of reference){
+ const ids=new Set(sources.map(row=>row[0]))
+ for(const row of rows)for(const id of row.at(-1).split(/\s+/))assert.ok(ids.has(id),id)
+}
+console.log('PASS 44 technique names and reference IDs')
 const browser=await webkit.launch()
 try{
  const page=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:320,height:568}})
@@ -36,19 +51,26 @@ try{
  for(const [width,height] of [[320,568],[390,844],[402,874],[430,932],[844,390]]){
   await page.setViewportSize({width,height})
   for(const k of [1,2]){
-   await tap('#shapeTabs button:nth-child('+k+')')
+   const grouped=await at('#shapeTabs').isVisible()
+   if(grouped)await tap('#shapeTabs button:nth-child('+k+')')
+   const expected=grouped?forms.slice((k-1)*10,k*10):forms
+   assert.deepEqual(await at('#shapes button:visible span').allTextContents(),expected)
    const cut=await at('#shapes button:visible').evaluateAll(buttons=>buttons.filter(b=>b.scrollWidth>b.clientWidth+1||b.scrollHeight>b.clientHeight+1).map(b=>b.innerText))
    assert.deepEqual(cut,[],width+'px')
+   if(!grouped)break
   }
   console.log('PASS',width,height,'shape labels')
  }
  await page.setViewportSize({width:402,height:874})
+ if(await at('#shapeTabs').isVisible())await tap('#shapeTabs button:nth-child(2)')
  await tap('#shapes button:nth-child(19)')
- assert.equal(await at('#desc').innerText(),forms[18])
+ assert.equal(await at('#shapes button.on').textContent(),forms[18])
+ assert.equal(await at('#desc').textContent(),forms[18])
  await page.waitForFunction(()=>document.querySelector('#saved')?.dataset.status==='saved')
  await page.reload({waitUntil:'domcontentloaded'})
  await page.waitForFunction(()=>document.querySelector('#load').hidden&&document.querySelector('#shapes button.on'))
- assert.equal(await at('#desc').innerText(),forms[18])
+ assert.equal(await at('#shapes button.on').textContent(),forms[18])
+ assert.equal(await at('#desc').textContent(),forms[18])
  assert.deepEqual(issues,[])
  console.log('PASS 20 shapes, book, chapter, unchanged selection after reload')
 }finally{await browser.close()}

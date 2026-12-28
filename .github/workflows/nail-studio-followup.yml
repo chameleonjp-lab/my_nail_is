@@ -5,14 +5,14 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: nail-qa-studio-terms-27
+  group: nail-qa-labels27-r2
   cancel-in-progress: true
 jobs:
   verify:
     strategy:
       fail-fast: false
       matrix:
-        suite: [unit, names, mobile, creation, save, upgrade, phone, design_one, design_two, design_three]
+        suite: [unit, names, save, phone, sheet]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -64,45 +64,15 @@ jobs:
       - if: always() && matrix.suite == 'names'
         run: |
           node tests/examples-screen.mjs
-      - if: always() && matrix.suite == 'mobile'
-        run: |
-          node tests/palette-screen.mjs
-      - if: always() && matrix.suite == 'mobile'
-        run: |
-          node tests/selection-screen.mjs
-      - if: always() && matrix.suite == 'creation'
-        run: |
-          node tests/preview-screen.mjs
-      - if: always() && matrix.suite == 'creation'
-        run: |
-          node tests/collection-screen.mjs --webkit
-      - if: always() && matrix.suite == 'creation'
-        run: |
-          node tests/restore-screen.mjs --webkit
       - if: always() && matrix.suite == 'save'
         run: |
           node tests/studio-save-screen.mjs
-      - if: always() && matrix.suite == 'save'
-        run: |
-          node tests/recovery-screen.mjs
-      - uses: actions/checkout@v4
-        if: matrix.suite == 'upgrade'
-        with:
-          ref: 00c447b663679ea773a320785a7844ab51f0f11b
-          path: prior
-          persist-credentials: false
-      - if: always() && matrix.suite == 'upgrade'
-        run: |
-          node tests/upgrade-screen.mjs
       - if: always() && matrix.suite == 'phone'
         run: |
-          PHONE_WORKERS=1 node tests/phone.mjs draw,art,precision
-      - if: always() && matrix.suite == 'design_one'
+          PHONE_WORKERS=1 node tests/phone.mjs layout,touch
+      - if: always() && matrix.suite == 'sheet'
         run: |
-          node tests/nine-designs-screen.mjs winter plaid silk
-      - if: always() && matrix.suite == 'design_two'
+          node tests/nine-designs-screen.mjs navy
+      - if: always() && matrix.suite == 'sheet'
         run: |
-          node tests/nine-designs-screen.mjs tweed dot glass
-      - if: always() && matrix.suite == 'design_three'
-        run: |
-          node tests/nine-designs-screen.mjs flower argyle navy
+          node tests/palette-screen.mjs

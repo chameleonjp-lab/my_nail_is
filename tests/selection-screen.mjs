@@ -15,6 +15,7 @@ try{
  page.on('pageerror',e=>errors.push(e.message))
  page.on('crash',()=>errors.push('crash'))
  page.on('dialog',async d=>{
+  if(d.type()==='confirm'&&/^左薬指（1本）の色と透け感を置き換えますか？/.test(d.message())&&d.message().includes('写し元にない項目は消えます。')){await d.accept();return}
   if(d.type()==='confirm'&&d.message().includes('今の片手5本')){fitPrompt=d.message();await d.dismiss();return}
   if(d.type()==='confirm'&&d.message().includes('新しい作品として読み込みます')){accepted++;await d.accept()}
   else{errors.push(d.message());await d.dismiss()}

@@ -384,6 +384,12 @@ const parts={
   await o.tab(1);o.check('6-6 形では表',!await o.ask('under'));await o.kid('fingers',3);await o.ask("(update({j:0,E:15}),1)");o.check('6-6 形を変えても裏が残る',(await back()).parts===2&&(await back()).seals===2)
   await o.tab(3);await o.tap('#file');const cut=()=>o.ask("(()=>{const a=shell.userData.lining.geometry.attributes.position,b=shell.geometry.attributes.position;return [a.getY(49*54+24)*1000,b.getY(49*54+24)*1000]})()"),old=await cut(),rim=await at(.5,.004)
   await o.touch(Array.from({length:9},(_,i)=>[rim[0]+(i%2?34:-34),rim[1]]));const now=await cut();o.check('6-6 ヤスリで裏も短くなる',now[0]<old[0]-.05&&Math.abs(now[0]-now[1])<.3,[old,now])
+  o.p.once('dialog',async d=>{
+   const ok=d.type()==='confirm'&&d.message().startsWith('右薬指（1本）')&&d.message().includes('表と裏')
+   o.check('6-7 置換の対象と範囲',ok,d.message())
+   if(ok)await d.accept()
+   else await d.dismiss()
+  })
   await o.tap('#openCopy');await o.tap('#copyIntent [data-action=all]');await o.tap('#copyTo [data-nail="R3"]');await o.tap('#copyGo',500);o.check('6-7 裏も写る',(await back(3)).parts===2&&(await back(3)).seals===2);await o.ask("sel.R[3].back.parts[0].size=9,1");o.check('6-7 写した先は別物',await o.ask('sel.R[1].back.parts[0].size')!==9);await o.ask("sel.R[3].back.parts[0].size=2,1")
   await o.wait(1600);await o.p.reload();await o.p.waitForFunction(()=>document.querySelector('#load').hidden&&document.body.dataset.page==='make');await editor(o.p);await o.wait(500);const kept=await back();o.check('6-7 保存して開き直す',kept.col===7&&kept.finish===3&&kept.seals===2&&kept.parts===2&&(await face()).includes('true'),kept);o.check('6-7 開いた後の裏の絵',await o.ask('hands.R.caps[1].userData.lining.children.filter(c=>c.userData.jewel).length')===2)
   await o.tab(2);await o.kid('sides',2);await o.kid('fingers',1);await o.tap('#plainBack');o.check('6-8 裏をまとめて外す',(await o.ask('sel.R.every(s=>!s.back)'))&&await o.ask('hands.R.caps.every(c=>!c.userData.lining)'));await o.tap('#undo');o.check('6-8 外したのを戻す',(await back()).parts===2)
@@ -438,7 +444,7 @@ const parts={
   await o.p.waitForFunction(()=>document.getElementById('saved').textContent==='保存済み');const was=await o.ask('meta.updated');for(let i=0;i<16;i++){await o.ask('touched()');await o.wait(400)}o.check('9-11 休まず作っても保存される',await o.ask('meta.updated')>was)
   // Reading a work slowly must not show an empty hand that looks ready.
   await o.p.waitForFunction(()=>document.getElementById('saved').textContent==='保存済み');await o.p.evaluate(()=>sessionStorage.setItem('slow','1'));await o.p.addInitScript(()=>{if(sessionStorage.getItem('slow')){const f=IDBFactory.prototype.open;IDBFactory.prototype.open=function(...a){const r=f.apply(this,a),d=Object.getOwnPropertyDescriptor(IDBRequest.prototype,'onsuccess')||{};Object.defineProperty(r,'onsuccess',{set(g){d.set.call(r,e=>setTimeout(()=>g?.call(r,e),2500))}});return r}}})
-  await o.p.reload();await o.p.waitForFunction(()=>document.querySelector('#load').hidden,null,{polling:20});o.check('9-12 読み終わるまで隠す',await o.ask("room==='make'&&!!work().layer"));await o.p.evaluate(()=>sessionStorage.removeItem('slow'))
+  await o.p.reload();await o.p.waitForFunction(()=>document.body.dataset.page==='make'&&document.querySelector('#load').hidden,null,{polling:20});o.check('9-12 読み終わるまで隠す',await o.ask("room==='make'&&!!work().layer"));await o.p.evaluate(()=>sessionStorage.removeItem('slow'))
   // Settings are kept, and lessons do not use them.
   await set('mirror','6');o.check('9-10 覚えている',await o.p.evaluate(()=>localStorage.getItem('nail-mirror'))==='6')
  }],[phone,async o=>{

@@ -463,6 +463,12 @@ const parts={
   await send('touchStart',[a,b]);await o.wait(250);await send('touchMove',[a+12,b+16]);await o.wait(60);await other(300,300);await o.wait(250);o.check('10-3 2本目の指で置く',(await parts()).length===2,await parts());await send('touchEnd');await o.wait(200);o.check('10-3 指を離しても増えない',(await parts()).length===2)
   await o.touch([await o.nail(p[0][3],p[0][4])]);o.check('10-4 置いた物は選べる',await o.p.$eval('#partBar',e=>!e.hidden)&&await o.p.$eval('#aimBar',e=>e.hidden)&&!await ghost());await o.tap('#jRemove');o.check('10-4 外すと見本に戻る',(await parts()).length===1&&!!await ghost())
   // Pearls next to each other, from any side.
+  o.p.once('dialog',async d=>{
+   const ok=d.type()==='confirm'&&/この面のパーツを2個すべて外しますか/.test(d.message())
+   o.check('10-5 前のパーツを2個外す',ok,d.message())
+   if(ok)await d.accept()
+   else await d.dismiss()
+  })
   await o.tap('#undo');await o.p.$eval('#jClear',e=>e.click());await o.wait(200);await o.kid('jTypes',1);await o.touch([await o.nail(.5,.5)]);for(let i=0;i<7;i++)await o.tap('#aimGo');p=await parts()
   const mm=await o.ask('(()=>{const q=work().parts.map((_,i)=>solo.children.find(c=>c.userData.jewel&&c.userData.index===i).position);let near=0;q.forEach((a,i)=>{if(q.some((b,j)=>i!==j&&a.distanceTo(b)*1000<2.08))near++});return [q.length,near]})()');o.check('10-5 続けて押すと隣に並ぶ',mm[0]===7&&mm[1]===7&&!await o.ask('partError(work().parts)'),mm)
   // Stickers and brushes share the same way.

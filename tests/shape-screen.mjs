@@ -41,6 +41,7 @@ try{
  const part=()=>page.evaluate(()=>window.state.parts[0])
  for(const mode of ['flower','animal','stone','drop','bow','cord','leaf','pearl','solid']){
   await page.evaluate(()=>{window.state={parts:[]};window.refresh()})
+  assert(!await field('サイズ').isVisible())
   await field('追加する飾りの種類').selectOption(mode)
   await tap('追加')
   assert.equal((await part()).form3d.mode,mode)
@@ -55,8 +56,8 @@ try{
    assert.equal((await part()).form3d.pose,'back')
    assert.equal(await field('耳の形').count(),0)
   }
-  await field('サイズ').fill('11.5')
-  assert.equal((await part()).size,11.5)
+  await field('サイズ').fill('12')
+  assert.equal((await part()).size,12)
   await page.evaluate(()=>{window.blocked=true})
   await tap('形の調整を外す')
   assert.equal((await part()).form3d.mode,mode)

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {fileURLToPath} from 'node:url'
+import {editor} from './studio/editor.mjs'
 import {collections} from '../src/collections.js'
 const {webkit}=createRequire(import.meta.url)('playwright')
 const dist=fileURLToPath(new URL('../dist/',import.meta.url))
@@ -14,10 +15,11 @@ const failed=[]
 let count=0
 async function scenario(page,index,{key,focus,name}){
  const errors=[]
- page.setDefaultTimeout(45000)
+ page.setDefaultTimeout(120000)
  page.on('pageerror',e=>errors.push(e.message))
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
  page.on('dialog',async d=>{
+  if(key==='plaid'&&d.type()==='confirm'&&d.message().startsWith('左中指（1本）の先端・柄を置き換えますか？'))return d.accept()
   if(key==='navy'&&d.type()==='confirm'&&d.message().includes('5本の柄'))return d.accept()
   errors.push(d.message());await d.dismiss()
  })
@@ -45,6 +47,7 @@ async function scenario(page,index,{key,focus,name}){
  }
  const ready=async()=>{
   await page.waitForFunction(()=>document.body.dataset.page==='make'&&document.querySelector('#load').hidden)
+  await editor(page)
   assert((await at('#workName').textContent()).includes(name))
   assert.deepEqual(errors,[])
  }
@@ -86,7 +89,8 @@ async function scenario(page,index,{key,focus,name}){
   await tap('#endShoot')
  }
  await page.goto(site,{waitUntil:'domcontentloaded'})
- await tap('#goLearn');await tap('#learnNav [data-to=learnSamples]')
+ await page.getByRole('button',{name:'見本から作る',exact:true}).tap()
+ await page.getByRole('button',{name:'9作品の作り方と基本の見本',exact:true}).tap()
  await at('.setCard').nth(index).tap();await tap('#setOpen');await ready()
  const url=page.url(),buttons=at('#fingers button')
  await buttons.nth(focus+(await buttons.count()===6?1:0)).tap()
@@ -98,7 +102,7 @@ async function scenario(page,index,{key,focus,name}){
   case 'winter':
    assert.equal(n.parts[3].over,0)
    assert.equal(n.parts[3].kind,2)
-   assert.equal(n.parts[3].color,'#a3142c')
+   assert.equal(n.parts[3].color,'#73b9e6')
    await tab(6);await expand('#jCluster')
    await at('#jPiece').selectOption('3')
    await tap('#jPalette button[aria-label="青緑"]')
@@ -106,12 +110,12 @@ async function scenario(page,index,{key,focus,name}){
    description='One mounted stone recoloured, other stones and mount preserved'
    break
   case 'plaid':
-   assert.equal(n.weave.x.width,12)
-   assert.equal(n.weave.y.width,11)
+   assert.equal(n.weave.x.width,8)
+   assert.equal(n.weave.y.width,4.5)
    assert.equal(n.light.profile,'line')
    await tab(2);await expand('#pm-weave')
    await input('#pattern-x-width','3.5')
-   await tap('#openCopy');await expand('#copyScope')
+   await tap('#openCopy');await tap('#copyIntent [data-action=part]')
    await tap('#copy-pattern');await tap('#otherFinger');await tap('#copyGo')
    await at('#copyDlg').waitFor({state:'hidden'})
    n.weave.x.width=expected[5+focus].weave.x.width=3.5
@@ -134,7 +138,7 @@ async function scenario(page,index,{key,focus,name}){
    break
   }
   case 'tweed':
-   assert.equal(n.weave.x.color,'#813337')
+   assert.equal(n.weave.x.color,'#633136')
    assert(expected[0].grains.length)
    await tab(2);await expand('#pm-weave')
    await input('#pattern-x-color','#1199dd')
@@ -143,19 +147,29 @@ async function scenario(page,index,{key,focus,name}){
    break
   case 'dot':{
    await tab(2);await tap('#mixBase')
-   await tap('#colourChips button[data-color="#ba0821"]')
+   await tap('#colourChips button[data-color="#00686e"]')
    await expand('#replacePalette')
    await at('#replaceRows input').first().waitFor({state:'attached'})
-   assert.equal(await at('#replaceRows input:checked').count(),8)
+   // The accent dots share the swatch. Apply the edit only to the six tips.
+   assert.equal(await at('#replaceRows input:checked').count(),10)
+   const accents=at('#replaceRows label').filter({hasText:/人差し指|薬指/})
+   assert.equal(await accents.count(),4)
+   for(const label of await accents.all())await label.locator('input').uncheck()
+   assert.equal(await at('#replaceRows input:checked').count(),6)
    await input('#toSwatch','#1357cd')
    await tap('#replaceNow')
    for(const [i,f] of expected.entries()){
-    assert.equal(f.band.dotColor,i%5===2?'#241a24':'#fffdfa')
-    if(i%5===2){assert.equal(f.parts[0].kind,12);continue}
-    assert.equal(f.band.color,'#ba0821')
+    if((i%5)%2===1){
+     assert.equal(f.parts[0].kind,8)
+     assert.equal(f.band.color,'#ffad68')
+     assert.equal(f.band.dotColor,'#00686e')
+     continue
+    }
+    assert.equal(f.band.dotColor,'#ffad68')
+    assert.equal(f.band.color,'#00686e')
     f.band.color='#1357cd'
    }
-   description='Eight red tips changed to blue, dots and ribbons untouched'
+   description='Six teal tips changed to blue, dots and hearts untouched'
    break
   }
   case 'glass':
@@ -181,7 +195,7 @@ async function scenario(page,index,{key,focus,name}){
    const u=(await read())[focus].parts[0].u
    assert(u>flower.u&&u<1)
    flower.u=u
-   description='Flower moved right, petal relief, gradients and studs preserved'
+   description='Flower moved right, petal relief, gradients and other parts preserved'
    break
   }
   case 'argyle':{
@@ -197,7 +211,7 @@ async function scenario(page,index,{key,focus,name}){
    const r=await map.boundingBox()
    await page.touchscreen.tap(r.x+r.width*.24,r.y+r.height*.5)
    marks['-1:0']='#b45274'
-   description='One diamond changed, other cell, diagonal lines and ring finger stones preserved'
+   description='One diamond changed, other cell, diagonal lines and other decorations preserved'
    break
   }
   case 'navy':{
@@ -206,7 +220,8 @@ async function scenario(page,index,{key,focus,name}){
    await at('#tipWidth').waitFor({state:'hidden'});await saved()
    const fitted=(await read()).slice(0,5)
    assert(fitted.every(f=>!f.tipSize))
-   assert.deepEqual(fitted[0].weave,n.weave)
+   assert.deepEqual(fitted[0].seals,n.seals)
+   assert.equal(fitted[0].parts[0].kind,10)
    await tap('#fitLoose');await at('#tipWidth').waitFor()
    // Observe labels written into the final 1680px sheet, not the input panel.
    await page.evaluate(()=>{

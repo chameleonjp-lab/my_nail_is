@@ -8,7 +8,7 @@ const {webkit}=createRequire(import.meta.url)('playwright')
 const dist=fileURLToPath(new URL('../dist/',import.meta.url))
 const keys=process.argv.slice(2)
 const live=process.env.STUDIO_PUBLIC==='1'
-const site=live?'https://chameleonjp.com/nail_art/':'http://localhost/'
+const site=live?'https://chameleonjp.com/my_nail_is/':'http://localhost/'
 const browser=await webkit.launch()
 const failed=[]
 let count=0

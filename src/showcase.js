@@ -221,7 +221,7 @@ export function thumbnail(api,h,designs,scale=.3){
 }
 export function showcase(api){
  const dialog=$('shoot'),preview=$('photograph'),msg=$('shotStatus')
- let output=0,serial=0,caption='',memoTimer
+ let output=0,serial=0,caption='',memoTimer,referenceMemo='',pendingMemo=false
  let source=api,name='Nail-Studio',
  style=0,tone=0,side='R',digit=1,turn=0,seq=0,plate=null,url=null,shot=null
  function group(id,labels,handler){
@@ -312,7 +312,7 @@ export function showcase(api){
  function release(){
   // WebKit need not settle decode() when a pending src is removed.
   stopDecode?.()
-  $('shareShot').hidden=$('shareHint').hidden=true
+  $('shareShot').hidden=$('shareHint').hidden=$('retryShot').hidden=true
   $('inspectSheet').disabled=true
   preview.removeAttribute('src');$('saveShot').removeAttribute('href')
   if(url)URL.revokeObjectURL(url)
@@ -368,8 +368,11 @@ export function showcase(api){
    }
    if(id!==seq||!dialog.open)return
    shot=b;url=next;preview.style.aspectRatio=width+'/'+height;preview.classList.toggle('clear',clear)
-   $('saveShot').href=url;$('saveShot').download=photoName({title:name,id:source.key?.(),mode:output,style,label:styles[style],side,finger:api.names[digit],turn,tone,both:pair(style),stamp:Date.now(),serial:++serial})
-   $('shareShot').hidden=$('shareHint').hidden=!sharable()
+   $('saveShot').href=url;setFilename()
+   const available=sharable()
+   $('shareShot').hidden=!available
+   $('shareHint').hidden=false
+   $('shareHint').textContent=available?' 写真へは共有から「画像を保存」を選びます。':' この環境では画像を共有できません。ダウンロードをご利用ください。'
    $('inspectSheet').disabled=output!==2
    preview.alt=output===2?'10本のデザイン表。拡大すると指ごとの詳細を確認できます。':output?'爪だけ10本':styles[style]
    msg.textContent=output===1?'上段は左、下段は右。左から親指順です。'+(clear?'市松部分は透明です。':''):clear?'市松模様の所は透明です。ほかの写真や文字の上に重ねられます。':width.toLocaleString('ja')+' × '+height.toLocaleString('ja')+'　画像の長押しでも保存できます。'
@@ -388,7 +391,7 @@ export function showcase(api){
   $('currentPose').textContent=styles[style]
   $('sheetOptions').hidden=output!==2
   $('shotAngle').hidden=$('lightTitle').hidden=$('tones').hidden=$('tonesTitle').hidden=output===2
-  msg.textContent='撮影中…';release()
+  msg.textContent='画像を準備しています…';release()
   if(redraw)clearPlate()
   queued=encoding
   if(queued)return
@@ -410,23 +413,36 @@ export function showcase(api){
   }catch(e){
    if(id!==seq||!dialog.open)return
    if(!retry){console.warn('撮影を再試行します',e);return update(true,1)}
-   msg.textContent='撮影できませんでした。もう一度背景かポーズを選んでください。';console.error(e)
+   release();clearPlate()
+   msg.textContent='画像を作れませんでした。'+(output===2?'再試行するか、メモを確認してください。':output?'背景や光の向きを変えて再試行できます。':'ポーズや背景を変えて再試行できます。')
+   $('retryShot').hidden=false
+   console.warn('画像を作成できませんでした',e)
   }
  }
  // On a phone the share sheet can put the picture straight into the photo library.
+ $('retryShot').onclick=()=>update()
+ function setFilename(){
+  $('saveShot').download=photoName({title:name,id:source.key?.(),mode:output,style,label:styles[style],side,finger:api.names[digit],turn,tone,both:pair(style),stamp:Date.now(),serial:++serial})
+ }
  const file=()=>new File([shot],$('saveShot').download,{type:'image/png'})
  function sharable(){
   try{return typeof navigator.share==='function'&&!!navigator.canShare?.({files:[file()]})}catch{return false}
  }
  $('shareShot').onclick=async()=>{
-  if(!shot||!sharable())return
+  if(!shot||$('shareShot').disabled)return
+  if(!sharable()){
+   $('shareShot').hidden=true
+   $('shareHint').textContent=' この環境では画像を共有できません。ダウンロードをご利用ください。'
+   return
+  }
+  $('shareShot').disabled=true
   const id=seq
   try{
    await navigator.share({files:[file()]})
    if(id===seq)msg.textContent='共有先で結果を確認してください。'
   }catch(e){
    if(id===seq)msg.textContent=e.name==='AbortError'?'共有をキャンセルしました。':'共有できませんでした。「画像をダウンロード」をお試しください。'
-  }
+  }finally{$('shareShot').disabled=false}
  }
  // A saved work can be photographed from the list with its own set of nails.
  function open(from,title){
@@ -435,7 +451,8 @@ export function showcase(api){
   source=from;name=(title||'Nail-Studio').replace(/[\\/:*?"<>|\s]+/g,'_')
   caption=title||'Nail Studio'
   ++session
-  $('sheetMemo').value=source.note?.()||''
+  $('sheetMemo').value=referenceMemo=source.note?.()||''
+  countMemo()
   $('saveMemo').hidden=!source.key?.()||!source.memo
   busyMemo(false)
   $('memoStatus').textContent=$('saveMemo').hidden?'練習中は画像だけに反映します。':'作品に保存するまでは、今回の画像だけに反映します。'
@@ -448,7 +465,9 @@ export function showcase(api){
   dialog.showModal();update()
   dialog.scrollTop=choices.scrollTop=0
  }
+ function countMemo(){$('memoCount').textContent=$('sheetMemo').value.length+' / 96'}
  $('sheetMemo').oninput=()=>{
+  countMemo()
   ++seq;release();queued=false
   if(!encoding)clearPlate()
   $('memoStatus').textContent='この画像だけに反映します。作品のメモは変わりません。'
@@ -456,10 +475,13 @@ export function showcase(api){
   clearTimeout(memoTimer);memoTimer=setTimeout(()=>{if(dialog.open&&output===2)update()},650)
  }
  function busyMemo(state){
+  pendingMemo=state
+  $('endShoot').disabled=state
   $('sheetMemo').readOnly=state
   $('saveMemo').disabled=$('refreshSheet').disabled=state
  }
  $('refreshSheet').onclick=()=>{
+  referenceMemo=$('sheetMemo').value
   $('memoStatus').textContent='この画像だけに反映します。作品のメモは変わりません。'
   update()
  }
@@ -472,7 +494,10 @@ export function showcase(api){
    const ok=await source.memo($('sheetMemo').value)
    if(job!==session||!dialog.open)return
    $('memoStatus').textContent=ok?'このブラウザの作品にメモを保存しました。':'保存できません。空き容量とブラウザの保存設定を確認してください。'
-   if(ok&&source===api)caption=api.title()||caption
+   if(ok){
+    referenceMemo=$('sheetMemo').value
+    if(source===api){caption=api.title()||caption;name=caption}
+   }
    if(output===2)update()
   }catch(e){
    if(job===session&&dialog.open)$('memoStatus').textContent='保存できませんでした。作品一覧で変更を確認してください。'
@@ -480,14 +505,28 @@ export function showcase(api){
  }
  $('saveShot').addEventListener('click',e=>{
   if(!url||e.defaultPrevented)return
+  setFilename()
   msg.textContent='ダウンロードを開始しました。「ファイル」などで保存先を確認してください。'
  })
  $('openShoot').onclick=()=>{if(api.ready())open(api,api.title())}
- $('endShoot').onclick=()=>dialog.close()
+ const memoExit=$('memoExit')
+ function requestClose(){
+  if(pendingMemo)return
+  if($('sheetMemo').value!==referenceMemo){if(!memoExit.open)memoExit.showModal();return}
+  dialog.close()
+ }
+ dialog.oncancel=e=>{e.preventDefault();requestClose()}
+ $('endShoot').onclick=requestClose
+ $('resumeMemo').onclick=()=>{
+  memoExit.close()
+  if(output!==2){output=2;update()}
+  $('sheetMemo').focus()
+ }
+ $('discardMemo').onclick=()=>{memoExit.close();dialog.close()}
  dialog.onclose=()=>{
   // The close event is queued; it may belong to a previous opening.
   if(dialog.open)return
-  ++session;picker.close();detail.close();clearCards();sheetRows=[]
+  ++session;if(memoExit.open)memoExit.close();picker.close();detail.close();clearCards();sheetRows=[]
   clearTimeout(memoTimer);$('sheetMemo').value='';++seq;queued=false;clearPlate();release();if(source!==api)source.close();source=api;api.resume()
  }
  return open

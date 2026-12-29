@@ -18,6 +18,17 @@ async function suite(test,extra={}){
  const file=path.join(target,key)
  if(!fs.existsSync(file)){errors.push('missing '+key);return route.abort()}
  seen.add(key)
+ // A seekable local movie needs byte ranges, just as on an HTTP server.
+ if(key.endsWith('.mp4')){
+  const headers={'Accept-Ranges':'bytes'},contentType='video/mp4'
+  const range=/^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range||'')
+  if(!range)return route.fulfill({path:file,contentType,headers})
+  const data=fs.readFileSync(file),start=Number(range[1])
+  const end=Math.min(data.length-1,range[2]?Number(range[2]):data.length-1)
+  if(start>end)return route.fulfill({status:416,headers:{'Content-Range':'bytes */'+data.length}})
+  headers['Content-Range']='bytes '+start+'-'+end+'/'+data.length
+  return route.fulfill({status:206,body:data.subarray(start,end+1),contentType,headers})
+ }
  await route.fulfill({path:file})
  })
  p=await ctx.newPage()

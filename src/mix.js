@@ -150,7 +150,10 @@ export function mixer(open,apply,library){
    n.setAttribute('aria-label',title+'の写真番号')
    n.add(new Option('指定なし',''))
    for(let j=1;j<=10;j++)n.add(new Option(j+' 番',String(j)))
-   row.append(title,n);map.append(row)
+   const badge=document.createElement('b')
+   function refreshBadge(){badge.textContent=n.value||'–';badge.className='photo-badge'}
+   n.addEventListener('change',refreshBadge);refreshBadge()
+   row.append(badge,title,n);map.append(row)
   }
   $('footPhoto').onchange=()=>$('footSuggest').hidden=!$('footPhoto').checked
  }
@@ -181,7 +184,7 @@ export function mixer(open,apply,library){
   if(photo)photo.removeAttribute('src')
   photo=null;box=null;pinned=false;pin()
   if(map){
-   for(const n of map.querySelectorAll('select'))n.value=''
+   for(const n of map.querySelectorAll('select')){n.value='';n.dispatchEvent(new Event('change'))}
    $('footPhoto').checked=false;$('footSuggest').hidden=true
   }
   patch.width=patch.height=1
@@ -192,6 +195,9 @@ export function mixer(open,apply,library){
  $('photo').onchange=async e=>{
   const file=e.target.files[0];if(!file)return
   e.target.value=''
+  await loadPhoto(file)
+ }
+ async function loadPhoto(file){
   const issue=photoProblem(file.type,file.size),n=++revision
   if(issue){$('photoMsg').textContent=issue;return}
   const src=URL.createObjectURL(file),img=new Image()
@@ -244,14 +250,35 @@ export function mixer(open,apply,library){
  $('cropReset').onclick=()=>{scale=1;center=focus=[.5,.5];draw()}
  $('pinShot').onclick=()=>{pinned=!pinned;pin()}
  $('unpinPhoto').onclick=()=>{pinned=false;pin()}
- $('openReference').onclick=()=>show(null,true)
+ const dock=$('referenceDock'),reference=$('openReference')
+ let moving=null,ignoreTap=false
+ reference.onpointerdown=e=>{
+  ignoreTap=false
+  if(document.body.dataset.ns!=='B')return
+  const rect=dock.getBoundingClientRect()
+  moving={id:e.pointerId,x:e.clientX,y:e.clientY,left:rect.left,top:rect.top}
+  reference.setPointerCapture(e.pointerId)
+ }
+ reference.onpointermove=e=>{
+  if(moving?.id!==e.pointerId)return
+  const dx=e.clientX-moving.x,dy=e.clientY-moving.y
+  if(Math.hypot(dx,dy)<6&&!ignoreTap)return
+  ignoreTap=true
+  dock.classList.remove('left')
+  dock.style.setProperty('--ref-x',moving.left+dx+'px')
+  dock.style.setProperty('--ref-y',moving.top+dy+'px')
+ }
+ reference.onlostpointercapture=reference.onpointercancel=()=>{moving=null}
+ reference.onclick=e=>{if(!ignoreTap||e.detail===0)show(null,true);ignoreTap=false}
+
  $('foldPhoto').onclick=()=>{
   const small=$('referenceDock').classList.toggle('small')
   $('foldPhoto').textContent=small?'＋':'−'
   $('foldPhoto').setAttribute('aria-label',small?'参考写真を広げる':'参考写真を小さくする')
  }
  $('movePhoto').onclick=()=>{
-  const left=$('referenceDock').classList.toggle('left')
+  dock.style.removeProperty('--ref-x');dock.style.removeProperty('--ref-y')
+  const left=dock.classList.toggle('left')
   $('movePhoto').setAttribute('aria-label',left?'参考写真を右側へ':'参考写真を左側へ')
  }
  $('removePhoto').onclick=forget
@@ -275,6 +302,11 @@ export function mixer(open,apply,library){
   $('oldHex').textContent=original;sample($('before'),original);paint();chips()
   dlg.showModal();dlg.scrollTop=0
   if(ref&&!shot.hidden)shot.scrollIntoView({block:'center'})
+ }
+ show.reference=async file=>{
+  show(null,true)
+  await loadPhoto(file)
+  if(dlg.open)(shot.hidden?$('photoMsg'):shot).scrollIntoView({block:'center'})
  }
  show.reset=()=>{
   if(dlg.open)dlg.close()

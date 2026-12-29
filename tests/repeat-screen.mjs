@@ -8,7 +8,7 @@ import {collections} from '../src/collections.js'
 const pw=createRequire(import.meta.url)('playwright')
 const dir=fileURLToPath(new URL('../dist/',import.meta.url))
 const live=process.env.STUDIO_PUBLIC==='1'
-const site=live?'https://chameleonjp.com/nail_art/':'http://localhost/'
+const site=live?'https://chameleonjp.com/my_nail_is/':'http://localhost/'
 const width=Number(process.env.WIDTH||402),height=({320:568,390:844,402:874,430:932})[width]
 const reps=Number(process.env.REPEAT||2),keys=process.argv.slice(2)
 const browser=await pw.webkit.launch()

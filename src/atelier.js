@@ -154,6 +154,10 @@ export function atelier(api){
   group.append(new Option((i+1)+'　'+name,i+1))
  })
  const normalize=s=>s.normalize('NFKC').replace(/\s/g,'').toLowerCase()
+ const resetFilter=document.createElement('button')
+ resetFilter.id='resetArt';resetFilter.textContent='条件を解除'
+ resetFilter.onclick=()=>{search.value=filter.value='';filterGrid();search.focus()}
+ $('artResults').setAttribute('role','status')
  function filterGrid(){
   let hits=0
   const q=normalize(search.value)
@@ -162,6 +166,7 @@ export function atelier(api){
    if(!b.hidden)hits++
   }
   $('artResults').textContent=hits?hits+'種類を表示':'一致する技法がありません。分類やキーワードを変えてください。'
+  if(q||filter.value)$('artResults').append(resetFilter)
   grid.scrollTop=scroll=0
  }
  search.oninput=filter.onchange=filterGrid

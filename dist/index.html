@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Nail Studio ｜ オリジナルネイルを作る ｜ カメレオンJPの実験場</title><link rel="stylesheet" href="style.css?v=33"><link rel="stylesheet" href="film-controls.css?v=20"><meta name="theme-color" content="#f7f8ff"></head>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Nail Studio ｜ オリジナルネイルを作る ｜ カメレオンJPの実験場</title><link rel="stylesheet" href="style.css?v=34"><link rel="stylesheet" href="film-controls.css?v=20"><meta name="theme-color" content="#f7f8ff"></head>
 <body><header><div class="logo"><svg viewBox="0 0 38 38" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M18 32C7 30 3 20 5 12c9 2 13 8 13 20Zm2 0c11-2 15-12 13-20-9 2-13 8-13 20ZM13 16C13 10 16 5 19 3c3 2 6 7 6 13M19 11v15"/></svg><span>Nail Studio</span></div>
 <button id="back" aria-label="戻る"><i data-icon="back"></i><span>トップ</span></button><h1 id="place"></h1><button id="workTitle" aria-haspopup="dialog" aria-label="作品の名前を変える"><span class="titleRow"><b id="workName"></b><span aria-hidden="true">▾</span></span><small id="saved"></small></button>
 <div class="tools"><button id="moreToggle" aria-label="その他のメニュー" aria-expanded="false" aria-controls="more"><i data-icon="more"></i></button><div id="more"><button id="manageWork" aria-haspopup="dialog"><i data-icon="brush"></i>作品の管理</button><button id="helpOpen" aria-haspopup="dialog"><i data-icon="help"></i>使い方</button><button id="reset"><i data-icon="reset"></i>最初に戻す</button></div><button id="openShoot" class="primary" aria-haspopup="dialog" aria-label="仕上がりを撮影"><i data-icon="camera"></i>撮影</button></div></header>
@@ -27,6 +27,7 @@
 <div id="sampleList" class="cards"></div>
 <h2 id="learnMore">もっと詳しく</h2>
 <div class="learn"><button id="goDemo"><b>お手本の動きを見る</b><span>チップ装着・ワンカラー・フレンチ・フラワー</span></button><button id="goPractice"><b>施術コースで練習する</b><span>練習用の手で、工程を順番に進めます</span></button><button id="openbook"><b>図鑑で調べる</b><span>形・技術・道具・安全</span></button></div>
+<p class="pageText"><a href="./plan.html?v=29" target="_blank" rel="noopener">旧資料　施術の仕組みと検証記録（第5〜16版） ↗</a><br>過去の実装記録です。リンクの v=29 はファイルの識別用です。</p>
 </section>
 <main><div id="stage"><div id="viewport"></div><canvas id="nailLoupe" width="210" height="210" hidden aria-hidden="true"></canvas><div id="touchPoint" aria-hidden="true" hidden></div><div id="partFocus" aria-hidden="true" hidden></div><div id="footprint" aria-hidden="true" hidden></div><div id="load" role="status"><span></span>モデルを準備中</div>
 <div id="loadFailure" hidden><b role="alert" id="loadReason"></b><button class="primary" id="tryLoad">もう一度読み込む</button><button id="leaveLoad">トップへ</button></div>
@@ -90,7 +91,7 @@
 <div class="line" id="sealSizeRow" hidden><label for="sealSize">大きさ</label><input id="sealSize" type="range" min=".3" max="2.2" step=".05" value="1"><output id="sealSizeOut"></output></div>
 <div id="sealOn" hidden><div class="line"><h2>貼ったシール</h2><button id="sealClear">全部はがす</button></div><div id="sealPlaced" class="row" aria-label="貼ったシールを選ぶ"></div></div>
 <button id="sealNext" class="primary" hidden>位置を決定</button>
-<p class="small">時間と厚みは練習用です。固定前に指や道具を切り替えると、貼る前の状態に戻ります。</p>
+<p class="small">時間と厚みは練習用です。途中で指を替えるときは、元の指に準備を残せます。作品を閉じる前に貼り終えてください。</p>
 </div>
 <div id="artPanel" hidden>
 <div id="artKinds" class="row" aria-label="アートの種類"></div><div id="artShelf" class="row"></div>
@@ -247,7 +248,7 @@
 <div id="lesson" hidden><div id="demos"></div><div id="demoGrip" class="seg" aria-label="デモの持ち手" hidden><button>右持ち</button><button>左持ち</button></div>
 <div class="line"><h2 id="step"></h2><output id="time"></output></div><p id="hint"></p>
 <div class="playrow"><button id="play" aria-label="再生"></button><input type="range" min="0" max="1000" value="0" id="progress" aria-label="再生位置"><button id="restart" aria-label="最初から"><i data-icon="reset"></i></button></div>
-<div id="steps"></div><p class="small">模型上で動きを観察するデモです。接着剤や硬化器の使用条件、実際の除去方法は製品ごとに異なります。</p><a class="planLink" href="./plan.html?v=29" target="_blank" rel="noopener">施術の仕組みと検証記録 ↗</a></div></aside></main>
+<div id="steps"></div><p class="small">模型上で動きを観察するデモです。接着剤や硬化器の使用条件、実際の除去方法は製品ごとに異なります。</p><a class="planLink" href="./plan.html?v=29" target="_blank" rel="noopener">旧資料　施術の仕組みと検証記録（第5〜16版） ↗</a></div></aside></main>
 <dialog id="jShift" aria-labelledby="jShiftText">
 <p id="jShiftText"></p>
 <div class="line"><button id="jShiftCancel" autofocus>やめる</button><button id="jShiftAccept" class="primary">この位置で確定</button></div>
@@ -259,7 +260,7 @@
 <button autofocus id="cancelReset">キャンセル</button><button id="confirmReset">10本を初期化</button>
 </div></dialog>
 <dialog id="workDlg" aria-labelledby="workDlgTitle"><div class="svline svhead"><h2 id="workDlgTitle">作品の名前</h2><button id="closeWork">閉じる</button></div>
-<form id="workForm" class="copyBody"><input id="workNameInput" type="text" maxlength="30" aria-label="作品の名前" autocomplete="off" enterkeyhint="done"><button class="primary wide">名前を決定</button>
+<form id="workForm" class="copyBody"><label for="workNameInput">作品の名前 <small id="workNameCount"></small></label><input aria-describedby="workNameCount" id="workNameInput" type="text" maxlength="30" aria-label="作品の名前" autocomplete="off" enterkeyhint="done"><button id="renameWork" class="primary wide">名前を決定</button>
 <div id="workExtra"><button type="button" id="copyWork">複製する</button><button type="button" id="dropWork">削除する</button></div></form></dialog>
 <dialog id="helpDlg" aria-labelledby="helpTitle"><div class="svline svhead"><h2 id="helpTitle">使い方</h2><button id="helpClose">閉じる</button></div><div id="helpBody" class="help"></div></dialog>
 <dialog id="setDialog" aria-labelledby="setTitle">
@@ -316,12 +317,12 @@
 <dialog id="book"><div class="btop"><div class="line"><h1>ネイル図鑑</h1><button id="close">閉じる</button></div><input id="search" type="search" placeholder="技法・形・道具を検索" aria-label="図鑑を検索"><div id="filters" class="seg"><button class="on">爪の形</button><button>技術・アート</button><button>器具・材料</button><button>安全</button></div></div><div id="items"></div></dialog>
 <dialog id="shoot" aria-labelledby="shotTitle">
 <div class="line"><h1 id="shotTitle">仕上がりを撮影</h1><button id="endShoot">閉じる</button></div>
-<div class="shootGrid"><div class="plate"><img id="photograph" alt="仕上がったネイル"><p id="shotStatus" role="status"></p></div>
+<div class="shootGrid"><div class="plate"><img id="photograph" alt="仕上がったネイル"><p id="shotStatus" role="status"></p><button id="retryShot" class="primary" hidden>同じ設定で再試行</button></div>
 <div class="shootChoices">
 <div id="shotMode" role="group" aria-label="画像の種類"></div>
 <div id="sheetOptions" hidden>
 <button id="inspectSheet" aria-haspopup="dialog" disabled>10本の詳細を拡大して確認</button>
-<label for="sheetMemo">希望メモ（画像に入ります）</label>
+<label for="sheetMemo">希望メモ（画像に入ります） <small id="memoCount"></small></label>
 <textarea id="sheetMemo" rows="2" maxlength="96" placeholder="例　薬指の石は少し小さめ" aria-describedby="memoStatus"></textarea>
 <div class="sheetActions"><button id="saveMemo">作品にメモを保存</button><button id="refreshSheet">この画像のみ</button></div>
 <p id="memoStatus" role="status"></p><p>色番号は画面上の目安です。参考写真は入りません。</p>
@@ -331,9 +332,13 @@
 <h2 id="lightTitle">光の当たり方</h2><div id="shotAngle"></div>
 <h2 id="tonesTitle">背景</h2><div id="tones"></div>
 </div><div class="shotSave">
-<p id="shotHint">ダウンロード先は「ファイル」などで確認できます。<span id="shareHint" hidden>写真へは共有から「画像を保存」を選びます。</span></p>
+<p id="shotHint">画像はPNGです。再編集には作品の管理から作品ファイルを書き出してください。<span id="shareHint" hidden>写真へは共有から「画像を保存」を選びます。</span></p>
 <div class="shotActions"><a id="saveShot" download aria-describedby="shotHint">画像をダウンロード</a><button id="shareShot" aria-describedby="shotHint" hidden>共有・写真に追加</button></div>
 </div></div></dialog>
+<dialog id="memoExit" class="archiveDialog" aria-labelledby="memoExitTitle">
+<div class="archiveBox"><h2 id="memoExitTitle">このメモは作品に保存されていません</h2>
+<p>撮影を閉じると入力したメモが消えます。すでにダウンロードした画像には影響しません。</p>
+<button id="resumeMemo" class="primary">メモに戻る</button><button id="discardMemo">メモを破棄して閉じる</button></div></dialog>
 <dialog id="posePicker" aria-labelledby="poseHeading">
 <div class="shotTop"><h2 id="poseHeading">ポーズを選ぶ（全9種）</h2><button id="closePoses">戻る</button></div>
 <div id="frames" role="group" aria-label="撮影ポーズ"></div>
@@ -345,4 +350,4 @@
 <section id="sheetRows" aria-label="左右10本の形・長さ・色と飾り"></section>
 <div id="sheetImage" tabindex="0" role="region" aria-label="原寸画像。上下左右にスクロールできます" hidden><img id="sheetLarge" alt="書き出すデザイン表の原寸画像"></div>
 </dialog>
-<script src="./studio.js?v=33"></script></body></html>
+<script src="./studio.js?v=34"></script></body></html>

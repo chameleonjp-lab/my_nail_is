@@ -48,6 +48,8 @@ export function copier({$,names,source,busy,ready,apply}){
   if(entry)entry.hidden=intent!=='add'
   for(const el of [controls,dialog.querySelector('.copyQuick'),same,$('copyTo'),warn,$('copyGo')])el.hidden=!editing
   for(const name in tags)checks[name].parentElement.hidden=all
+  checks.exact.parentElement.hidden=!all&&!checks.parts.checked
+  if(checks.exact.parentElement.hidden)checks.exact.checked=false
   warn.textContent=''
   const caption=all?'形と表裏':parts.map(k=>tags[k]).join('、')
   controls.firstChild.textContent=(all?'向き・大きさ':caption||'写す内容を選んでください')+(checks.mirror.checked?'・反転':'')+(checks.exact.checked?'・実寸':'')
@@ -65,9 +67,11 @@ export function copier({$,names,source,busy,ready,apply}){
   $('copyTo').replaceChildren(...hands.map(([side,label])=>{
    const row=document.createElement('div'),title=document.createElement('b')
    title.textContent=label;row.append(title)
-   names.forEach((name,k)=>{
+   const order=names.map((name,k)=>[name,k])
+   if(side==='L')order.reverse()
+   order.forEach(([name,k])=>{
     const b=document.createElement('button'),self=side===from.side&&k===from.id
-    b.textContent=name;b.dataset.nail=side+k
+    b.textContent=name;b.dataset.nail=side+k;b.setAttribute('aria-label',label+' '+name)
     b.disabled=self||busy(side+k)
     if(self)b.title='写す元の爪です';else if(b.disabled)b.title='練習の途中です'
     b.onclick=()=>{if(!chosen.delete(side+k))chosen.add(side+k);refresh()}
@@ -75,7 +79,7 @@ export function copier({$,names,source,busy,ready,apply}){
    })
    return row
   }))
-  refresh();dialog.showModal();dialog.scrollTop=0;dialog.querySelector('.copyBody').scrollTop=0
+  refresh();dialog.returnValue='';dialog.showModal();dialog.scrollTop=0;dialog.querySelector('.copyBody').scrollTop=0
  }
  const [one,both]=dialog.querySelectorAll('.copyQuick button')
  const fill=test=>{
@@ -87,6 +91,9 @@ export function copier({$,names,source,busy,ready,apply}){
  $('openCopy').onclick=open;$('copyClose').onclick=()=>dialog.close()
  $('copyGo').onclick=async()=>{
   if(running||!chosen.size||!selected().length)return
+  const summary=intent==='all'?'形・長さ、表と裏のデザインすべて':selected().map(k=>tags[k]).join('、')
+  const targetsText=[...chosen].map(k=>(k[0]==='R'?'右':'左')+names[+k[1]]).join('、')
+  if(!confirm(targetsText+'（'+chosen.size+'本）の'+summary+'を置き換えますか？\n'+(checks.mirror.checked?'左右反転あり':'左右反転なし')+(checks.exact.checked?'・石は実寸':'')+'。'+(intent==='all'?'置換前に自動の控えを更新します。':'写し元にない項目は消えます。')))return
   const ticket=generation
   const active=()=>dialog.open&&generation===ticket&&!$('pieceDlg')?.open
   running=true;dialog.querySelector('.copyBody').inert=true;$('copyGo').disabled=true
@@ -94,7 +101,7 @@ export function copier({$,names,source,busy,ready,apply}){
   try{
    const error=await apply(targets,selected(),checks.mirror.checked,checks.exact.checked,active)
    if(!active())return
-   if(!error)dialog.close()
+   if(!error)dialog.close('copied')
    else warn.textContent=error
   }catch(e){console.error(e);if(active())warn.textContent='写せませんでした。内容を確認してください。'}
   finally{if(generation===ticket){running=false;dialog.querySelector('.copyBody').inert=false;$('copyGo').disabled=!chosen.size||!selected().length}}

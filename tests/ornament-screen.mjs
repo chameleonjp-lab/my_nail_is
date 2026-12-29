@@ -111,7 +111,7 @@ try{
   console.log('PASS preview, cancel, selection and width',width)
  }
  await pick();await select('R3');await select('L3')
- await tap('#pieceApply');await saved()
+ await tap('#pieceApply');await at('#pieceDlg').waitFor({state:'hidden'});await saved()
  assert.equal(key(),target)
  const changed=await read(target)
  const stripped=structuredClone(changed.sel)
@@ -153,7 +153,7 @@ try{
  await at('#pieceSize').selectOption('70');await status()
  assert(await at('#pieceApply').isEnabled())
  await tap('#pieceBackup')
- await tap('#pieceApply');await saved()
+ await tap('#pieceApply');await at('#pieceDlg').waitFor({state:'hidden'});await saved()
  const local=await read(target),copy=local.sel.L[2].parts[0]
  assert.equal(copy.kind,12)
  assert(copy.size<edited.sel.R[3].parts[1].size)
@@ -161,7 +161,7 @@ try{
  assert.equal(copy.angle,-edited.sel.R[3].parts[1].angle)
  assert.deepEqual((await read('before:'+target)).sel,before.sel)
  console.log('PASS current nail selection, independent mirrored copy, auto checkpoint off')
- // Fail the second design write, after the automatic checkpoint was staged.
+ // Fail the design write after the automatic checkpoint was saved.
  await p.evaluate(id=>{
   const proto=IDBObjectStore.prototype,put=proto.put
   proto.put=function(value,...args){
@@ -174,12 +174,12 @@ try{
  await select('L0');await tap('#pieceApply')
  await p.waitForFunction(()=>document.querySelector('#saved')?.textContent==='保存できません')
  assert.deepEqual(await read(target),local)
- assert.deepEqual((await read('before:'+target)).sel,before.sel)
+ assert.deepEqual((await read('before:'+target)).sel,local.sel)
  await p.evaluate(()=>window.restoreStorage())
- await tap('#workTitle');await tap('#archiveKeep');await saved()
+ await tap('#retrySave');await saved()
  assert.deepEqual((await read('before:'+target)).sel,local.sel)
  assert.equal((await read(target)).sel.L[0].parts[0].kind,12)
- console.log('PASS interrupted checkpoint and write roll back together, then retry succeeds')
+ console.log('PASS checkpoint preserves the last saved design on failure, then retry succeeds')
  assert.deepEqual(errors,[])
  console.log('PASS rejected overlap leaves both nails unchanged, angle edit and reload, source revision untouched')
  }catch(e){

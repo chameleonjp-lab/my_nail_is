@@ -156,7 +156,7 @@ try{
  }
  await at('#pieceApply:enabled').waitFor()
  assert.match(await at('#pieceApply').innerText(),/1個ずつ追加/)
- await tap('#pieceApply');await saved()
+ await tap('#pieceApply');await at('#pieceDlg').waitFor({state:'hidden'});await saved()
  assert.deepEqual(await snapshot(key()),original.map(([color,back])=>[color,back,1]))
  await tap('#undo');await saved()
  assert.deepEqual(await snapshot(key()),original)

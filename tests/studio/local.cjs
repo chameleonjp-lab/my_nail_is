@@ -3,7 +3,7 @@ const {webkit,chromium}=require('playwright'),fs=require('fs'),path=require('pat
 const base='http://127.0.0.1:4173/', target=path.resolve(__dirname,'../../dist')
 const opts={viewport:{width:402,height:666},hasTouch:true,isMobile:true,deviceScaleFactor:3,locale:'ja-JP'}
 async function suite(test,extra={}){
- const browser=await (process.env.CHROME?chromium:webkit).launch({headless:true,...(process.env.CHROME?{args:["--enable-unsafe-swiftshader","--no-sandbox"],executablePath:"/usr/bin/chromium"}:{}),env:{...process.env,LP_NUM_THREADS:"2",MALLOC_ARENA_MAX:"2",WEBKIT_DISABLE_DMABUF_RENDERER:"1"}})
+ const browser=await (process.env.CHROME?chromium:webkit).launch({headless:true,...(process.env.CHROME?{args:["--enable-unsafe-swiftshader","--no-sandbox"],executablePath:process.env.CHROMIUM_PATH||"/usr/bin/chromium"}:{}),env:{...process.env,LP_NUM_THREADS:"2",MALLOC_ARENA_MAX:"2",WEBKIT_DISABLE_DMABUF_RENDERER:"1"}})
  let p
  try{
  const ctx=await browser.newContext({...opts,...extra})

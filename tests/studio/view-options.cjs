@@ -39,19 +39,19 @@ require('./local.cjs').suite(async({p,enter,ready,mode,tap,snap,assert,wait})=>{
  await tap('色を調整');assert.equal(await entries.nth(3).inputValue(),'#c9435a')
  await press('.ns-modal .ns-tiny');await tap('元の色に戻す');await untouched()
  console.log('All four trials and custom five-colour preview left history, swatches and work unchanged')
- for(const [i,k] of [0,1,2,3,8].entries()){
+ for(const [i,k] of [0,1,9,2,3,8].entries()){
   await press('.ns-floats button:last-child')
-  assert.equal(await p.locator('.ns-modal .ns-menu button').count(),5)
+  assert.equal(await p.locator('.ns-modal .ns-menu button').count(),6)
   await p.locator('.ns-modal .ns-menu button').nth(i).click();await mode('C')
   assert.equal(await at('body').getAttribute('data-ns-pose'),String(k))
   await untouched()
  }
  await snap('C02')
  await tap('撮影と保存');await p.waitForSelector('#shoot[open]')
- assert.equal(await p.locator('#frames button').count(),9)
+ assert.equal(await p.locator('#frames button').count(),10)
  await press('#endShoot')
  await tap('色を調整');await p.waitForSelector('body[data-ns=D]')
  await press('header .ns-reopen');await ready();await untouched()
  assert.equal(new URL(p.url()).hash,path)
- console.log('Five hand poses, nine camera options, four modes, original work id retained')
+ console.log('Six hand poses, ten camera options, four modes, original work id retained')
 },{deviceScaleFactor:1})

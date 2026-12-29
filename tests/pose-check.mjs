@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs'
 import {Box3,BufferGeometry,Float32BufferAttribute,Matrix4,Mesh,Scene,Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {forms,shape} from '../src/forms.mjs'
-import {photoRig,compose,styles,renderPlate,pair} from '../src/showcase.js'
+import {photoRig,compose,styles,renderPlate,pair,SINGLE_CURL,BOARD} from '../src/showcase.js'
 
 async function hand(side){
  const bytes=readFileSync('dist/Salon_'+side+'.glb')
@@ -60,7 +60,7 @@ function separated({group,tips},side,label){
   let gap=-Infinity
   // A gap along any one direction proves that two nails do not touch. A thumb
   // laid across the palm passes in front of the others rather than beside them.
-  for(const slope of [0,-.05,.05,-.1,.1,-.2,.2,-.4,.4,...(label[2]===7?['front','down','slant','lean']:[])]){
+  for(const slope of [0,-.05,.05,-.1,.1,-.2,.2,-.4,.4,...([7,SINGLE_CURL].includes(label[2])?['front','down','slant','lean']:[])]){
    const axis=(typeof slope==='number'?new Vector3(sign,slope,0):new Vector3(...{front:[0,0,-1],down:[0,-1,0],slant:[0,-.5,-1],lean:[-sign*.5,0,-1]}[slope])).normalize()
    if(!spans.has(slope))spans.set(slope,tips.map((t,k)=>interval(t,mats[k],axis)))
    const line=spans.get(slope)
@@ -73,7 +73,10 @@ function separated({group,tips},side,label){
 }
 const stats={poses:0,frames:0,nailPairs:0,pairedFrames:0,minFrameFraction:1,minHandGapMM:Infinity}
 assert.equal(forms.length,20)
-assert.equal(styles.length,9)
+assert.equal(styles.length,10)
+assert.equal(styles[SINGLE_CURL],'片手を軽く握る')
+assert(!pair(SINGLE_CURL)&&pair(7)&&pair(BOARD))
+assert(BOARD>=styles.length)
 const hands=await Promise.all(['L','R'].map(hand))
 // The end of the thumb continues its bone: no sideways lean, no backward bend.
 for(const h of hands){
@@ -97,6 +100,7 @@ try{
     stats.frames++
     for(const pose of set){
      const h=hands[poses.indexOf(pose)]
+     if(style===SINGLE_CURL)assert.deepEqual(pose.focus,[0,1,2,3,4])
      stats.poses++
      // Group rotation cannot change nail separation on one hand.
      if(!turn&&digit===1)separated(pose,h.side,label)
@@ -134,7 +138,7 @@ try{
  if(prior===undefined)delete globalThis.document
  else globalThis.document=prior
 }
-assert.equal(stats.frames,2760)
-assert.equal(stats.nailPairs,7200)
+assert.equal(stats.frames,3000)
+assert.equal(stats.nailPairs,8000)
 assert.equal(stats.pairedFrames,360)
 console.log(stats)

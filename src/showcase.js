@@ -4,9 +4,11 @@ import {softwareRenderer} from './cpu.js'
 import {renderStudio} from './gel.js'
 import {fitBed} from './bed.mjs'
 import {backgrounds,layoutSheet,photoName} from './sheet-layout.mjs'
-export const BOARD=9
+export const SINGLE_CURL=9
 
-export const styles=['指先をそろえる','軽く曲げる','扇形に開く','横からの艶','一本に寄る','両手で魅せる','10本すべて見せる','両手を軽く握る','裏側を見せる']
+export const styles=['指先をそろえる','軽く曲げる','扇形に開く','横からの艶','一本に寄る','両手で魅せる','10本すべて見せる','両手を軽く握る','裏側を見せる','片手を軽く握る']
+export const BOARD=styles.length
+const pickerOrder=[0,1,SINGLE_CURL,2,3,4,5,6,7,8]
 // These poses hold both hands: one above the other, or side by side with the
 // palms open and the fingers curled so that all ten nails face the camera.
 export const pair=style=>style===BOARD||style>4&&style<8
@@ -74,6 +76,9 @@ export function compose(h,designs,style,id,rotation=0){
   })
   return {group,bounds,tips}
  }
+ // Reuse the curled fingers and thumb with a separate portrait camera.
+ const singleCurl=style===SINGLE_CURL
+ if(singleCurl)style=CURLED
  const {skin,model,nails,side}=h.photo
  const sign=side==='R'?1:-1
  const group=new T.Group()
@@ -86,6 +91,11 @@ export function compose(h,designs,style,id,rotation=0){
   return finish
  })
  const long=Math.max(...tips.map(t=>{const g=t.geometry;if(!g.boundingBox)g.computeBoundingBox();return g.boundingBox.max.y}))
+ // Keep the reference pose through 7 mm. With longer extensions the
+ // crossing thumb would conceal the index and middle nails. Swing its
+ // base out gradually without altering the design or the two-hand pose.
+ const reach=singleCurl?Math.max(...tips.slice(0,3).map((n,i)=>n.geometry.boundingBox.max.y*1000-h.spec[i].L)):0
+ const lift=T.MathUtils.clamp((reach-7.001)/33,0,1)
  const deep=style===1
  const curl=deep?(long>.04?.71:1):1
  const angles=[
@@ -101,7 +111,11 @@ export function compose(h,designs,style,id,rotation=0){
   for(let d=0;d<3;d++){
    const b=bones[joint-2+d],a=(j===0?(deep?21:6):angles[j-1])*rad*curl
    b.quaternion.identity()
-   if(style===CURLED&&!j){const [x,y,z]=CROSSED[d];b.rotateZ(z*sign*rad);b.rotateY(y*sign*rad);b.rotateX(x*rad);continue}
+   if(style===CURLED&&!j){
+    const [x,y,z]=CROSSED[d],adjust=d===0?lift:0
+    b.rotateZ(z*sign*rad);b.rotateY((y+41*adjust)*sign*rad);b.rotateX(x*rad)
+    continue
+   }
    if(!d)b.rotateZ((j===0?[-3,0,4,0,0,9,2,0,4][style]:spread[j-1])*sign*rad)
    b.rotateX(-a*[.27,.47,.26][d])
    if(j===0){b.rotateY(a*(deep?.28:-.5)*sign);if(d)b.rotateOnAxis(hinge,-[0,5,9][d]*rad)}
@@ -122,8 +136,10 @@ export function compose(h,designs,style,id,rotation=0){
  const bounds=new T.Box3()
  for(const j of focus)bounds.expandByObject(tips[j],true)
  if(style===CURLED){
-  // Both hands in full, except for the cut end of the wrist.
+  // Crop the wrist while keeping even extra-long thumbnail tips in frame.
+  const nailTop=bounds.max.y
   bounds.expandByObject(skin,true);bounds.max.y-=.011
+  if(singleCurl)bounds.max.y=Math.max(bounds.max.y,nailTop+.004)
  }
  return {group,bounds,focus,tips}
 }
@@ -147,7 +163,7 @@ function mount(set,style){
  const camera=new T.OrthographicCamera(-d*ratio/2,d*ratio/2,d/2,-d/2,.01,6)
  camera.position.copy(center);camera.position.z=2
  camera.position.y-=Math.max(0,d-sz.y)*(style===4?.05:pair(style)?0:.22)
- if(style===CURLED)camera.position.y=box.max.y-d/2
+ if(style===CURLED||style===SINGLE_CURL)camera.position.y=box.max.y-d/2
  camera.updateMatrixWorld()
  return camera
 }
@@ -236,9 +252,12 @@ export function showcase(api){
  const setOutput=group('shotMode',['手に載せる','爪だけ10本','デザイン表'],i=>{output=i;update()})
  const picker=$('posePicker'),detail=$('sheetDetail'),choices=dialog.querySelector('.shootChoices')
  let sheetRows=[],previewJob=0,session=0,origin
- const setPose=group('frames',styles,i=>{style=i;picker.close();update()})
+ const highlightPose=group('frames',pickerOrder.map(id=>styles[id]),i=>{style=pickerOrder[i];picker.close();update()})
+ const setPose=id=>highlightPose(pickerOrder.indexOf(id))
  const cards=[...$('frames').children]
- cards.forEach((card,i)=>{
+ cards.forEach((card,index)=>{
+  const i=pickerOrder[index]
+  card.setAttribute('data-pose',String(i))
   const type=document.createElement('small'),slot=document.createElement('span')
   type.textContent=pair(i)?'両手':i===4?'1本':'片手'
   slot.setAttribute('aria-hidden','true')
@@ -263,17 +282,17 @@ export function showcase(api){
   // Render one small frame at a time from the actual nails. No PNG copies
   // or cached rig references survive a closed chooser.
   let failed=0
-  for(let i=0;i<styles.length;i++){
+  for(const [index,i] of pickerOrder.entries()){
    await new Promise(next=>requestAnimationFrame(next))
    if(!current())return
    try{
     const hands=await Promise.all((pair(i)?['L','R']:[side]).map(api.load))
     if(!current())return
     const image=capture(api,hands,source,i,digit,turn,.12,tone===STRIPES)
-    cards[i].firstElementChild.append(image)
+    cards[index].firstElementChild.append(image)
    }catch{
     if(!current())return
-    cards[i].firstElementChild.textContent='見本なし'
+    cards[index].firstElementChild.textContent='見本なし'
     ++failed
    }
   }

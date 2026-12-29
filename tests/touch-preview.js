@@ -23,8 +23,8 @@ if(window===window.top){
    buttons('finishes')[2].click()
    const right=getHand(),original=right.caps.map(m=>[m.geometry,m.material,m.parent]),skin=right.skin.geometry,bones=right.skin.skeleton.bones.map(b=>b.quaternion.clone())
    await take('全体',$('openShoot'))
-   for(let i=1;i<7;i++)await take('構図'+i,buttons('frames')[i])
-   await take('一本',buttons('frames')[4]);await take('左手',buttons('shotSide')[1]);await take('親指',buttons('shotFinger')[0])
+   for(let i=1;i<8;i++)await take('構図'+i,buttons('frames')[i])
+   await take('一本',buttons('frames')[5]);await take('左手',buttons('shotSide')[1]);await take('親指',buttons('shotFinger')[0])
    await take('傾き',buttons('shotAngle')[2]);await take('背景',buttons('tones')[3])
    buttons('frames')[1].click();buttons('frames')[2].click()
    await take('連打',buttons('frames')[0])
@@ -33,7 +33,7 @@ if(window===window.top){
    check(original.every(([g,m,p],k)=>g===right.caps[k].geometry&&m===right.caps[k].material&&p===right.caps[k].parent),'nail changed')
    buttons('lengthChoices')[3].click()
    await take('40 mm',$('openShoot'))
-   for(let i=1;i<6;i++)await take('長さ出し'+i,buttons('frames')[i])
+   for(let i=1;i<7;i++)await take('長さ出し'+i,buttons('frames')[i])
    $('endShoot').click();await tick()
    log.textContent='終了 OK 撮影 '+(renderer.isWebGLRenderer?'WebGL2':'CPU')+'\n'+log.textContent
   }catch(e){log.textContent='終了 NG 撮影 '+e.message+'\n'+log.textContent;console.error(e);$('shoot').close()}

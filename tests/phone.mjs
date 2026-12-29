@@ -292,10 +292,10 @@ const parts={
    Object.defineProperty(navigator,'share',{value:()=>Promise.reject(new DOMException('cancel','AbortError')),configurable:true})
   })
   await o.tap('#openShoot');await ready();await o.tap('#poseTitle')
-  await p.waitForFunction(()=>document.querySelectorAll('#frames canvas').length===9,null,{timeout:60000})
-  await o.kid('frames',7);await ready()
+  await p.waitForFunction(()=>document.querySelectorAll('#frames canvas').length===10,null,{timeout:60000})
+  await o.kid('frames',8);await ready()
   o.check('10本の構図',await p.textContent('#currentPose')==='10本すべて見せる')
-  await o.tap('#poseTitle');await o.kid('frames',5);await ready()
+  await o.tap('#poseTitle');await o.kid('frames',6);await ready()
   await o.kid('tones',7);await ready()
   await p.$eval('.shootChoices',e=>e.scrollTop=1e5)
   await o.tap('#endShoot');await o.tap('#openShoot');await ready()
@@ -321,8 +321,8 @@ const parts={
   await o.make('photo');await o.tap('#openShoot',300);await o.p.waitForSelector('#saveShot[href]');await o.wait(200)
   o.check('3-8 写真と保存',await o.seen('#photograph')&&await o.seen('#saveShot'))
   await o.p.$eval('.shootChoices',e=>e.scrollTop=1e4);await o.wait(100);await o.tap('#tones button:nth-child(3)',500);await o.p.waitForSelector('#saveShot[href]');o.check('3-8 背景を替えても見える',await o.seen('#photograph')&&await o.seen('#saveShot'))
-  await o.p.$eval('#frames button:nth-child(3)',e=>e.click());await o.p.waitForSelector('#saveShot[href]');const [file]=await Promise.all([o.p.waitForEvent('download'),o.tap('#saveShot')]);o.check('4-7 ダウンロードの開始を知らせる',(await o.p.textContent('#shotStatus')).includes('ダウンロードを開始'),file.suggestedFilename())
-  await o.tap('#endShoot');await o.tap('#openShoot',300);await o.p.waitForSelector('#saveShot[href]');o.check('4-7 前の選択',await o.p.$eval('#frames button:nth-child(3)',e=>e.getAttribute('aria-pressed'))==='true'&&await o.p.$eval('#tones button:nth-child(3)',e=>e.getAttribute('aria-pressed'))==='true')
+  await o.p.$eval('#frames button:nth-child(4)',e=>e.click());await o.p.waitForSelector('#saveShot[href]');const [file]=await Promise.all([o.p.waitForEvent('download'),o.tap('#saveShot')]);o.check('4-7 ダウンロードの開始を知らせる',(await o.p.textContent('#shotStatus')).includes('ダウンロードを開始'),file.suggestedFilename())
+  await o.tap('#endShoot');await o.tap('#openShoot',300);await o.p.waitForSelector('#saveShot[href]');o.check('4-7 前の選択',await o.p.$eval('#frames button:nth-child(4)',e=>e.getAttribute('aria-pressed'))==='true'&&await o.p.$eval('#tones button:nth-child(3)',e=>e.getAttribute('aria-pressed'))==='true')
  }]),
  look:[[phone,async o=>{
   // White stage, true colours, a natural nail that stays in the finger, the reminder, the buttons.
@@ -403,8 +403,8 @@ const parts={
   const field=()=>o.ask("Array.from(work().layer?.optics?.field||[]).reduce((a,v,i)=>(a*31+v)%1e9,7)"),f0=await field();await o.draw([.3,.4],[.7,.4]);await o.wait(200);o.check('6-9 磁石が裏で動く',await field()!==f0,[f0,await field()])
   const picture=async pose=>{await o.p.$eval(`#frames button:nth-child(${pose})`,e=>e.click());await o.p.waitForSelector('#saveShot[href]');await o.wait(100);const [d]=await Promise.all([o.p.waitForEvent('download'),o.tap('#saveShot')]),b=(await readFile(await d.path())).toString('base64')
    return {name:await o.p.$eval('#saveShot',e=>e.download),...await o.p.evaluate(async b=>{const i=new Image();i.src='data:image/png;base64,'+b;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const g=c.getContext('2d');g.drawImage(i,0,0);const d=g.getImageData(0,0,c.width,c.height).data;let clear=0,full=0,dark=0;for(let k=0;k<d.length;k+=4){d[k+3]===0?clear++:d[k+3]===255?full++:d[k+3]>30&&d[k]+d[k+1]+d[k+2]<90&&dark++}const n=d.length/4;return {w:c.width,h:c.height,clear:clear/n,full:full/n,dark}},b)}}
-  await o.tap('#openShoot',300);await o.p.waitForSelector('#saveShot[href]');for(const w of [320,390]){await o.p.setViewportSize({width:w,height:664});o.check('6-10 背景の名前が折れない '+w,await o.p.$$eval('#tones button',b=>{const n=b.map(e=>{const r=document.createRange();r.selectNodeContents(e);return r.getClientRects().length});return n.every(k=>k===1)&&b.at(-1).getBoundingClientRect().right<=innerWidth-8}))}let s=await picture(8);o.check('6-10 白い背景は透けない',s.full===1&&s.w===1500&&s.h===1000,s);await o.p.$eval('#tones button:last-child',e=>e.click());await o.wait(400)
-  for(const pose of [1,7,8,9]){s=await picture(pose);o.check('6-10 背景の透過 '+pose,s.clear>.15&&s.full>.2&&s.dark<30&&s.name.endsWith('-透過.png'),s)}
+  await o.tap('#openShoot',300);await o.p.waitForSelector('#saveShot[href]');for(const w of [320,390]){await o.p.setViewportSize({width:w,height:664});o.check('6-10 背景の名前が折れない '+w,await o.p.$$eval('#tones button',b=>{const n=b.map(e=>{const r=document.createRange();r.selectNodeContents(e);return r.getClientRects().length});return n.every(k=>k===1)&&b.at(-1).getBoundingClientRect().right<=innerWidth-8}))}let s=await picture(9);o.check('6-10 白い背景は透けない',s.full===1&&s.w===1500&&s.h===1000,s);await o.p.$eval('#tones button:last-child',e=>e.click());await o.wait(400)
+  for(const pose of [1,3,8,9,10]){s=await picture(pose);o.check('6-10 背景の透過 '+pose,s.clear>.15&&s.full>.2&&s.dark<30&&s.name.endsWith('-透過.png'),s)}
   o.check('6-10 透明と分かる',(await o.p.textContent('#shotStatus')).length>5&&await o.p.$eval('#photograph',e=>getComputedStyle(e).backgroundImage.includes('conic')));o.check('6-10 保存が見える',await o.seen('#photograph')&&await o.seen('#saveShot'));await o.tap('#endShoot')
   await o.tab(1);await o.tap('#wear button:nth-child(1)',300);await o.tab(3);await o.kid('sides',2);o.check('6-11 自爪では案内',!await o.ask('under')&&(await o.p.textContent('#loadernote')).includes('付け爪に替える'));await o.tap('#loadernote button',400);o.check('6-11 替えて裏へ',await o.ask('under&&current().cap'))
   await o.go('learn/practice',"document.getElementById('load').hidden&&!!document.getElementById('chooseService').getClientRects().length");o.check('6-11 練習では出さない',!await o.p.$eval('#sides',e=>e.getClientRects().length)&&!await o.ask('under'))

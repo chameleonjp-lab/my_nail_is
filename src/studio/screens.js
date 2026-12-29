@@ -5,7 +5,7 @@ import {bothHands} from '../collections.js'
 import {renderStudio} from '../gel.js'
 import {matchPreset} from '../band.mjs'
 import {editedNail} from '../edits.mjs'
-import {compose,styles,renderPlate,BOARD} from '../showcase.js'
+import {compose,styles,renderPlate,BOARD,SINGLE_CURL} from '../showcase.js'
 
 export function attachStudioViews(host){
 // The three views share the same editor, renderer, history, and saved works.
@@ -654,7 +654,7 @@ async function showHand(){
  finally{if(id===job)pending(false)}
 }
 function choosePose(){
- sheet('ポーズを選ぶ',[box('ns-menu',...[0,1,2,3,8].map(i=>{let b=button(styles[i],()=>{close();pose=i;showHand()},'ns-outline','hand');press(b,pose===i);return b})),button('全9ポーズで撮影',()=>{close();shoot.click()},'ns-fill','camera')])
+ sheet('ポーズを選ぶ',[box('ns-menu',...[0,1,SINGLE_CURL,2,3,8].map(i=>{let b=button(styles[i],()=>{close();pose=i;showHand()},'ns-outline','hand');press(b,pose===i);return b})),button('全10ポーズで撮影',()=>{close();shoot.click()},'ns-fill','camera')])
 }
 function cancelTrial(){tryIndex=-1;resetSchemes();if(trialFrame)trialFrame.width=0;trialFrame=null;drawHand();updateTitle()}
 function drawHand(){

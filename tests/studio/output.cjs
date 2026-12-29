@@ -62,24 +62,25 @@ require('./local.cjs').suite(async({p,enter,tap,ready,wait,snap,assert})=>{
  console.log('Web Share stub compared PNG bytes, rejected cancel/error and duplicate taps. Download names unique, stale callback ignored, failed PNG retried')
  await click('#poseTitle');await snap('P02')
  const styles=await p.locator('#frames button').evaluateAll(bs=>bs.map(b=>b.lastChild.textContent))
- assert.equal(styles.length,9)
- for(let i=0;i<9;i++){
+ assert.equal(styles.length,10)
+ assert.equal(styles[2],"片手を軽く握る")
+ for(let i=0;i<styles.length;i++){
   if(i)await click('#poseTitle')
   await pick('frames',i+1)
   const [w,h]=await one('#photograph').evaluate(e=>[e.naturalWidth,e.naturalHeight])
-  assert.deepEqual([w,h],i===7?[1500,1000]:[1200,1500])
+  assert.deepEqual([w,h],i===8?[1500,1000]:[1200,1500])
   assert((await name()).includes(styles[i]))
-  assert.equal(await p.isVisible('#shotFinger'),i===4)
-  assert.equal(await p.isHidden('#shotSide'),[5,6,7].includes(i))
-  if(i===4){await pick('shotSide',2);await pick('shotFinger',5);assert((await name()).includes('左小指'));await snap('P03')}
-  if(i===7)await snap('P04')
+  assert.equal(await p.isVisible('#shotFinger'),i===5)
+  assert.equal(await p.isHidden('#shotSide'),[6,7,8].includes(i))
+  if(i===5){await pick('shotSide',2);await pick('shotFinger',5);assert((await name()).includes('左小指'));await snap('P03')}
+  if(i===8)await snap('P04')
  }
  await pick('shotAngle',3);await pick('tones',3);assert.match(await name(),/右傾-ローズ/)
  await pick('shotMode',2);assert.match(await name(),/両手-右傾-ローズ/)
  await pick('shotMode',3);assert.match(await name(),/デザイン表/)
  assert(await p.isHidden('#tones'));assert(await p.isHidden('#poseTitle'))
  await pick('shotMode',1);assert.match(await name(),/左手-右傾-ローズ/);assert.match(await name(),/裏側を見せる/)
- console.log('All nine poses, per-finger and paired frames, lighting and background retained across sheet and board')
+ console.log('All ten poses, per-finger and paired frames, lighting and background retained across sheet and board')
  await pick('shotMode',3)
  const memo=one('#sheetMemo'),value='薬指は短め、ピンクの花を希望。'.repeat(8)
  await memo.fill(value);await busy();assert.equal(await memo.inputValue(),value.slice(0,96))

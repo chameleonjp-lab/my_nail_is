@@ -11,9 +11,10 @@ export const LOOK=17
 export const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6)
 export function pages({$,lib,studio}){
  let here='',turn=0,refresh=0,shown=[],picked=null,origin='',spot=0,returning=false
+ let destination=''
  const thumbs=new Map()
  const make=(name,text='',cls='')=>{const el=document.createElement(name);el.textContent=text;el.className=cls;return el}
- const extra=libraryUI({$,make,studio,lib,newId,list,here:()=>here,records:()=>shown,picked:()=>picked})
+ const extra=libraryUI({$,make,studio,lib,newId,list,here:()=>here,records:()=>shown,picked:()=>picked,reference:file=>start({reference:file}),pageToken:()=>turn})
  const day=t=>new Date(t).toLocaleDateString('ja-JP',{month:'long',day:'numeric',...(new Date(t).getFullYear()===new Date().getFullYear()?{}:{year:'numeric'})})
  const picture=k=>{const i=make('i','','samplePic');i.style.backgroundPosition=k%3*50+'% '+Math.floor(k/3)*100+'%';return i}
  const go=path=>{
@@ -21,6 +22,10 @@ export function pages({$,lib,studio}){
   else show()
  }
  const start=(options={})=>{const id=newId();studio.prepare(id,options);go('make/'+id)}
+ function learnAt(section){
+  destination=section
+  go('learn')
+ }
  async function show(){
   const [page,part='']=location.hash.slice(1).split('/'),my=++turn
   const next=page==='make'&&part?'make':page==='learn'?(['practice','demo'].includes(part)?'lesson':'learn'):'home'
@@ -43,7 +48,18 @@ export function pages({$,lib,studio}){
   $('back').setAttribute('aria-label',$('back').lastElementChild.textContent+'へ戻る')
   $('place').textContent=next==='learn'?'学ぶ':next==='lesson'?(part==='demo'?'お手本の動き':'施術の練習'):''
   document.title=({home:'オリジナルネイルを作る',learn:'学ぶ',lesson:'練習',make:'作る'})[next]+' ｜ Nail Studio'
-  scrollTo(0,returning?spot:0)
+  const section=next==='learn'&&destination
+  destination=''
+  // Leaving the studio restores the header during the next microtask.
+  // Restore the reading position only after its height is part of the page.
+  if(section||returning){
+   const y=spot
+   requestAnimationFrame(()=>{
+    if(my!==turn)return
+    if(section)$(section).scrollIntoView({behavior:'instant'})
+    else scrollTo({top:y,left:0,behavior:'instant'})
+   })
+  }else scrollTo(0,0)
   if(next==='make'){await studio.open(part);return}
   const left=studio.leave()
   if(next==='lesson'){await left;if(my===turn)await studio.lesson(part);return}
@@ -84,7 +100,7 @@ export function pages({$,lib,studio}){
     }
     open.append(thumbs.get(w.id).img)
    }else open.append(make('i','準備中','noPic'))
-   open.append(make('b',(w.favorite?'★ ':'')+w.name),make('small',day(w.updated)))
+   open.append(make('b',(w.favorite?'★ ':'')+w.name),make('small',(w.parentId?(w.origin==='copy'?'複製 ・ ':'別案 ・ '):'')+day(w.updated)+' '+new Date(w.updated).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})))
    open.onclick=()=>go('make/'+w.id)
    more.setAttribute('aria-label',w.name+'の名前の変更・複製・削除');more.onclick=()=>edit(w)
    photo.innerHTML=$('openShoot').querySelector('svg').outerHTML+'撮影・画像保存'
@@ -111,16 +127,16 @@ export function pages({$,lib,studio}){
   picked=w;$('workNameInput').value=w.name;$('workExtra').hidden=here!=='home'
   extra.edit(w)
   $('dropWork').textContent='削除する';$('dropWork').dataset.sure=''
-  $('workDlg').showModal()
+  $('workDlg').showModal();$('workDlg').scrollTop=0
  }
  const run=job=>async()=>{
   try{await job()}catch(e){console.warn(e);await list();alert(e.message||'保存できません。端末の空き容量を確認してください。')}
  }
  $('workForm').onsubmit=e=>{
   e.preventDefault()
-  const name=$('workNameInput').value.trim().slice(0,30)
+  const name=extra.enteredName()
+  if(!name||!picked){$('workNameInput').focus();return}
   $('workDlg').close()
-  if(!name||!picked)return
   if(here==='make')studio.rename(name)
   else run(async()=>{await lib.patch(picked.id,{name},null,picked);await list()})()
  }
@@ -128,7 +144,7 @@ export function pages({$,lib,studio}){
  $('copyWork').onclick=run(async()=>{
   $('workDlg').close()
   const now=Date.now(),fresh=picked.pictured===picked.updated,key=newId()
-  await lib.copy(picked.id,{id:key,name:variantName(picked.name,key,'複製'),created:now,updated:now,pictured:fresh?now:0},picked);await list()
+  await lib.copy(picked.id,{id:key,origin:'copy',name:variantName(picked.name,key,'複製'),created:now,updated:now,pictured:fresh?now:0},picked);await list()
  })
  $('dropWork').onclick=run(async()=>{
   const b=$('dropWork')
@@ -151,7 +167,7 @@ export function pages({$,lib,studio}){
  $('resume').onclick=()=>{if(shown[0])go('make/'+shown[0].id)}
  $('goLearn').onclick=()=>go('learn')
  $('manageWork').onclick=$('workTitle').onclick=()=>edit(studio.work())
- $('startCoach').onclick=()=>start({name:'はじめての作品',coach:true})
+ $('startCoach').onclick=()=>start({name:'はじめての作品',coach:true,id:4,all:true})
  $('goPractice').onclick=()=>go('learn/practice')
  $('goDemo').onclick=()=>go('learn/demo')
  $('helpOpen').onclick=()=>{drawHelp($('helpBody'));$('helpDlg').showModal()}
@@ -200,5 +216,5 @@ export function pages({$,lib,studio}){
   }
  })
  addEventListener('hashchange',show)
- return {go,start,show,page:()=>here,recover:extra.recover}
+ return {go,start,show,learnAt,page:()=>here,recover:extra.recover,chooseFork:extra.chooseFork}
 }

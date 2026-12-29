@@ -144,7 +144,7 @@ surface.getContext('2d').drawImage(under,0,0)
 }
 let saves=0,result=null,cures=0,seals=[],barText=null,undone=''
 const clicks={},item={layer:under,get seals(){return seals}}
-const ui=transfers({ready:()=>true,work:()=>item,put(v){seals=result=v},plain:()=>{const a=createCanvas(512,896);a.getContext('2d').drawImage(under,0,0);return a},ratio:()=>1,bar(v){barText=v},undoNote(v){undone=v},solo:()=>({geometry:{attributes:{uv:{getY:()=>0}}},material:{map:{image:surface}}}),render(){},front(){},turn(){},save(){saves++},cure(){cures++},on(){},click(id,f){clicks[id]=f},note(){}})
+const ui=transfers({target:()=>'R0表',label:()=>'右親指',ready:()=>true,work:()=>item,put(v){seals=result=v},plain:()=>{const a=createCanvas(512,896);a.getContext('2d').drawImage(under,0,0);return a},ratio:()=>1,bar(v){barText=v},undoNote(v){undone=v},solo:()=>({geometry:{attributes:{uv:{getY:()=>0}}},material:{map:{image:surface}}}),render(){},front(){},turn(){},save(){saves++},cure(){cures++},on(){},click(id,f){clicks[id]=f},note(){}})
 function tray(p,cancel=false){
  table.onpointerdown({pointerId:1,button:0,clientX:p.startX,clientY:p.startY})
  const e={pointerId:1,clientX:p.x,clientY:p.y}

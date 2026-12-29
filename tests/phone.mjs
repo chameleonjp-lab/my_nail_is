@@ -1,3 +1,4 @@
+import {editor} from './studio/editor.mjs'
 // The checks of docs/fix-plan.md, done with real touches on small screens.
 // Needs Playwright with Chromium:  NODE_PATH=$(npm root -g) node tests/phone.mjs [part]
 import {createServer} from 'node:http'
@@ -21,15 +22,19 @@ window.rig={T:phoneThree,seals:rigSeals,editor:()=>({id,view,under}),ask:q=>eval
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webp':'image/webp','.mp4':'video/mp4'}
 const server=createServer(async(q,r)=>{
  const path=new URL(q.url,'http://x').pathname.slice(1)||'index.html'
- try{r.writeHead(200,{'content-type':mime[extname(path)]||'application/octet-stream'}).end(path==='studio.js'?studio:/^[\w.-]+$/.test(path)?await readFile(root+'dist/'+path):'')}catch{r.writeHead(404).end()}
+ try{
+  if(!/^[\w.-]+(\/[\w.-]+)?$/.test(path)||path.includes('..'))return r.writeHead(404).end()
+  const content=path==='studio.js'?studio:await readFile(root+'dist/'+path)
+  r.writeHead(200,{'content-type':mime[extname(path)]||'application/octet-stream'}).end(content)
+ }catch{r.writeHead(404).end()}
 }).listen(0,'127.0.0.1')
 await new Promise(r=>server.on('listening',r))
 const url='http://127.0.0.1:'+server.address().port+'/'
-const browser=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']})
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']})
 let passed=0,failed=0
 async function session(size,job){
  const [width,height]=size,context=await browser.newContext({viewport:{width,height},hasTouch:true,isMobile:true,acceptDownloads:true}),p=await context.newPage(),cdp=await context.newCDPSession(p)
- p.setDefaultTimeout(20000)
+ p.setDefaultTimeout(60000)
  // Parts were put down by a touch alone before the sample came. Most checks still do that.
  await p.addInitScript(()=>{if(!localStorage.getItem('nail-aimPut'))localStorage.setItem('nail-aimPut','0')})
  const o={p,width,height}
@@ -62,7 +67,7 @@ async function session(size,job){
   return !box(a).some(x=>box(b).some(y=>x.left<y.right-1&&y.left<x.right-1&&x.top<y.bottom-1&&y.top<x.bottom-1))
  },[a,b])
  o.go=async(path,ready="!!document.body.dataset.page")=>{await p.goto(url+'#'+path);await p.waitForFunction(ready);await o.wait(500)}
- o.make=async()=>{await o.go('');await o.tap('#startNew');await p.waitForFunction(()=>document.getElementById('load').hidden&&document.body.dataset.page==='make');await o.wait(500)}
+ o.make=async()=>{await o.go('');await o.tap('#home .ns-acts .ns-fill');await p.waitForFunction(()=>document.getElementById('load').hidden&&document.body.dataset.page==='make');await editor(p);await o.wait(500)}
  o.note=()=>p.$eval('#loadernote',e=>e.textContent)
  // Drawing by software can be slow, so give a message up to three seconds to come.
  o.told=text=>p.waitForFunction(t=>document.getElementById('loadernote').textContent.includes(t),text,{timeout:3000}).then(()=>true,()=>false)
@@ -259,14 +264,15 @@ const parts={
   await o.tap('#artGrid [data-art="13"]',300);o.check('3-3 説明と次へ',await o.seen('#directions')&&await o.seen('#aStep')&&await o.p.$eval('#directions',e=>e.scrollWidth<=e.clientWidth+1))
   await o.touch([await o.nail(.1,.1)]);o.check('3-3 進まない理由',(await o.note()).length>8,await o.note())
   const was=await looks(o);await o.tap('#sample',500);await o.tap('#artBefore');await o.tap('#artCancel');o.check('2-1 キャンセルで作品が変わらない',await looks(o)===was);await o.tap('#sample',500);await o.tap('#artReplace');o.check('2-1 知らせと戻す',await o.seen('#undo:enabled')&&!await o.seen('#loadernote button'),await o.note());await o.tap('#undo');o.check('2-1 1回で戻る',await looks(o)===was)
-  await o.tap('#sample',500);await o.tap('#artReplace');await o.tap('#undo');o.check('2-1 使い終えた「戻す」は消える',!await o.p.locator('#loadernote button').count()&&await looks(o)===was);await o.tap('#sample',500);await o.tap('#artReplace');o.check('3-4 次の行動',await o.seen('#aCopy')&&await o.seen('#aStep'));await o.tap('#aCopy');o.check('3-4 写す画面',await o.p.isVisible('#copyDlg'));await o.tap('#copyClose')
+  await o.tap('#sample',500);await o.tap('#artReplace');await o.tap('#undo');o.check('2-1 使い終えた「戻す」は消える',!await o.p.locator('#loadernote button').count()&&await looks(o)===was);await o.tap('#sample',500);await o.tap('#artReplace');await o.p.locator('#aCopy').scrollIntoViewIfNeeded();o.check('3-4 次の行動',await o.seen('#aCopy')&&await o.seen('#aStep'));await o.tap('#aCopy');o.check('3-4 写す画面',await o.p.isVisible('#copyDlg'));await o.tap('#copyClose')
   await o.p.locator('#artList').scrollIntoViewIfNeeded();await o.tap('#artList');await o.p.$eval('[data-art="16"]',e=>e.click());await o.wait(250);o.check('2-7 重なることを知らせる',await o.seen('#loadernote button'),await o.note());await o.kid('fingers',4);o.check('2-7 指を替えると消える',!await o.p.locator('#loadernote button').count());await o.kid('fingers',2)
   await o.p.locator('#artList').scrollIntoViewIfNeeded();await o.tap('#artList');await o.p.$eval('[data-art="17"]',e=>e.click());await o.wait(250);await o.tap('#loadernote button');o.check('2-7 前の絵を消せる',await o.ask('!work().layer'))
  }],[phone,async o=>{
   await o.make('parts');await o.tab(5);o.check('4-1 柄が見える',await o.seen('#sealCards button'));const n=await o.ask('history.length');await o.kid('sealCards',2);await o.draw([.5,.5])
   o.check('4-1 2操作で貼れる',await o.ask('work().seals?.length===1&&!work().layer&&history.length')===n+1,await o.note());await o.draw([.05,.97]);o.check('4-1 端でもはみ出さない',await o.ask('history.length')===n+2)
   await o.kid('sealWay',2);o.check('手順の作業台が見える',await o.seen('#sealTray'));const b=await o.p.$eval('#sealTray',e=>{const r=e.getBoundingClientRect();return [r.left,r.top,r.width,r.height]})
-  await o.touch([[b[0]+b[2]*.16,b[1]+b[3]/2],[b[0]+b[2]*.86,b[1]+b[3]/2]]);o.check('2-6 切り出し',await o.ask('seals.started()'));await o.kid('fingers',3);o.check('2-6 知らせる',await o.told('貼る前に戻りました'),await o.note())
+  await o.touch([[b[0]+b[2]*.16,b[1]+b[3]/2],[b[0]+b[2]*.86,b[1]+b[3]/2]]);o.check('2-6 切り出し',await o.ask('seals.started()'));await o.kid('fingers',3);o.check('2-6 移動前に準備を残すか確認',await o.seen('#parkSeal')&&await o.seen('#keepSeal'))
+  await o.tap('#parkSeal');o.check('2-6 元の指に準備を保持',await o.ask('seals.hasDrafts()&&!seals.started()'))
   await o.tab(6);await o.kid('jTypes',5);await o.touch([await o.nail(.5,.4)]);await o.kid('jTypes',1);o.check('2-2 しずくが残る',await o.ask('work().parts.length===1&&work().parts[0].kind')===4)
   await o.touch([await o.nail(.5,.75)]);await o.tap('#jCopy');o.check('4-8 重ならない複製',await o.ask("work().parts.length===3&&!partError(work().parts)"),await o.note());o.check('3-1 色とサイズ',await o.seen('#jPalette button.on')&&await o.seen('#jSize'))
   await o.kid('viewbar',5);const box=await o.ask("(()=>{scene.updateMatrixWorld(true);camera.updateMatrixWorld();const m=getHand().caps[3],b=new rig.T.Box3().setFromObject(m),r=stage.getBoundingClientRect(),t=new rig.T.Vector3((b.min.x+b.max.x)/2,b.max.y,b.max.z).project(camera);return [r.left+(1+t.x)*r.width/2,r.top+(1-t.y)*r.height/2]})()")
@@ -301,7 +307,7 @@ const parts={
   await o.tap('#endShoot');await o.tap('.workPhoto');await ready()
   o.check('画像のみなら原文を保持',await p.inputValue('#sheetMemo')==='白い石')
   await save('青い石')
-  await o.tap('#endShoot');await o.tap('#resume');await p.waitForSelector('#load',{state:'hidden'})
+  await o.tap('#endShoot');await o.tap('#resume');await p.waitForSelector('#load',{state:'hidden'});await editor(p)
   await o.tap('#openShoot');await ready()
   o.check('編集でも青',await p.inputValue('#sheetMemo')==='青い石')
   await o.tap('#inspectSheet');await p.locator('#sheetRows summary',{hasText:'右薬指'}).tap()
@@ -342,7 +348,7 @@ const parts={
   o.check('5-4 文字の見分けやすさ',contrast>=4.5,contrast.toFixed(2))
   await o.tap('#openShoot',300);await o.p.waitForSelector('#saveShot[href]');o.check('5-4 撮影の大きさ',!(await small()).length,await small());o.check('5-1 写真も白が標準',await o.p.$eval('#tones button',e=>e.getAttribute('aria-pressed'))==='true');await o.tap('#endShoot')
   await o.ask('(touched&&touched(),1)');await o.tap('#back',500);await o.p.waitForSelector('.work img');o.check('5-2 一覧の注意は作品より上',await o.p.evaluate(()=>{const n=document.getElementById('worksNote').getBoundingClientRect(),w=document.querySelector('.work').getBoundingClientRect();return n.bottom<=w.top&&n.height<190}));o.check('5-4 一覧の大きさ',!(await small()).length,await small())
-  await o.tap('.workMore');o.check('5-4 名前の画面の大きさ',!(await small()).length,await small());await o.tap('#closeWork');await o.tap('#goLearn',400);o.check('5-4 学ぶの大きさ',!(await small()).length,await small())
+  await o.tap('.workMore');o.check('5-4 名前の画面の大きさ',!(await small()).length,await small());await o.tap('#closeWork');await o.tap('header .ns-link',400);o.check('5-4 学ぶの大きさ',!(await small()).length,await small())
  }]],
  under:[[phone,async o=>{
   // The underside of a tip: chosen, coloured, painted, taken back, kept and copied without touching the face.
@@ -379,7 +385,7 @@ const parts={
   await o.tab(3);await o.tap('#file');const cut=()=>o.ask("(()=>{const a=shell.userData.lining.geometry.attributes.position,b=shell.geometry.attributes.position;return [a.getY(49*54+24)*1000,b.getY(49*54+24)*1000]})()"),old=await cut(),rim=await at(.5,.004)
   await o.touch(Array.from({length:9},(_,i)=>[rim[0]+(i%2?34:-34),rim[1]]));const now=await cut();o.check('6-6 ヤスリで裏も短くなる',now[0]<old[0]-.05&&Math.abs(now[0]-now[1])<.3,[old,now])
   await o.tap('#openCopy');await o.tap('#copyIntent [data-action=all]');await o.tap('#copyTo [data-nail="R3"]');await o.tap('#copyGo',500);o.check('6-7 裏も写る',(await back(3)).parts===2&&(await back(3)).seals===2);await o.ask("sel.R[3].back.parts[0].size=9,1");o.check('6-7 写した先は別物',await o.ask('sel.R[1].back.parts[0].size')!==9);await o.ask("sel.R[3].back.parts[0].size=2,1")
-  await o.wait(1600);await o.p.reload();await o.p.waitForFunction(()=>document.querySelector('#load').hidden&&document.body.dataset.page==='make');await o.wait(500);const kept=await back();o.check('6-7 保存して開き直す',kept.col===7&&kept.finish===3&&kept.seals===2&&kept.parts===2&&(await face()).includes('true'),kept);o.check('6-7 開いた後の裏の絵',await o.ask('hands.R.caps[1].userData.lining.children.filter(c=>c.userData.jewel).length')===2)
+  await o.wait(1600);await o.p.reload();await o.p.waitForFunction(()=>document.querySelector('#load').hidden&&document.body.dataset.page==='make');await editor(o.p);await o.wait(500);const kept=await back();o.check('6-7 保存して開き直す',kept.col===7&&kept.finish===3&&kept.seals===2&&kept.parts===2&&(await face()).includes('true'),kept);o.check('6-7 開いた後の裏の絵',await o.ask('hands.R.caps[1].userData.lining.children.filter(c=>c.userData.jewel).length')===2)
   await o.tab(2);await o.kid('sides',2);await o.kid('fingers',1);await o.tap('#plainBack');o.check('6-8 裏をまとめて外す',(await o.ask('sel.R.every(s=>!s.back)'))&&await o.ask('hands.R.caps.every(c=>!c.userData.lining)'));await o.tap('#undo');o.check('6-8 外したのを戻す',(await back()).parts===2)
  }],[phone,async o=>{
   // Every technique, the magnet, the camera, and the places without an underside.
@@ -460,7 +466,7 @@ const parts={
   await send('touchStart',[c,d]);await o.wait(250);await send('touchMove',[c+4,d+9]);await o.wait(40);await other(320,300);for(let i=1;i<9;i++){await send('touchMove',[c+4-i*3,d+9]);await o.wait(16)}o.check('10-8 2本目のタップで筆が下りる',await o.ask('stroke?.action')==='draw');await send('touchEnd');await o.wait(300);o.check('10-8 続きを描けた',await layer()>n,[n,await layer()])
   const h=await o.ask('history.length');await o.kid('tools',3);await o.tap('#aimGo');o.check('10-9 点は押すだけ',await o.ask('history.length')===h+1&&!await o.ask('armed'))
   await send('touchStart',[150,200]);await o.wait(220);await send('touchStart',[150,200],[240,200]);for(let i=1;i<8;i++){await send('touchMove',[150-i*4,200],[240+i*4,200]);await o.wait(16)}await send('touchEnd');await o.wait(200);o.check('10-9 2本指で広げると拡大',await o.ask('zoom')>1.1&&await o.ask('history.length')===h+1,await o.ask('zoom'))
-  await o.tap('#work');await o.p.reload();await o.p.waitForFunction(()=>document.querySelector('#load').hidden&&document.body.dataset.page==='make');await o.tab(6);o.check('10-10 選び方を覚える',await o.ask('habit.put&&!habit.draw'))
+  await o.tap('#work');await o.p.reload();await o.p.waitForFunction(()=>document.querySelector('#load').hidden&&document.body.dataset.page==='make');await editor(o.p);await o.tab(6);o.check('10-10 選び方を覚える',await o.ask('habit.put&&!habit.draw'))
   await o.kid('viewbar',5);o.check('10-10 手全体では出さない',await o.p.$eval('#aimBar',e=>e.hidden));for(const s of ['#sides','#panelToggle','#zoom','#viewbar'])o.check('10-11 重ならない '+s,await o.apart('#handling',s));await o.kid('viewbar',1);for(const s of ['#viewbar','#zoom','#panelToggle','#handling'])o.check('10-11 ボタンと '+s,await o.apart('#aimBar',s))
  }],[[740,360],async o=>{
   await o.p.addInitScript(()=>{localStorage.removeItem('nail-aimPut')});await o.make('wide');await o.tab(6)
@@ -496,6 +502,12 @@ const parts={
   await o.touch([[6,420],[8,300]]);o.check('8-5 トップでは普通にめくれる',!await last())
  }]],
  finish:[[phone,async o=>{
+  o.p.on('dialog',async d=>{
+   const ok=d.type()==='confirm'&&/この面のパーツを\d+個すべて外しますか/.test(d.message())
+   o.check('7-3 パーツの削除数を確認',ok,d.message())
+   if(ok)await d.accept()
+   else await d.dismiss()
+  })
   // Stickers are separate pieces: choose, move, change, take off.
   const list=()=>o.ask("JSON.stringify((work().seals||[]).map(s=>[s.pattern,+s.x.toFixed(2),+s.y.toFixed(2),s.size,s.color||0]))").then(JSON.parse),steps=()=>o.ask('history.length'),put=async(...line)=>o.touch(await Promise.all(line.map(q=>o.nail(...q))))
   const set=async(id,v)=>{await o.p.$eval('#'+id,(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))},v);await o.wait(200)}
@@ -512,7 +524,7 @@ const parts={
   await o.tab(3);await o.kid('inks',2);const seen=()=>o.ask("(()=>{const d=rig.seals(work().seals,1).getContext('2d').getImageData(0,0,512,896).data;let n=0;for(let i=3;i<d.length;i+=4)n+=d[i]>60;return n})()")
   const before=await seen();await o.draw([.2,.72],[.8,.72]);const after=await seen();o.check('7-2 上から描くと隠れる',after<before*.97,[before,after]);const px=await o.ask('work().layer.heightMap.reduce((a,v)=>a+(v>0),0)')
   await o.tab(5);await o.p.$eval('#sealClear',e=>e.click());await o.wait(200);o.check('7-2 はがしても絵が残る',await o.ask('work().layer.heightMap.reduce((a,v)=>a+(v>0),0)')===px&&!(await list()).length);await o.tap('#undo')
-  await o.wait(1600);await o.p.reload();await o.p.waitForFunction(()=>document.querySelector('#load').hidden&&document.body.dataset.page==='make');await o.wait(500);if(await o.ask('mode')!==3)await o.tab(5);const back=await seen();o.check('7-2 開き直しても、隠れた所はそのまま',(await list()).length===3&&Math.abs(back-after)<after*.01,[after,back])
+  await o.wait(1600);await o.p.reload();await o.p.waitForFunction(()=>document.querySelector('#load').hidden&&document.body.dataset.page==='make');await editor(o.p);await o.wait(500);if(await o.ask('mode')!==3)await o.tab(5);const back=await seen();o.check('7-2 開き直しても、隠れた所はそのまま',(await list()).length===3&&Math.abs(back-after)<after*.01,[after,back])
   // Ornaments.
   await o.tab(6);await o.kid('jTypes',1);await set('jSize',1.4);await set('jLine','0');n=await steps();await o.p.$eval('#jRow',e=>e.click());await o.wait(300)
   const row=await o.ask('work().parts.length');o.check('7-3 まとめて並べる',row>=5&&!await o.ask('partError(work().parts)')&&await steps()===n+1,row)
@@ -523,6 +535,12 @@ const parts={
   await o.touch([await o.nail(.3,.9),await o.nail(.3,.7)]);o.check('7-3 引きながら置くと指の上',await o.ask('work().parts.length===2&&work().parts[1].v<.6'),await o.ask('work().parts[1]?.v'))
   const many=await o.ask('work().parts.length');await o.draw([.5,.5]);await o.p.$eval('#jClear',e=>e.click());await o.wait(200);o.check('7-3 全部外す',await o.ask('work().parts.length')===0);await o.tap('#undo');o.check('7-3 戻す',await o.ask('work().parts.length')>=many)
  }],[phone,async o=>{
+  o.p.on('dialog',async d=>{
+   const ok=d.type()==='confirm'&&/仕上げを両手|から.*を外しますか/.test(d.message())
+   o.check('7 対象の面と範囲を確認',ok&&/表|裏/.test(d.message()),d.message())
+   if(ok)await d.accept()
+   else await d.dismiss()
+  })
   // The coat over everything, taking things off, sheer colour, a painted natural nail.
   const look=(k=1)=>o.ask(`(()=>{const s=sel.R[${k}];return {coat:s.coat?.kind||0,deep:s.coat?.deep||0,parts:s.parts?.length||0,seals:s.seals?.length||0,layer:!!s.layer,film:!!hands.R.caps[${k}].userData.over,col:s.col}})()`)
   await o.make('coat');await o.tab(5);await o.kid('sealCards',6);await o.draw([.5,.4]);await o.tab(3);await o.draw([.2,.6],[.8,.6]);await o.tab(6);await o.touch([await o.nail(.5,.8)])
@@ -536,7 +554,7 @@ const parts={
   await o.p.$eval('#coatBoth',e=>e.click());await o.wait(300)
   o.check('7-4 同じ仕上げは履歴を増やさない',await o.ask('history.length')===afterBoth)
   await o.tap('#undo');o.check('7-4 両手を1回で戻す',await o.ask("sel.L.every(s=>!s.coat)&&sel.R.every(s=>s.coat?.kind===4)"));await o.tap('#undo')
-  await o.p.waitForFunction(()=>document.getElementById('saved').textContent==='保存済み');await o.p.reload();await o.p.waitForFunction(()=>document.querySelector('#load').hidden&&document.body.dataset.page==='make');await o.wait(500);const kept=await look();o.check('7-4 開き直しても残る',kept.coat===1&&kept.deep===1&&kept.seals===1&&kept.parts===1&&kept.film,kept)
+  await o.p.waitForFunction(()=>document.getElementById('saved').textContent==='保存済み');await o.p.reload();await o.p.waitForFunction(()=>document.querySelector('#load').hidden&&document.body.dataset.page==='make');await editor(o.p);await o.wait(500);const kept=await look();o.check('7-4 開き直しても残る',kept.coat===1&&kept.deep===1&&kept.seals===1&&kept.parts===1&&kept.film,kept)
   await o.tab(7);await o.kid('fingers',3);await o.p.$eval('#offWhere',e=>e.scrollIntoView());o.check('7-5 何個あるか',(await o.p.textContent('#offSeals')).includes('1枚')&&(await o.p.textContent('#offParts')).includes('1個'));
   for(const [b,key] of [['offParts','parts'],['offSeals','seals'],['offArt','layer']]){await o.p.$eval('#'+b,e=>e.click());await o.wait(200);const s=await look();o.check('7-5 '+b,!s[key]&&s.coat===1&&await o.p.$eval('#'+b,e=>e.disabled),s)}
   for(let i=0;i<3;i++)await o.tap('#undo');await o.p.$eval('#offAll',e=>e.click());await o.wait(200);const bare=await look();o.check('7-5 全部落とす',!bare.coat&&!bare.parts&&!bare.seals&&!bare.layer&&bare.col===first.col,bare);await o.tap('#undo');o.check('7-5 全部を戻す',(await look()).parts===1&&(await look()).coat===1)

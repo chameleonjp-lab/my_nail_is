@@ -387,7 +387,7 @@ function lining(p,s,{position,uv,index},plain){
  return n
 }
 // While its underside is being decorated the nail is shown off the finger.
-const offFinger=(v=view)=>under&&mode===3&&!turn&&v!==4&&!guideUI?.session()
+const offFinger=(v=view)=>mode===3&&v===3&&current().cap&&!guideUI?.session()
 let lifted=false
 function arrange(v=view){
  const h=getHand();if(!h)return
@@ -546,8 +546,8 @@ new ResizeObserver(()=>{
 }).observe(stage)
 // The complete hand is shown while choosing a shape or colour, and on request while drawing.
 const wholeHand=v=>mode===0&&v!==4||mode===3&&v===4
-function aim(v=0,reset=true){
- if(under&&v===0&&(mode===3||mode===1))v=3
+function aim(v=0,reset=true,observe=false){
+ if(!observe&&under&&v===0&&(mode===3||mode===1))v=3
  view=v;if(reset){zoom=1;pivot.position.set(0,0,0)}
  let h=getHand();if(!h)return;arrange(v);let p=tipSpec(h.spec[id],outer()),q=new T.Quaternion(),o=V(),r=side==='R'?1:-1;
  if(guideUI?.job()?.type==='handcare'){
@@ -637,7 +637,13 @@ function sync(){
  $('pose').innerHTML=icon('hand')+(want?'指を伸ばす':'指を曲げる');$('pose').classList.toggle('on',!!want)
  list('viewbar',whole?['手の甲','手のひら','側面','先端','爪拡大']:['正面','側面','先端','裏側',...(mode===3&&!practice&&!loose?['手全体']:[])],v=>{
   note('')
-  if(!practice&&(v===0&&under&&mode||v===3&&mode===3&&a.cap)){setUnder(v===3);return}
+  if(!practice&&mode===3&&(v===0||v===3)){
+   if(stroke)cancelTouch()
+   turn=under!==(v===3);anchor=alignPlaced=armed=picking=false
+   aim(v,false,true);refreshTools()
+   if(turn)note(v===3&&!a.cap?'自爪の裏は編集できません':'観察中です。編集する面は「'+(under?'裏':'表')+'」のままです')
+   return
+  }
   if(mode===3){turn=v!==0;anchor=alignPlaced=armed=picking=false;refreshTools();guideUI.inspect(v)}if(v===4&&(want||bend)){bend=want=0;h.mixer.setTime(0);sync()}aim(v)})
  on('viewbar',view);refreshHistory();stripMode();render=true
 }
@@ -653,7 +659,7 @@ function show(reset=true,{leaving=false}={}){
  if(current().tipSize)fullHand=false
  dropOffer()
  if(under&&(!tab||mode===2||inLesson()||!current().cap))under=false
- const sealing=seals.started()
+
  spaLayer?.close();spaLayer=null;bath?.remove();bath=null;$('stage').classList.remove('caring')
  machine.close()
  seals.close()
@@ -675,9 +681,9 @@ function show(reset=true,{leaving=false}={}){
  syncWorkbench()
  if(mode===3&&!guideUI.session())useTools(tab)
  if(mode===2&&reset){pivot.rotation.set(.14,demo===0?-.62:-.28,.06);if(flipped)facePivot()}
- if(sealing)note(unstuck)
+
 }
-const unstuck='貼りかけのシールは、貼る前に戻りました'
+
 let seq=0;
 // Keep the back button available while the selected hand and its palette load.
 function loadingEditor(busy){
@@ -812,7 +818,7 @@ function update(ch,merge=''){
   }
   edits.push([h,k,next])
  }
- if(!edits.length){sync();return}
+ if(!edits.length){sync();return true}
  saveState(merge)
  for(const [h,k,next] of edits){
   sel[h.s][k]=next
@@ -826,6 +832,7 @@ function update(ch,merge=''){
  }
  sync()
  if(levelled)undoNote('別々だった指も同じにしました')
+ return true
 }
 const patternAspect=(hand,k,face)=>ratioOf(hand.spec[k],face)/1.75
 // Validate all selected fingers before recording any change. Reuse the mounted
@@ -913,6 +920,10 @@ function restoreDrawer(){
  if(pos){panel.scrollTop=pos[0];panel.scrollLeft=pos[1]}
 }
 function openTab(k){
+ if(seals.started()){
+  if(k!==tab)seals.protect(()=>openTab(k))
+  return
+ }
  if(!getHand())return
  if(!broad(k)&&busyNail(side+id)){note(names[id]+'は練習の途中です');return}
  storeDrawer()
@@ -934,6 +945,10 @@ function openTab(k){
 }
 const groupable=()=>mode===0&&!inLesson()
 function chooseFinger(k){
+ if(seals.started()){
+  if(k!==id)seals.protect(()=>chooseFinger(k))
+  return
+ }
  if(under&&groupable()&&k===0&&sel[side].some(s=>!s.cap)){note('裏側は付け爪だけを選んでください');return}
  previousScope=null;nailGroup=null
  merging=''
@@ -945,6 +960,10 @@ function chooseFinger(k){
 click('tabs',openTab)
 click('lr',k=>{
  const target=k?'L':'R'
+ if(seals.started()){
+  if(target!==side)seals.protect(()=>buttons('lr')[k].click())
+  return
+ }
  // Keep the selection and pose intact until the other model is available.
  return changeSide(target,()=>{
   previousScope=null
@@ -1104,7 +1123,7 @@ stage.addEventListener('pointerdown',e=>gesture.start(e),true)
 stage.addEventListener('pointermove',e=>gesture.move(e),true)
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(ev,e=>{
  const n=gesture.end(e,ev==='pointerup')
- if(n&&mode===3&&!guideUI.session()&&!machine.active()){
+ if(n&&mode===3&&!turn&&!guideUI.session()&&!machine.active()){
   const b=$(n===2?'undo':'redo')
   if(!b.disabled){b.click();note(n===2?'1つ戻しました':'1つ進めました')}
  }
@@ -1168,6 +1187,8 @@ stage.onpointerup=e=>{
   if(k>=0){previousScope=null;if(mode!==3)nailGroup=null;merging='';if(mode===3)chooseFinger(k),aim(0);else{id=k;all=false;sync()}note(names[id]+'を選択')}
  }down=null
 }
+window.addEventListener('orientationchange',()=>{if(stroke)cancelTouch()})
+window.addEventListener('blur',()=>{if(stroke)cancelTouch()})
 stage.addEventListener('wheel',e=>{e.preventDefault();mag(Math.exp(-e.deltaY*.0016))},{passive:false})
 const lessons=[
  ['チップ装着',9,['幅を合わせる','根元を合わせる','先端を下ろす','確認'],['付け爪を浮かせて、自爪の両端と幅を見比べます。','チップの中心を指の向きにそろえ、根元に近づけます。','根元を支点に傾きを戻します。側面に切り替えると隙間が見えます。','両端や先端の位置を確認します。自爪に戻すには手のモデルで「自爪」を選びます。']],
@@ -1194,6 +1215,7 @@ function unmount(){dispose(shell);solo=shell=null;quiet()}
 // Turn to the other side of the nail. The tools then work on that side.
 let told=false
 function setUnder(to){
+ if(seals.started()){if(to!==under)seals.protect(()=>setUnder(to));return}
  if(to&&mode===0&&editKeys().length>1&&editKeys().some(k=>!nailOf(k).cap)){note('裏側は付け爪だけを選んでください');return}
  if(to&&!current().cap){note('裏側は付け爪で飾れます',['付け爪に替える',()=>{update({cap:true});setUnder(true)}]);return}
  if(stroke)cancelTouch()
@@ -1367,6 +1389,7 @@ function commitDrawing(next,item,paint=true){
 }
 const veil=o=>sealedOptics(clippedLight(o,work(),ratio()),work().seals,ratio())
 const seals=transfers({
+ target:()=>side+id+(under?'裏':'表'),label:()=>titleOf(side+id)+(under?'裏':'表'),
  solo:()=>solo,work,save:saveState,render:()=>render=true,ratio,undoNote,put:putSeals,
  plain:()=>polish({...look(),seals:null},false,ratio(),false,tipSpec(getHand().spec[id],look())).image,
  bar:text=>{if(partsMode)return;$('partBar').hidden=!text;if(text){$('jTitle').textContent=text;$('jRemove').disabled=$('jCopy').disabled=false}render=true},
@@ -1377,7 +1400,7 @@ const seals=transfers({
 })
 // Each tab of the workbench owns one kind of decoration.
 function useTools(k){
- const sealing=seals.started()
+
  machine.close()
  if(k===2)$('width').value=widthOf(tool)
  partsMode=k===5;artMode=k===3;turn=false;alignPlaced=align=anchor=armed=picking=false
@@ -1385,7 +1408,7 @@ function useTools(k){
  else seals.close()
  if(artMode)desk.open()
  syncWorkbench()
- if(sealing)note(unstuck)
+
 }
 // One bar on the nail serves whichever piece is chosen there.
 const piece=()=>seals.active()?seals:rackUI
@@ -1615,11 +1638,9 @@ $('width').oninput=()=>{if(!artMode&&!guideUI.session())widths[tool]=+$('width')
 // Drawing on the whole-hand view would be too small to aim, so return to the finger.
 function facingFront(){
  const was=turn;turn=false
- if(mode===3&&view===4)aim(0)
- else if(was&&mode===3&&current().cap&&!guideUI.session()){
-  // Whoever turned the nail over goes on with the side now in sight.
+ if(mode===3&&was&&!guideUI.session()){
   scene.updateMatrixWorld(true)
-  if(solo.matrixWorld.elements[10]*(under?-1:1)<-300e-3)setUnder(!under)
+  if(view===4||solo.matrixWorld.elements[10]*(under?-1:1)<-.3||view===(under?0:3))aim(0,false)
  }
 }
 $('rotate').onclick=()=>{if(turn)facingFront();else turn=true;anchor=alignPlaced=armed=picking=false;refreshTools()}
@@ -1712,17 +1733,18 @@ function commitLayer(layer,restoring=false){
  if(!restoring&&!guideUI.session())freeCoat(work(),layer)
  touched();work().layer=layer;if(!guideUI.session())editedCap=[getHand(),id];unmount();mountSolo();makeTool();refreshTools();guideUI.mark();if(artMode){desk.refresh();refreshTools()}render=true
 }
-$('undo').onclick=()=>{if(stroke)return;if(seals.started()){useTools(4);note('貼りかけのシールを最初に戻しました');return}if(history.length){note('');const s=history.pop();future.push({...snapshot(),under:s.under});restore(s)}}
+$('undo').onclick=()=>{if(stroke)return;if(seals.started()){seals.protect(()=>useTools(4),false);return}if(history.length){note('');const s=history.pop();future.push({...snapshot(),under:s.under});restore(s)}}
 $('redo').onclick=()=>{if(stroke)return;if(future.length){const s=future.pop();history.push({...snapshot(),under:s.under});restore(s)}}
 const finishing=finisher()
 function finisher(){
  // The kind that was used last comes back with its depth and colour.
  let wish={kind:1,deep:0,color:'#e9c46a'}
  const of=k=>holder(nailOf(targetKey(k))),count=what=>aimed().reduce((n,k)=>n+(what==='art'?Number(!!(of(k)?.layer||of(k)?.curves?.length)):of(k)?.[what]?.length||0),0)
- const put=change=>{wish={...wish,...change};update({coat:{...wish}},'color' in change?'coat':'')}
- click('coatKinds',k=>k?put({kind:k,...(k===6&&wish.kind!==6?{color:'#c8426b'}:k===3&&wish.kind!==3?{color:'#e9c46a'}:{})}):update({coat:null}))
+ const put=(change,merge='')=>{wish={...wish,...change};update({coat:{...wish}},merge)}
+ const coatFor=k=>k?{...wish,kind:k,...(k===6&&wish.kind!==6?{color:'#c8426b'}:k===3&&wish.kind!==3?{color:'#e9c46a'}:{})}:null
+ click('coatKinds',k=>k?put(coatFor(k)):update({coat:null}))
  click('coatDeep',deep=>put({deep}))
- $('coatColor').oninput=e=>put({color:e.target.value});$('coatColor').onchange=()=>merging=''
+ $('coatColor').oninput=e=>put({color:e.target.value},'coat');$('coatColor').onchange=()=>merging=''
  $('coatBoth').onclick=async()=>{
   const other=side==='R'?'L':'R',here=side,coat=shown(current(),'coat'),at=visit,back=under,focus=id
   if(!coat)return
@@ -1739,6 +1761,7 @@ function finisher(){
    changed.push([h,k,s])
   }
   if(!changed.length){note('両手'+total+'本はすでに同じ仕上げです');return}
+  if(!confirm((under?'裏':'表')+'の仕上げを両手'+total+'本にそろえますか？ 変更は'+changed.length+'本です。'+(total<10?'自爪の裏は対象外です。':'')))return
   saveState()
   for(const [h,k,s] of changed){
    Object.assign(under?s.back??={}:s.cap?s:work(s),{coat});updateCap(hands[h],k)
@@ -1754,6 +1777,14 @@ function finisher(){
    return s&&(what==='all'||(what==='art'?!!(s.layer||s.curves?.length):s[what]?.length))
   })
   if(!list.length||mode===3)return
+  const amount=k=>list.reduce((n,i)=>n+(of(i)?.[k]?.length||0),0)
+  const items=[]
+  if(what==='all'||what==='parts')items.push('パーツ '+amount('parts')+'個')
+  if(what==='all'||what==='seals')items.push('シール '+amount('seals')+'枚')
+  if(what==='all'||what==='art')items.push('手描きの絵・線')
+  if(what==='all')items.push('色の柄・光沢、素材 '+amount('materials')+'層、立体の模様 '+amount('atelier')+'層、仕上げ')
+  const target=list.map(k=>titleOf(targetKey(k))).join('、')
+  if(!confirm(target+'の'+(under?'裏':'表')+'から'+items.join('、')+'を外しますか？'))return
   saveState()
   for(const k of list){
    const s=of(k),all=what==='all'
@@ -1771,7 +1802,7 @@ function finisher(){
   sync();undoNote(words[what])
  }
  for(const [key,what] of [['offParts','parts'],['offSeals','seals'],['offArt','art'],['offAll','all']])$(key).onclick=()=>off(what)
- return {refresh(){
+ return {coatFor,refresh(){
   const c=shown(current(),'coat'),group=editKeys().length>1,mixed=group&&editKeys().some(k=>!sameCoat(shown(nailOf(k),'coat'),c))
   if(c)wish={...c}
   on('coatKinds',mixed?-1:c?c.kind:0);on('coatDeep',c?c.deep:-1)
@@ -2703,6 +2734,8 @@ copier({
    copies.push([t,next])
   }
   if(alerts.length&&!confirm('縁にかかる可能性があります。\n'+alerts.join('\n')+'\nこのまま写しますか？'))return '対象の指や飾りの大きさを変更できます'
+  if(groups.includes('all')&&!await protectOriginal(active))return '控えを保存できないため、置き換えを中止しました。作品の管理から編集用ファイルを書き出せます。'
+  if(!active()||here.visit!==visit||current()!==origin)return '編集状態が変わりました。選び直してください。'
   saveState()
   for(const [t,next] of copies){
    sel[t.side][t.id]=next
@@ -2873,10 +2906,10 @@ async function previewPieces(source,index,keys,mirror,percent,active){
    }finally{for(const {mesh} of temps)dispose(mesh);render=true}
   }
   if(errors.length){release();return {error:errors.join('／')}}
-  return {frames,release,apply(backup){
+  return {frames,release,async apply(backup){
+   if(backup&&!await protectOriginal(active))return '控えを保存できないため、追加を中止しました。'
    if(!active()||leavingCheck||room!=='make'||at!==visit||focus!==side+id||sel!==model||stroke||seals.started()||
       changes.some(({h,k,target})=>sel[h.s][k]!==target))return '編集状態が変わりました。選び直してください。'
-   if(backup)keepBefore()
    saveState()
    for(const {h,k,next} of changes)sel[h.s][k]=next
    for(const {h,k,key} of changes){
@@ -2934,7 +2967,7 @@ const photograph=showcase({get renderer(){return renderer},scene,names,load,titl
 const lib=library(),prepared=new Map()
 let previewSource=null,workId=null,meta=null,saveTimer=0,waiting=0,unsaved=false,saving=Promise.resolve(true),visit=0,opening=-1
 const lesson={sel:{R:fresh(),L:fresh()},side:'R',id:1}
-const guide=coach({$,host:$('stage'),at:()=>room==='make',drawn:()=>!!outer().layer,fit:size})
+const guide=coach({$,host:$('stage'),at:()=>room==='make',drawn:()=>outer().layer,historyTop:()=>history.at(-1),fit:size,finish:()=>window.dispatchEvent(new Event('nail:open'))})
 function editorPoint(){
  const drawing={}
  for(const k of ['flow','force','angle','fileAngle'])drawing[k]=+$(k).value
@@ -2963,26 +2996,75 @@ function touched(){
  unsaved=true;saveNote('保存中…');clearTimeout(saveTimer);saveTimer=setTimeout(saveWork,Math.max(0,Math.min(900,waiting+5000-performance.now())))
 }
 let persistent=true,savedVersion=null,leavingCheck,branchBusy=false
-// Retain one immutable snapshot until its paired write succeeds, including retries.
-let pendingBefore=null
-function keepBefore(){
- pendingBefore={meta:{...meta,cursor:editorPoint(),side},data:portable(sel)}
+// Back up the verified persisted revision before changing any destination.
+async function protectOriginal(active){
+ const at=visit,original=meta
+ try{
+  if(!savedVersion&&!unsaved&&!writingNow)touched()
+  if(!await flushWork()||!persistent||!active()||!savedVersion||unsaved||at!==visit||original!==meta)return false
+  const version=savedVersion
+  await lib.rememberAuto(version)
+  return active()&&at===visit&&original===meta&&version===savedVersion&&!unsaved&&!writingNow
+ }catch(error){console.warn(error);return false}
 }
+let declinedFork=false,recovering=null,writingNow=false,discardOnExit=false
+function reportFailure(){
+ saveNote('保存できません')
+ if(leavingCheck||recovering)return
+ // Wait for a blocking tool sheet to close before asking about a failed save.
+ const sheet=[...document.querySelectorAll('dialog[open]')].at(-1)
+ if(sheet||document.hidden){
+  const at=visit,attempt=saving
+  const resume=()=>{
+   if(room==='make'&&visit===at&&unsaved&&attempt===saving&&!writingNow)reportFailure()
+  }
+  if(document.hidden)document.addEventListener('visibilitychange',resume,{once:true})
+  else sheet.addEventListener('close',resume,{once:true})
+  return
+ }
+ recovering=pageUI.recover().then(choice=>{
+   recovering=null
+   if(choice==='retry')return retainWork()
+   if(choice==='discard'){
+    discardOnExit=true
+    $('back').click()
+   }
+  })
+}
+function abandonChanges(){
+ unsaved=declinedFork=false;clearTimeout(saveTimer);saving=Promise.resolve(true)
+}
+window.addEventListener('beforeunload',e=>{
+ if(room==='make'&&(unsaved||writingNow||seals.started()||seals.hasDrafts()||!persistent&&savedVersion)){
+  e.preventDefault();e.returnValue=''
+ }
+})
 function saveWork(){
  clearTimeout(saveTimer)
  if(!unsaved||!workId||room!=='make')return saving
  unsaved=false
- const m=meta,data=portable(sel),point=editorPoint(),before=pendingBefore
+ writingNow=true
+ const m=meta,data=portable(sel),point=editorPoint(),at=visit
+ const live=()=>at===visit&&m===meta&&room==='make'
  const writing=saving.then(async()=>{
   try{
    if(!m.name)m.name=nextName(await lib.list())
    const packed=await pack(data,toBlob)
    const hues=[...new Set([...data.R,...data.L].flatMap(s=>[s.hex,s.label,s.natural?.hex,s.natural?.label,s.back?.hex,s.back?.label]).filter(Boolean))]
    const row={...m,cursor:point,side:point.side,hues}
-   const copy=before&&pendingBefore===before?{meta:before.meta,sel:await pack(before.data,toBlob)}:null
-   const result=await lib.commit(row,packed,savedVersion,copy)
-   if(copy&&before===pendingBefore)pendingBefore=null
-   if(m!==meta)return true
+   if(!live())return false
+   let result=await lib.commit(row,packed,savedVersion,null,'ask')
+   if(result.conflict){
+    if(!live()||writing!==saving)return false
+    if(document.hidden||!await pageUI.chooseFork()){
+     if(live()){declinedFork=unsaved=true;saveNote('保存できません')}
+     return false
+    }
+    if(!live())return false
+    result=await lib.commit(row,packed,savedVersion,null,'fork')
+   }
+   if(!live())return false
+   declinedFork=false
    const old=m.id
    prepared.delete(old)
    if(window.history.state?.newNail===old){
@@ -2999,16 +3081,16 @@ function saveWork(){
    }
    if(saving===writing&&!unsaved){
     previewSource={id:m.id,updated:m.updated,data}
-    persistent=await lib.lasting()
-    if(saving===writing&&!unsaved)saveNote(statusText())
+    const durable=await lib.lasting()
+    if(live()&&saving===writing&&!unsaved){persistent=durable;saveNote(statusText())}
    }
    if(!m.asked&&persistent){m.asked=true;try{navigator.storage?.persist?.().catch(()=>{})}catch{}}
    return true
   }catch(e){
    console.warn(e)
-   if(saving===writing&&m===meta){unsaved=true;saveNote('保存できません')}
+   if(saving===writing&&live()){unsaved=true;reportFailure()}
    return false
-  }
+  }finally{if(saving===writing)writingNow=false}
  })
  saving=writing
  return writing
@@ -3016,14 +3098,16 @@ function saveWork(){
 async function flushWork(){
  // The previous cursor is authoritative until all selected hands are ready.
  if(opening===visit)return true
+ const at=visit,source=meta
  let ok=await saveWork()
- if(!ok||unsaved||!savedVersion||room!=='make')return ok
+ while(ok&&source===meta&&at===visit&&(unsaved||writingNow))ok=await saveWork()
+ if(!ok||source!==meta||at!==visit||!savedVersion||room!=='make')return ok
  const point=editorPoint(),m=meta
  if(JSON.stringify(point)!==JSON.stringify(m.cursor)){
   const changedSide=point.side!==m.side
   const patch=changedSide?{cursor:point,side:point.side,pictured:0,thumb:null}:{cursor:point}
   try{if(await lib.patch(m.id,patch,m.updated))Object.assign(m,patch)}
-  catch(e){console.warn(e);unsaved=true;saveNote('保存できません');return false}
+  catch(e){console.warn(e);if(at===visit&&m===meta){unsaved=true;saveNote('保存できません')}return false}
  }
  return true
 }
@@ -3036,47 +3120,62 @@ async function retainWork(){
 // Ask before navigation changes the visible page or drops the undo stack.
 function approveLeave(){
  if(leavingCheck)return leavingCheck
+ if(recovering||$('saveConflict').open)return false
+ const discard=discardOnExit
+ discardOnExit=false
  if(room!=='make')return true
- for(const d of [$('pieceDlg'),$('copyDlg')])if(d?.open)d.close()
+ // Browser history can bypass every in-app button, including sheet controls.
+ const dialog=[...document.querySelectorAll('dialog[open]')].at(-1)
+ if(dialog){
+  if(dialog.dispatchEvent(new Event('cancel',{cancelable:true})))dialog.close()
+  return false
+ }
+ if(!studioViews.beforeLeave())return false
  if(stroke)cancelTouch()
- const lock=[document.querySelector('main'),document.querySelector('header')].filter(Boolean)
+ const lock=[document.querySelector('main'),document.querySelector('header'),document.querySelector('.ns-root')].filter(el=>el&&!el.inert)
  lock.forEach(el=>el.inert=true)
  leavingCheck=(async()=>{
-  let ok=await flushWork()
+  if(!await seals.canExit())return false
+  if(discard){abandonChanges();return true}
+  let ok=await flushWork()&&(!savedVersion||persistent)
   while(!ok){
+   if(declinedFork)return false
    const choice=await pageUI.recover()
    if(choice==='stay')return false
-   if(choice==='discard'){unsaved=false;clearTimeout(saveTimer);saving=Promise.resolve(true);return true}
+   if(choice==='discard'){abandonChanges();return true}
    ok=await retainWork()
   }
   return true
  })().finally(()=>{lock.forEach(el=>el.inert=false);leavingCheck=null})
  return leavingCheck
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&room==='make')flushWork()})
-window.addEventListener('pagehide',()=>{if(room==='make')flushWork()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&room==='make'&&!recovering&&!declinedFork)flushWork()})
+window.addEventListener('pagehide',()=>{if(room==='make'&&!recovering&&!declinedFork)flushWork()})
 // A variant starts with a clean history and an independent stored copy, but
 // keeps the camera, selected finger and tool. Never enter on a failed write.
+// Keep one return point in this tab, fenced by the exact saved revision.
+let branchSource
 async function forkDesign(){
- if(branchBusy||room!=='make'||stroke||seals.started())return false
+ if(branchBusy||room!=='make'||stroke||seals.started()||seals.hasDrafts())return false
  branchBusy=true
- const main=document.querySelector('main'),before=visit
+ const main=document.querySelector('main'),before=visit,wasInert=main.inert
  main.inert=true
  try{
   if(!savedVersion&&!unsaved)touched()
   if(!await flushWork()||before!==visit||unsaved)return false
   const source=meta.id,now=Date.now(),fresh=meta.pictured===meta.updated
-  const key=newId(),row={id:key,name:variantName(meta.name,key),created:now,updated:now,cursor:editorPoint(),pictured:fresh?now:0}
+  const key=newId(),row={id:key,origin:'variant',name:variantName(meta.name,key),created:now,updated:now,cursor:editorPoint(),pictured:fresh?now:0}
   await lib.copy(source,row,savedVersion)
   const [,copy]=await lib.readWork(key)
   if(!copy||before!==visit)return false
+  branchSource={id:source,rev:savedVersion.rev,history,future}
   workId=key;meta=copy;savedVersion={...copy};previewSource=null
   window.history.replaceState(window.history.state,'','#make/'+key)
   history=[];future=[];merging='';refreshHistory();saveNote(statusText())
   note('「'+copy.name+'」を開きました。元の作品は残っています。')
   return true
  }catch(error){console.warn(error);note('別案を作れませんでした。元の作品で続けます。');return false}
- finally{main.inert=false;branchBusy=false}
+ finally{if(visit===before)main.inert=wasInert;branchBusy=false}
 }
 const forkForArt=forkDesign
 async function priorPicture(data,hand){
@@ -3147,6 +3246,7 @@ async function leaveSpace(){
  if(typeof mixNow!=='undefined')mixNow.reset?.()
  playing=false
  if(getHand()){mode=0;show(true,{leaving:true})}
+ seals.clearDrafts()
  room=''
  // Release only derived resources. Paint layers are still needed by the
  // asynchronous save, the next thumbnail or an unfinished lesson.
@@ -3160,7 +3260,7 @@ async function leaveSpace(){
  releaseSealCache()
  history=[];future=[];merging=''
  if(from==='lesson'){Object.assign(lesson,{sel,side,id});return}
- savedVersion=null;workId=null;meta=null;pendingBefore=null
+ savedVersion=null;workId=null;meta=null;declinedFork=false
 }
 async function openWork(key){
  if(room==='make'&&workId===key)return
@@ -3181,6 +3281,7 @@ async function openWork(key){
    if(!!saved!==!!row)throw Error('作品の記録が一致しません')
    if(saved&&![1,2].includes(saved.v))throw Error('作品の保存形式に対応していません')
    if(saved){next=adopt(await unpack(saved.sel,toCanvas,true));m=row}
+   else if(Number.isInteger(o.example))next=adopt(studioViews.example(o.example))
    else if(o.collection!=null){
     const set=await prepareCollection(o.collection,o.step,()=>my===visit)
     if(!set||my!==visit)return
@@ -3198,8 +3299,8 @@ async function openWork(key){
  // Saved rows always win. No empty design is inserted for a visit.
  if(!m&&prepared.has(key)&&!o.sel&&location.hash==='#make/'+key){
   try{
-   const {name,sample,collection,step,side,id}=o
-   window.history.replaceState({...window.history.state,newNail:key,designStart:{name,sample,collection,step,side,id}},'')
+   const {name,sample,example,collection,step,side,id,all}=o
+   window.history.replaceState({...window.history.state,newNail:key,designStart:{name,sample,example,collection,step,side,id,all}},'')
    prepared.delete(key)
   }catch{}
  }
@@ -3216,15 +3317,26 @@ async function openWork(key){
   if(my!==visit||workId!==key)return
   $('tryLoad').onclick=null
   saveNote('読込中…')
-  const ready=await putDesign(next,point||{side:o.side,id:o.id,all:o.id==null},point)
+  const ready=await putDesign(next,point||{side:o.side,id:o.id,all:o.all??(o.id==null)},point)
   if(my!==visit)return
   if(!ready){$('tryLoad').onclick=mount;return}
+  if(branchSource?.id===key){
+   if(m?.rev&&m.rev===branchSource.rev){
+    history=branchSource.history;future=branchSource.future;refreshHistory()
+   }
+   branchSource=null
+  }
   opening=-1
   loadingEditor(false)
   saveNote(statusText())
+  // Practice results have no other persistent home. Templates wait for an edit.
   if(o.sel)touched()
   if(o.coach){foldPanel(false);guide.start()}
-  else window.dispatchEvent(new Event('nail:open'))
+  else if(o.reference){
+   const file=o.reference
+   delete o.reference
+   if(await studioViews.openReference()&&my===visit)mixNow.reference(file)
+  }else window.dispatchEvent(new Event('nail:open'))
  }
  await mount()
 }
@@ -3361,8 +3473,8 @@ $('close').onclick=()=>$('book').close()
 import {attachStudioViews} from './studio/screens.js'
 import {paint as studioPaint,lighting as studioLighting} from './studio/finish.mjs'
 import {mount as mountStudio} from './studio/solid.mjs'
-attachStudioViews({
- shown,seals,closeMenus,size,wake,editKeys,foldPanel,openTab,
+const studioViews=attachStudioViews({
+ coatFor:finishing.coatFor,openDetails,shown,seals,closeMenus,size,wake,editKeys,foldPanel,openTab,
  panel,guide,getHand,cap,work,dispose,load,titleOf,
  nailOf,broad,hands,changeSide,show,writable,machine,aim,
  refreshTools,placeOf,toolNames,setUnder,current,colors,labels,ownColors,
@@ -3379,6 +3491,7 @@ attachStudioViews({
  get shell(){return shell},
  get artMode(){return artMode},
  get editedCap(){return editedCap},set editedCap(value){editedCap=value},
+ get view(){return view},
  get under(){return under},set under(value){under=value},
  get previousScope(){return previousScope},set previousScope(value){previousScope=value},
  get all(){return all},set all(value){all=value},

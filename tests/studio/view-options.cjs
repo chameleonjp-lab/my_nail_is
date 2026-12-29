@@ -1,0 +1,57 @@
+require('./local.cjs').suite(async({p,enter,ready,mode,tap,snap,assert,wait})=>{
+ const at=s=>p.locator(s).first()
+ const press=s=>at(s).evaluate(b=>b.click())
+ const untouched=async()=>{
+  assert(await at('#undo').isDisabled())
+  assert.equal(await at('#saved').textContent(),'このまま残す')
+ }
+ p.setDefaultTimeout(60000)
+ await enter()
+ const path=new URL(p.url()).hash
+ assert(await at('main').evaluate(m=>m.inert))
+ await press('.ns-tip[data-finger=R4]');await mode('B')
+ assert(!await at('main').evaluate(m=>m.inert))
+ for(const width of ['0.15','6']){
+  await press('.ns-drawing button:nth-child(3)')
+  await at('.ns-width input[type=number]').fill(width)
+  await at('.ns-width input[type=number]').press('Tab')
+  await tap('完了')
+  assert.equal(await at('#width').inputValue(),width)
+ }
+ await tap('回す')
+ const b=await at('#stage').boundingBox()
+ await p.mouse.move(b.x+b.width*.4,b.y+b.height*.45);await p.mouse.down()
+ await p.mouse.move(b.x+b.width*.65,b.y+b.height*.55,{steps:6});await p.mouse.up()
+ await tap('描くに戻る');await untouched()
+ assert.equal(await at('#width').inputValue(),'6')
+ console.log('Rotation and both brush width limits verified')
+ await tap('手元');await mode('C');assert(await at('main').evaluate(m=>m.inert))
+ const chips=()=>p.locator('#colors button').count(),initial=await chips()
+ for(const name of ['ブルー','ローズ','ミント','モカ']){
+  await tap(name);await mode('C');await untouched();assert.equal(await chips(),initial)
+  assert.match(await at('.ns-foot h2').innerText(),new RegExp(name))
+ }
+ await tap('色を調整')
+ const entries=p.locator('.ns-modal input[type=color]')
+ assert.equal(await entries.count(),5)
+ await entries.nth(3).fill('#c9435a');await snap('C05')
+ await tap('この色を試す');await mode('C');await untouched()
+ await tap('色を調整');assert.equal(await entries.nth(3).inputValue(),'#c9435a')
+ await press('.ns-modal .ns-tiny');await tap('元の色に戻す');await untouched()
+ console.log('All four trials and custom five-colour preview left history, swatches and work unchanged')
+ for(const [i,k] of [0,1,2,3,8].entries()){
+  await press('.ns-floats button:last-child')
+  assert.equal(await p.locator('.ns-modal .ns-menu button').count(),5)
+  await p.locator('.ns-modal .ns-menu button').nth(i).click();await mode('C')
+  assert.equal(await at('body').getAttribute('data-ns-pose'),String(k))
+  await untouched()
+ }
+ await snap('C02')
+ await tap('撮影と保存');await p.waitForSelector('#shoot[open]')
+ assert.equal(await p.locator('#frames button').count(),9)
+ await press('#endShoot')
+ await tap('色を調整');await p.waitForSelector('body[data-ns=D]')
+ await press('header .ns-reopen');await ready();await untouched()
+ assert.equal(new URL(p.url()).hash,path)
+ console.log('Five hand poses, nine camera options, four modes, original work id retained')
+},{deviceScaleFactor:1})

@@ -1,0 +1,66 @@
+require('./local.cjs').suite(async({p,assert,base,snap,wait,mode,ready,enter})=>{
+ const click=s=>p.locator(s).first().click()
+ const file=async(s,buffer,name,mimeType)=>{
+  const [chooser]=await Promise.all([p.waitForEvent('filechooser'),click(s)])
+  await chooser.setFiles({name,mimeType,buffer})
+ }
+ p.setDefaultTimeout(30000)
+ const png=Buffer.from(await p.evaluate(()=>{
+  const c=document.createElement('canvas');c.width=180;c.height=100
+  const g=c.getContext('2d');g.fillStyle='#d78086';g.fillRect(0,0,180,100)
+  return c.toDataURL().split(',')[1]
+ }),'base64')
+ await file('#archiveRead',Buffer.from('invalid'),'invalid.txt','text/plain')
+ await p.waitForSelector('#importProblem[open]')
+ assert(await p.isHidden('#importPhoto'))
+ await file('#importAgain',png,'reference.png','image/png')
+ await p.waitForSelector('#importProblem[open] #importPhoto')
+ assert.equal(await p.locator('#worksList .workOpen').count(),0)
+ assert(await p.isHidden('#mix'))
+ await snap('X03')
+ await click('#importProblemClose')
+ await file('#home .pageHead .ns-link',png,'reference.png','image/png')
+ await click('#importPhoto');await mode('B');await p.waitForSelector('#mix[open] #shot:not([hidden])')
+ assert.deepEqual(await p.locator('#shot').evaluate(c=>Array.from(c.getContext('2d').getImageData(4,4,1,1).data)),[215,128,134,255])
+ assert.equal(await p.locator('#saved').textContent(),'このまま残す')
+ assert(!await p.evaluate(()=>Object.hasOwn(history.state?.designStart||{},'reference')))
+ await snap('E02')
+ await click('#cancelMix');await click('.ns-top button');await p.waitForSelector('body[data-page=home]');await wait(350)
+ assert.equal(await p.locator('#worksList .work').count(),0)
+ console.log('Invalid file, choose again, decline and explicit reference photo from two entry points. No work added')
+ await p.addInitScript(()=>{
+  const get=IDBObjectStore.prototype.getAll,open=IDBFactory.prototype.open
+  IDBObjectStore.prototype.getAll=function(...args){
+   if(sessionStorage.fault==='list'&&this.name==='works')throw Error('list unavailable')
+   return get.apply(this,args)
+  }
+  IDBFactory.prototype.open=function(...args){
+   if(sessionStorage.fault==='open')throw Error('storage unavailable')
+   return open.apply(this,args)
+  }
+ })
+ await p.evaluate(()=>sessionStorage.fault='list');await p.goto(base)
+ await p.waitForSelector('#archiveRetry:visible')
+ assert.match(await p.locator('#worksWarn').innerText(),/読み込めません/)
+ assert(await p.isHidden('#worksEmpty'));await snap('X02')
+ await p.evaluate(()=>sessionStorage.fault='');await click('#archiveRetry');await p.waitForSelector('#worksEmpty:visible')
+ assert(await p.isHidden('#archiveRetry'))
+ await p.evaluate(()=>sessionStorage.fault='open');await p.reload()
+ await p.waitForSelector('#archiveRetry:visible')
+ assert.match(await p.locator('#worksWarn').innerText(),/閉じると消えます/)
+ assert.match(await p.locator('#worksWhy').innerText(),/書き出し/)
+ const search=p.locator('[aria-label=作品を検索]')
+ await search.fill('夏空');await snap('H16')
+ await enter();await click('.ns-title')
+ await p.locator('#workNameInput').fill('夏空');await click('#renameWork')
+ await click('.ns-top button');await p.waitForSelector('#failedSave[open]')
+ await click('#emergencyExport');await p.waitForSelector('#archiveDownload[open] a[download]')
+ await click('#archiveDownloadClose')
+ await p.evaluate(()=>sessionStorage.fault='');await click('#retrySave')
+ await p.waitForSelector('#worksList .workOpen:visible')
+ assert.equal(await search.inputValue(),'夏空');assert.match(await p.locator('#workCount').innerText(),/検索結果 1点/)
+ assert(await p.isHidden('#archiveRetry'))
+ await p.reload();await p.waitForSelector('#worksList .workOpen')
+ assert.equal(await p.locator('#worksList .work').count(),1)
+ console.log('List failure is distinct from empty. Temporary storage warns, retry transfers work into IndexedDB')
+},{deviceScaleFactor:1})

@@ -7,7 +7,7 @@ import {forms} from '../src/forms.mjs'
 import {collections} from '../src/collections.js'
 const dist=fileURLToPath(new URL('../dist/',import.meta.url))
 const live=process.env.STUDIO_PUBLIC==='1'
-const site=live?'https://chameleonjp.com/nail_art/':'http://localhost/'
+const site=live?'https://chameleonjp.com/my_nail_is/':'http://localhost/'
 const reference=JSON.parse(await readFile(dist+'book.json','utf8'))
 const techniques=JSON.parse(await readFile(new URL('../src/procedures.json',import.meta.url),'utf8')).arts.slice(1)
 const record=await readFile(dist+'plan.html','utf8')

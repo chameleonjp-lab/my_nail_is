@@ -266,12 +266,21 @@ export function library(idb){
    if(!check?.sel||check.at!==backup.at||differingNails(check.sel,design.sel).length)
     throw Error('初期化前の控えを確認できませんでした。')
   }),
+  rememberAuto:expected=>use(LISTS,'readwrite',async s=>{
+   const id=expected.id,meta=await s('works').get(id),design=await s('designs').get(id)
+   if(!matches(meta,expected)||design?.v!==2||internal(id))throw stale()
+   const backup=priorRow(id,meta,design.sel)
+   await s('designs').put(backup)
+   const check=await s('designs').get(backup.id)
+   if(!check?.sel||check.at!==backup.at||differingNails(check.sel,design.sel).length)
+    throw Error('変更前の控えを確認できませんでした。')
+  }),
   remember:expected=>use(LISTS,'readwrite',async s=>{
    const id=expected.id,meta=await s('works').get(id),design=await s('designs').get(id)
    if(!matches(meta,expected)||!design||design.v>2||internal(id))throw stale()
    await s('designs').put(priorRow(id,meta,design.sel,true))
   }),
-  commit:async(meta,sel,expected,before)=>{
+  commit:async(meta,sel,expected,before,policy)=>{
    const next=await serialMeta({...meta})
    return use(LISTS,'readwrite',async s=>{
     const old=await s('works').get(next.id)
@@ -280,10 +289,12 @@ export function library(idb){
     // Only a successful design write certifies that migration has run.
     const prior=(!same||old?.format!==2)?await s('designs').get(next.id):null
     if(internal(next.id)||prior?.v>2)throw stale()
-    const forked=!same||!old&&!!prior
+    const forked=policy==='fork'||!same||!old&&!!prior
+    // Never hold an IndexedDB transaction open while the user decides.
+    if(forked&&policy==='ask')return {conflict:true}
     let diff=[]
     if(forked){
-     next.parentId=next.id;next.id=token();await unique(s,next.id)
+     next.parentId=next.id;next.origin='variant';next.id=token();await unique(s,next.id)
      next.created=Date.now();next.name=variantName(next.name,next.id)
      delete next.thumb;delete next.pictured
      diff=differingNails(prior?.sel,sel)

@@ -257,7 +257,7 @@ export function transfers(api){
   const n=placed().length;if(!quick||!n)return
   chosen=-1;if(keep([])){show([]);face();api.undoNote('シールを'+n+'枚はがしました')}
  }
- api.click('sealWay',i=>{way=i;if(state||quick)open()})
+ api.click('sealWay',i=>{if(i!==way)protect(()=>{way=i;if(state||quick)open()},false)})
  function update(message){
   if(!state)return
   const {kind,phase}=state,placing=phase==='place',gel=kind==='gel'
@@ -306,8 +306,56 @@ export function transfers(api){
  function dropPointer(){
   pointer=null;cancelAnimationFrame(frame)
  }
+ // Keep only the step data. Recreate the texture and geometry for the
+ // current nail when returning, without sharing rendered previews.
+ const drafts=new Map()
+ let owner='',prompting=false
+ async function decide(canPark,label){
+  if(prompting)return 'stay'
+  prompting=true
+  const dialog=document.createElement('dialog')
+  dialog.className='ns-modal seal-decision'
+  dialog.setAttribute('aria-labelledby','sealDecision')
+  document.body.append(dialog)
+  const title=document.createElement('h2'),message=document.createElement('p')
+  title.id='sealDecision';message.textContent=label
+  const ask=(text,items)=>new Promise(resolve=>{
+   title.textContent=text
+   dialog.replaceChildren(title,message)
+   for(const [id,caption,value] of items){
+    const b=document.createElement('button')
+    b.id=id;b.textContent=caption;b.className='ns-b '+(value==='discard'?'nl-danger':'ns-outline')
+    b.onclick=()=>resolve(value);dialog.append(b)
+   }
+   dialog.oncancel=e=>{e.preventDefault();resolve('stay')}
+   dialog.onclose=()=>resolve('stay')
+   if(!dialog.open)dialog.showModal()
+   dialog.querySelector('button').focus()
+  })
+  try{
+   let answer=canPark?await ask('シールの途中です',[['parkSeal','元の指に残して移動','park'],['keepSeal','このまま続ける','stay'],['dropSeal','準備を破棄する','discard']]):'discard'
+   if(answer==='discard')answer=await ask('途中の準備を破棄しますか？',[['keepSeal','準備を続ける','stay'],['discardSeal','破棄して移動','discard']])
+   return answer
+  }finally{dialog.close();dialog.remove();prompting=false}
+ }
+ const progress=()=>api.label()+' ・ '+by('sealType').selectedOptions[0].textContent+' '+by('sealCount').textContent+' 工程'
+ async function protect(next,canPark=true){
+  if(!started)return next()
+  const active=state,answer=await decide(canPark,progress())
+  if(answer==='stay'||active!==state)return
+  if(answer==='park')drafts.set(owner,{state,label:progress()})
+  started=false
+  next()
+ }
+ async function canExit(){
+  if(!started&&!drafts.size)return true
+  const labels=Array.from(drafts.values(),d=>d.label)
+  if(started)labels.push(progress())
+  return await decide(false,labels.join('、')+'。貼り終えたシールは残ります。')==='discard'
+ }
  let last={}
  function close(){
+  if(started)drafts.set(owner,{state,label:progress()})
   dropPointer()
   if(quick)last={kind:quick.kind,pattern:quick.pattern,angle:quick.angle,size:quick.size,color:quick.color,detail:quick.detail,opacity:quick.opacity}
   if(base){if(quick){if(api.solo())show(placed(),true)}else draw(null);base.width=0;base=null}
@@ -316,6 +364,12 @@ export function transfers(api){
  }
  function open(){
   close()
+  owner=api.target()
+  const held=drafts.get(owner)
+  if(held){
+   way=1;by('sealType').value=held.state.kind;by('sealMotif').selectedIndex=held.state.pattern
+   api.on('sealWay',way)
+  }
   const uv=api.solo().geometry.attributes.uv
   let edge=0
   for(let i=49*54;i<49*55;i++)edge=Math.max(edge,uv.getY(i))
@@ -330,9 +384,18 @@ export function transfers(api){
   if(state.kind==='gel'&&position)rest=Float32Array.from({length:49*55},(_,i)=>position.getZ(i))
   base=copy(api.solo().material.map.image)
   panel.hidden=false;first=state.phase
+  if(held){
+   state={...held.state,edge:state.edge,ratio:state.ratio}
+   drafts.delete(owner);draw(state)
+  }
   api.front();update()
  }
- by('sealType').onchange=by('sealAgain').onclick=()=>{if(state)open()}
+ by('sealType').onchange=by('sealAgain').onclick=()=>{
+  if(!state)return
+  const next=by('sealType').value
+  by('sealType').value=state.kind
+  protect(()=>{by('sealType').value=next;open()},false)
+ }
  by('sealMotif').onchange=()=>{
   if(!state||by('sealMotif').disabled)return
   state={...state,pattern:by('sealMotif').selectedIndex};draw(state);update()
@@ -427,7 +490,7 @@ export function transfers(api){
   state=trace(state,str.sheetPoints)
   draw(state);update()
  }
- return {open,close,touch,finish,put,ghost:()=>ghostly()&&quick.kind!=='gel'?ghost:null,whole:()=>!!ghostly()&&quick.kind==='gel',aimAt(x,y){ghost={x,y};show(placed())},repaint:()=>{if(quick)show(placed())},started:()=>started,active:()=>!!(state||quick),quick:()=>!way,cancel:()=>quick?show(placed()):draw(state),
+ return {protect,canExit,hasDrafts:()=>drafts.size>0,clearDrafts:()=>drafts.clear(),open,close,touch,finish,put,ghost:()=>ghostly()&&quick.kind!=='gel'?ghost:null,whole:()=>!!ghostly()&&quick.kind==='gel',aimAt(x,y){ghost={x,y};show(placed())},repaint:()=>{if(quick)show(placed())},started:()=>started,active:()=>!!(state||quick),quick:()=>!way,cancel:()=>quick?show(placed()):draw(state),
   take,double,refresh:()=>{if(quick)face()},
   focus:()=>{const s=quick&&(placed()[chosen]||(ghostly()&&ghost?sampleSeal():null));return s&&s.kind!=='gel'?s:null}}
 }

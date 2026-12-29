@@ -131,7 +131,7 @@ export function settingTools(ctx){
    lock:'対象から番号順にまとめて固定できます。「粒の間隔を整える」では動きません。ほかの画面では動かせます。',
    space:'真珠や石を大きい順に、必要な分だけ動かします。固定した粒と土台はそのままです。'
   }
-  guide.textContent=(usesPath()?(m==='path'?'図を順に2点以上タップして列を描きます。':'図を順に3点以上タップして範囲を囲みます。')+'現在 '+points.length+' 点。':help[m])+' 図の上が爪先です。'
+  guide.textContent=(usesPath()?(m==='path'?'図を順に2点以上タップして列を描きます。':'図を順に3点以上タップして範囲を囲みます。')+'現在 '+points.length+' / 32 点。':help[m])+' 図の上が爪先です。'
   status.textContent=message||(select&&!p?'先に飾りを置いてください。':m==='lock'?(p.settingLocked?'この粒の固定を解除します。':'この粒の位置を固定します。'):'配置図では粒の位置と直径を確認できます。')
   draw()
  }

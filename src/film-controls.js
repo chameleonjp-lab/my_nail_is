@@ -68,6 +68,25 @@ export function filmControls(v,openExample){
  const loop=make('button',modes,'くり返す','この場面をくり返す')
  loop.setAttribute('aria-pressed','false')
  const hint=make('p',panel)
+ const problem=make('section',panel)
+ problem.className='filmProblem';problem.hidden=true
+ make('p',problem,'動画を読み込めませんでした。場面を選ぶと説明や対応する見本を確認できます。').setAttribute('role','alert')
+ const retry=make('button',problem,'もう一度再生する')
+ const help=make('button',problem,'文章で使い方を見る')
+ help.onclick=()=>document.querySelector('[data-to=learnHelp]').click()
+ const showProblem=()=>{
+  clearTimeout(timer)
+  problem.hidden=false
+  v.nextElementSibling.hidden=true
+ }
+ v.addEventListener('error',showProblem)
+ v.addEventListener('playing',()=>{problem.hidden=true})
+ retry.onclick=()=>{
+  problem.hidden=true
+  pending=true
+  v.src=v.dataset.src
+  v.play().catch(e=>{if(e.name!=='AbortError'&&document.body.dataset.page==='learn')showProblem()})
+ }
  const example=make('button',panel)
  example.className='filmExample'
  example.onclick=()=>{
@@ -92,7 +111,7 @@ export function filmControls(v,openExample){
   show(i)
   clearTimeout(timer)
   // Some mobile browsers defer metadata until the first play gesture.
-  pending=!v.readyState
+  pending=!!v.error||!v.readyState
   if(!pending)v.currentTime=cues[i][0]
  }
  const follow=()=>show(Math.max(0,cues.findLastIndex(([time])=>time<=v.currentTime+.001)))
@@ -137,7 +156,7 @@ export function filmControls(v,openExample){
  v.addEventListener('playing',tick)
  v.addEventListener('pause',()=>clearTimeout(timer))
  v.addEventListener('ended',()=>{
-  if(!repeating||document.hidden||document.body.dataset.page!=='learn')return
+  if(v.error||!repeating||document.hidden||document.body.dataset.page!=='learn')return
   jump(index)
   v.play().catch(()=>{v.controls=true})
  })

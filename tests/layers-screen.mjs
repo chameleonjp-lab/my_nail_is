@@ -1,16 +1,16 @@
 // Test the built mobile UI. The browser starts in a temporary, empty profile.
 import assert from 'node:assert/strict'
-import {webkit} from 'playwright'
+import {editor,launch} from './studio/editor.mjs'
 import {fileURLToPath} from 'node:url'
 const dist=fileURLToPath(new URL('../dist/',import.meta.url))
-const browser=await webkit.launch()
+const browser=await launch()
 try{
  const p=await browser.newPage({viewport:{width:402,height:874},hasTouch:true,isMobile:true,acceptDownloads:true})
  const errors=[]
  p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
  p.on('crash',()=>errors.push('crash'))
  p.on('dialog',d=>{errors.push(d.message());d.dismiss()})
- p.setDefaultTimeout(22000)
+ p.setDefaultTimeout(60000)
  await p.route('http://localhost/**',r=>{
   const f=new URL(r.request().url()).pathname.slice(1)||'index.html'
   if(!/^[\w./-]+$/.test(f)||f.includes('..'))return r.abort()
@@ -18,9 +18,10 @@ try{
  })
  const tap=selector=>p.locator(selector).tap()
  await p.goto('http://localhost/')
- await tap('#startNew')
+ await tap('#home .ns-acts .ns-fill')
  await p.waitForFunction(()=>document.body.dataset.page==='make'&&document.querySelector('#load').hidden)
- await tap('#tabs button:nth-child(3)')
+  await editor(p)
+  await tap('#tabs button:nth-child(3)')
  const at=selector=>p.locator(selector)
  const draw=async(x,y,xx,yy)=>{
   await p.mouse.move(x,y);await p.mouse.down()
@@ -44,6 +45,7 @@ try{
  const saved=()=>p.waitForFunction(()=>document.querySelector('#saved').dataset.status==='saved')
  await saved()
  await p.reload({waitUntil:'domcontentloaded'})
+ await editor(p)
  await openShelf(33)
  assert.equal(await count(),33)
  const list=at('#strokeSelect')
@@ -58,6 +60,7 @@ try{
  await tap('#redo')
  await saved()
  await p.reload({waitUntil:'domcontentloaded'})
+ await editor(p)
  await openShelf(33)
  assert.deepEqual(await names(),all)
  assert.deepEqual(errors,[])

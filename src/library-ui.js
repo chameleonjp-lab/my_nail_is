@@ -7,7 +7,7 @@ export function workFileSize(bytes){
  const mb=bytes>=1000000
  return (bytes/(mb?1000000:1000)).toFixed(1)+(mb?' MB':' KB')+'（'+exact+'）'
 }
-export function libraryUI({$,make,studio,lib,newId,list,here,records,picked}){
+export function libraryUI({$,make,studio,lib,newId,list,here,records,picked,reference,pageToken}){
  const btn=(id,label,fn)=>{
   const b=make('button',label);b.id=id;b.type='button'
   b.onclick=async()=>{
@@ -44,6 +44,7 @@ export function libraryUI({$,make,studio,lib,newId,list,here,records,picked}){
    el.hidden=!!(key&&!value.includes(key)||fav.getAttribute('aria-pressed')==='true'&&!m.favorite)
    if(!el.hidden)count++
   })
+  resetSearch.hidden=!key&&fav.getAttribute('aria-pressed')!=='true'
   empty.hidden=!records().length||!!count
   $('workCount').textContent=(key||fav.getAttribute('aria-pressed')==='true'?'検索結果 '+count+'点 ／ ':'')+'全'+records().length+'点'
  }
@@ -56,11 +57,11 @@ export function libraryUI({$,make,studio,lib,newId,list,here,records,picked}){
  download.addEventListener('close',()=>{if(!download.open)clearUrl()})
  const fileName=name=>name.replace(/[\\/:*?"<>|\u0000-\u001f\u202a-\u202e]/g,'_')+'.nailstudio'
  const workNames=items=>items.map(w=>'「'+w.name+'」').join('、')
- let savingFile=0
+ let savingFile=0,menuId=0
  async function output(rows,name,items,owner){
-  const request=++savingFile
+  const request=++savingFile,session=menuId,page=pageToken()
   const blob=await archiveFile(rows)
-  if(savingFile!==request||!owner?.open)return
+  if(savingFile!==request||session!==menuId||page!==pageToken()||!owner?.open)return
   clearUrl();link.href=linkUrl=URL.createObjectURL(blob)
   link.download=fileName(name)
   summary.textContent=link.download+'　'+workFileSize(blob.size)+'\n'+items.length+'点　'+workNames(items)
@@ -75,16 +76,17 @@ export function libraryUI({$,make,studio,lib,newId,list,here,records,picked}){
    yield {meta:exportName?{...meta,name:exportName}:meta,sel:row.sel}
   }
  }
- const cleanName=v=>v.trim().replace(/[\u0000-\u001f\u202a-\u202e]/g,'').slice(0,30).replace(/[\uD800-\uDBFF]$/,'')||'作品'
+ const cleanName=v=>v.replace(/[\u0000-\u001f\u202a-\u202e]/g,'').trim().slice(0,30).replace(/[\uD800-\uDBFF]$/,'').trim()
+ const enteredName=()=>cleanName($('workNameInput').value)
  const single=async button=>{
   const owner=button.closest('dialog')
   const fromMenu=owner===$('workDlg')
   const input=fromMenu&&button!==savedName?$('workNameInput').value:null
-  const current=picked(),side=here()
+  const current=picked(),side=here(),session=menuId
   const row=side==='make'?await studio.snapshot():null
   const m=row?.meta||current
-  if(!m||here()!==side||fromMenu&&current!==picked())return
-  const name=cleanName(input??(fromMenu?current?.name:m.name)??'')
+  if(!m||here()!==side||session!==menuId||fromMenu&&current!==picked())return
+  const name=cleanName(input??(fromMenu?current?.name:m.name)??'')||'作品'
   if(row)row.meta={...m,name}
   await output(row?[row]:stored([m],name),name,[{name}],owner||{get open(){return here()===side&&studio.key()===m.id}})
  }
@@ -92,21 +94,26 @@ export function libraryUI({$,make,studio,lib,newId,list,here,records,picked}){
  const savedName=btn('archiveSavedName','確定済みの名前で書き出す',single)
  const hint=make('small','','exportName')
  function showName(){
-  const entered=cleanName($('workNameInput').value),saved=cleanName(picked()?.name||'')
+  const entered=enteredName(),saved=cleanName(picked()?.name||'')||'作品'
   const changed=entered!==saved
+  $('workNameCount').textContent=entered.length+' / 30'
+  $('renameWork').disabled=!entered
+  $('workNameInput').setAttribute('aria-invalid',String(!entered))
+  one.hidden=!entered
   one.textContent=changed?'この名前で書き出す':'作品を書き出す'
   savedName.hidden=!changed
   savedName.textContent='「'+saved+'」の名前で書き出す'
-  hint.textContent='書き出すファイル　'+fileName(entered)
+  hint.textContent=entered?'編集用ファイル　'+fileName(entered):'空白以外の文字を入力してください。確定済みの名前は「'+saved+'」です。'
  }
  $('workNameInput').addEventListener('input',showName)
  const [scope,options]=modal('archiveScope','作品を書き出す')
  const all=btn('archiveAll','まとめて書き出す',()=>{
+  menuId++
   const every=records().slice(),visible=every.filter((m,i)=>!$('worksList').children[i]?.hidden)
   options.replaceChildren(make('p','表示中 '+visible.length+'点 ／ 全'+every.length+'点'))
   function choice(id,label,items){
    const b=btn(id,label,async()=>{
-    await output(stored(items),'Nail-Studio-'+items.length+'点',items,scope)
+    await output(stored(items),items.length===1?items[0].name:'Nail-Studio-'+items.length+'点',items,scope)
     if(download.open)scope.close()
    })
    b.disabled=!items.length
@@ -134,15 +141,30 @@ export function libraryUI({$,make,studio,lib,newId,list,here,records,picked}){
    }
   }).catch(()=>{})
  }
+ const [problem,help]=modal('importProblem','作品を読み込めません')
+ const reason=make('p'),asPhoto=btn('importPhoto','写真を参考にする',()=>{
+  const image=referenceFile
+  problem.close()
+  if(image&&here()==='home')reference(image)
+ })
+ let referenceFile
+ problem.addEventListener('close',()=>{if(!problem.open)referenceFile=null})
  const file=make('input')
+ const reselect=btn('importAgain','ファイルを選び直す',()=>{problem.close();file.click()})
+ reselect.classList.add('primary')
+ help.append(reason,asPhoto,reselect)
  file.type='file';file.hidden=true // iOS may grey out a custom extension in a filtered picker.
  const read=btn('archiveRead','作品を読み込む',()=>file.click())
  file.onchange=async()=>{
-  const item=file.files[0]
-  if(!item)return
+  const item=file.files[0],page=pageToken()
+  if(!item||read.disabled||here()!=='home')return
   file.value='';read.disabled=true;info.textContent='作品を確認しています…'
+  const image=item.type.startsWith('image/')
+  let validating=true
   try{
+   if(image)throw Error('写真は作品ファイルとして読み込めません。')
    const skipped=[],rows=await readArchive(item,newId,studio.verify,skipped)
+   validating=false
    const changed=nameImports(rows,await lib.list())
    const space=await navigator.storage?.estimate?.().catch(()=>null)
    const free=space?.quota-space?.usage
@@ -153,14 +175,20 @@ export function libraryUI({$,make,studio,lib,newId,list,here,records,picked}){
     free<item.size?'空き容量が不足する可能性があります。':''
    ].filter(Boolean).join('\n')
    const preview=rows.slice(0,3).map(r=>'「'+r.meta.name+'」').join('、')+(rows.length>3?' ほか':'')
+   if(page!==pageToken()||here()!=='home'){info.textContent='';return}
    if(!confirm(notice+'\n'+preview+' の計'+rows.length+'点を新しい作品として読み込みます。元の作品は変更しません。')){info.textContent='';return}
    await lib.importMany(rows,true)
    query.value='';fav.setAttribute('aria-pressed','false')
    info.textContent=rows.length+'点を追加しました。'+(skipped.length?skipped.length+'点を除きました。':'')
    await list();refreshPictures(rows)
   }catch(e){
-   console.warn(e)
-   info.textContent='読み込めませんでした。'+(e.name==='QuotaExceededError'?'空き容量を確認してください。':e.name==='Error'?e.message:'ファイルの内容と空き容量を確認してください。')
+   if(page!==pageToken()||here()!=='home'){info.textContent='';return}
+   const quota=e.name==='QuotaExceededError'
+   const detail=quota?'空き容量を確認してください。':e.name==='Error'?e.message:'ファイルの内容と保存先の空き容量を確認してください。'
+   info.textContent='読み込めませんでした。'+detail
+   reason.textContent=detail+(validating&&!quota?' 編集を続けるには .nailstudio ファイルを選んでください。':'')+(image?' 新しい作品の参考写真として端末内で開き、色を選べます。':'')
+   asPhoto.hidden=!image;referenceFile=image?item:null
+   problem.showModal()
   }
   finally{read.disabled=false}
  }
@@ -206,7 +234,10 @@ export function libraryUI({$,make,studio,lib,newId,list,here,records,picked}){
   }
   tick()
  }
- tools.append(query,fav,read,file,all,retry)
+ const resetSearch=btn('archiveResetSearch','絞り込みを解除',()=>{
+  query.value='';fav.setAttribute('aria-pressed','false');info.textContent='';filter();query.focus()
+ })
+ tools.append(query,fav,resetSearch,read,file,all,retry)
  $('worksList').before(tools,info,recent,empty)
  const note=(lasting,works)=>{
   retry.hidden=lasting
@@ -282,9 +313,10 @@ export function libraryUI({$,make,studio,lib,newId,list,here,records,picked}){
  const original=btn('archiveLegacy','以前の版を別作品に復元',async()=>{
   const w=picked(),row=await lib.read('legacy:'+w.id)
   if(!row)throw Error('この作品に以前の版はありません。')
-  const key=newId(),now=Date.now()
-  await lib.importMany([{meta:{id:key,name:'以前の版・'+w.name.slice(0,24),created:now,updated:now,side:w.side},sel:row.sel}])
-  $('workDlg').close();await list();refreshPictures([{meta:{id:key}}])
+  if(w!==picked()||!$('workDlg').open)return
+  priorName.textContent='「'+w.name+'」の以前の版'
+  checkpoint={meta:{name:w.name,side:w.side},version:row.v??1,sel:row.sel,at:row.at}
+  prior.showModal();await showPrior(w.side||'R')
  })
  const remember=btn('rememberWork','この状態を控える',async()=>{
   const w=picked()
@@ -294,7 +326,7 @@ export function libraryUI({$,make,studio,lib,newId,list,here,records,picked}){
   $('workDlg').close();info.textContent='「'+w.name+'」の控えを残しました。'
  })
  const [prior,box]=modal('priorDlg','控えから別作品を作る')
- const when=make('p'),view=make('div','','archiveCanvas')
+ const priorName=make('b'),when=make('p'),view=make('div','','archiveCanvas')
  let checkpoint,serial=0
  function clear(){for(const c of view.querySelectorAll('canvas'))c.width=0;view.replaceChildren()}
  prior.onclose=()=>{if(!prior.open){serial++;clear();checkpoint=null}}
@@ -303,8 +335,8 @@ export function libraryUI({$,make,studio,lib,newId,list,here,records,picked}){
   const source=picked(),inEditor=here()==='make'
   if(!row||!prior.open||inEditor&&studio.key()!==source.id)return
   const now=Date.now(),id=newId()
-  const meta={...row.meta,id,name:variantName(row.meta.name,id,'控え'),created:now,updated:now}
-  await lib.importMany([{meta,sel:row.sel}],true)
+  const meta={...row.meta,id,name:variantName(row.meta.name,id,row.version?'以前の版':'控え'),created:now,updated:now}
+  await lib.importMany([{meta,sel:row.sel,version:row.version}],true)
   if(checkpoint!==row||!prior.open||picked()!==source)return
   prior.close();$('workDlg').close()
   if(inEditor){location.hash='make/'+id;return}
@@ -320,7 +352,7 @@ export function libraryUI({$,make,studio,lib,newId,list,here,records,picked}){
   const row=checkpoint
   switchHand.textContent=hand==='R'?'左手を見る':'右手を見る'
   switchHand.onclick=()=>showPrior(hand==='R'?'L':'R')
-  when.textContent=new Date(row.at).toLocaleString('ja-JP')+'　'+(hand==='R'?'右手':'左手')
+  when.textContent=(row.at?new Date(row.at).toLocaleString('ja-JP'):'保存日時不明')+'　'+(hand==='R'?'右手':'左手')
   try{
    const frame=await studio.priorPicture(row.sel,hand)
    if(n!==serial||!prior.open)frame.width=0
@@ -328,24 +360,32 @@ export function libraryUI({$,make,studio,lib,newId,list,here,records,picked}){
   }catch{if(n===serial)view.textContent='見本を表示できません。'}
  }
  const switchHand=make('button');switchHand.type='button'
- box.append(when,view,switchHand,restore)
+ box.append(priorName,when,view,switchHand,make('small','元の作品と控えを残し、別の作品として追加します。'),restore)
  const seeButton=(id,text,manual)=>btn(id,text,async()=>{
   const w=picked(),row=await lib.before(w.id,manual)
   if(!row)throw Error('控えがありません。')
   if(w!==picked()||!$('workDlg').open)return
+  priorName.textContent='「'+row.meta.name+'」'+(manual==='reset'?'の初期化前':manual?'の手動の控え':'の飾り追加・全置換前')
   checkpoint=row;prior.showModal();await showPrior(row.meta.side||'R')
  })
  const see=seeButton('seeBefore','手動の控えを見る・戻す',true)
- const auto=seeButton('seeAuto','飾りの追加前を見る・戻す',false)
+ const auto=seeButton('seeAuto','飾りの追加・全置換前の控え',false)
  const reset=seeButton('seeReset','初期化前に戻す（別作品）','reset')
  const compareHint=make('p','別案を作ると見比べられます。','archiveInfo')
- actions.append(keep,branch,match,compareHint,remember,see,auto,reset,favorite,one,savedName,hint,original)
+ const copies=make('div','','archiveTools checkpoints')
+ const exportTools=make('div','','archiveTools')
+ actions.append(keep,branch,match,compareHint,favorite)
+ copies.append(remember,see,auto,reset,original)
+ exportTools.append(one,savedName,hint)
  $('workForm').prepend(actions)
+ $('workExtra').before(exportTools,copies)
  $('workDlgTitle').textContent='作品の管理'
  const rescue=btn('directRescue','救出',single)
  rescue.hidden=true;rescue.setAttribute('aria-label','作品をファイルに書き出す')
  $('workTitle').after(rescue)
  function edit(w){
+  menuId++
+  $('workDlgTitle').textContent=w.name||'新しい作品'
   const home=here()==='home'
   keep.hidden=branch.hidden=home;favorite.hidden=!home
   match.hidden=compareHint.hidden=reset.hidden=true
@@ -357,21 +397,34 @@ export function libraryUI({$,make,studio,lib,newId,list,here,records,picked}){
   lib.hasBefore(w.id,'reset').then(found=>{if(w===picked())reset.hidden=!found}).catch(()=>{})
   showName()
   remember.hidden=!home;see.hidden=auto.hidden=true
-  if(home)for(const [b,manual] of [[see,true],[auto,false]])lib.hasBefore(w.id,manual).then(found=>{if(w===picked())b.hidden=!found}).catch(()=>{})
+  for(const [b,manual] of [[see,true],[auto,false]])lib.hasBefore(w.id,manual).then(found=>{if(w===picked())b.hidden=!found}).catch(()=>{})
   original.hidden=true
   if(home)lib.hasLegacy(w.id).then(found=>{if(w===picked())original.hidden=!found}).catch(()=>{})
   favorite.textContent=w.favorite?'お気に入りを外す':'お気に入りにする'
  }
+ const [discard,question]=modal('confirmLoss','未保存の変更を破棄しますか？')
+ question.append(make('p','最後に保存した作品は残ります。保存していない変更は元に戻せません。'),
+  btn('keepEditing','やめる',()=>discard.close()),
+  btn('confirmLossNow','変更を破棄',()=>{discard.close();warning.close('discard')}))
+ const [conflict,conflictOptions]=modal('saveConflict','別の画面で更新されました')
+ conflictOptions.append(make('p','今の編集を別作品として保存すると、どちらのデザインも残せます。'),
+  btn('forkWork','別作品として保存',()=>conflict.close('fork')),
+  btn('returnWork','今の編集に戻る',()=>conflict.close('stay')))
+ function chooseFork(){
+  conflict.returnValue='stay'
+  conflict.showModal()
+  return new Promise(ok=>conflict.addEventListener('close',()=>ok(conflict.returnValue==='fork'),{once:true}))
+ }
  const [warning,content]=modal('failedSave','作品を保存できません')
  content.append(make('p','変更と取り消し履歴はそのままです。空き容量を確認するか、作品をファイルに書き出してください。'),
   btn('retrySave','もう一度保存',()=>warning.close('retry')),
-  btn('emergencyExport','作品を書き出す',single),
+  btn('emergencyExport','編集用ファイルを書き出す',single),
   btn('stayWork','編集を続ける',()=>warning.close('stay')),
-  btn('discardWork','変更を破棄して戻る',()=>{if(confirm('未保存の変更を破棄しますか？'))warning.close('discard')}))
+  btn('discardWork','変更を破棄して戻る',()=>{discard.showModal()}))
  function recover(){
   warning.returnValue='stay'
   warning.showModal()
   return new Promise(ok=>warning.addEventListener('close',()=>ok(warning.returnValue||'stay'),{once:true}))
  }
- return {filter,edit,note,listFailed,removed,recover}
+ return {filter,edit,enteredName,note,listFailed,removed,recover,chooseFork}
 }

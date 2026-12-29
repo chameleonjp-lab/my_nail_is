@@ -1,3 +1,4 @@
+import {editor} from './studio/editor.mjs'
 // Run against the production bundle. Set CHROMIUM_PATH for a custom browser.
 import assert from 'node:assert/strict'
 import {createServer} from 'node:http'
@@ -25,13 +26,14 @@ try{
  const choose=(field,label)=>dlg.locator('[aria-label="'+field+'"]').selectOption({label})
  const count=()=>dlg.locator('[name=lines] option').count()
  const open=async()=>{
+  await editor(page)
   await page.waitForFunction(()=>document.body.dataset.page==='make'&&!document.getElementById('more').inert)
   if(await page.locator('#moreToggle').isVisible())await page.locator('#moreToggle').click()
   await page.locator('#more .open-detail').click()
   await dlg.locator('[data-view] canvas').waitFor()
  }
  await page.goto('http://127.0.0.1:'+server.address().port)
- await page.locator('#startNew').tap()
+ await page.locator('#home .ns-acts .ns-fill').tap()
  await page.waitForFunction(()=>document.getElementById('load').hidden&&document.body.dataset.page==='make')
  await open()
  await choose('線の種類','透明窓')

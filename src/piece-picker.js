@@ -147,11 +147,16 @@ export function piecePicker({$,names,types,swatch,titleOf,current,available,list
   for(const [input,text] of [[mirror,'位置と向きを左右反転'],[save,'追加前を控える（自動の控えを更新）']]){
    const label=make('label');label.append(input,text);tools.append(label)
   }
-  const apply=button('指を選んでください',()=>{
+  const apply=button('指を選んでください',async()=>{
    if(apply.disabled||!trial?.apply)return
    apply.disabled=true
-   const error=trial.apply(save.checked)
-   if(error){message.textContent=error;return}
+   const current=trial
+   content.inert=true
+   let error
+   try{error=await current.apply(save.checked)}
+   finally{content.inert=false}
+   if(!active()||current!==trial)return
+   if(error){message.textContent=error;apply.disabled=false;return}
    dialog.close()
   },'pieceApply')
   const compare=button('元の状態を見る',()=>{

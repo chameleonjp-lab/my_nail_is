@@ -69,12 +69,13 @@ export function materialTools(ctx){
    if(commit({materials:next},label)===false)active=previous
    if(top.parentNode===root)render()
   }
+  item(root,'small','素材 '+layers.length+' / '+layerLimit+'層　立体の模様とは別に重ねられます。')
   const top=row()
   menu(top,'加える素材',materials,kind,v=>kind=v)
   button(top,'素材を追加',()=>{
    const layer=newMaterial(kind,{seed:1+Math.floor(Math.random()*65535)})
    save([...layers,layer],layers.length,materials[kind]+'を追加')
-  },'primary')
+  },'primary').disabled=layers.length>=layerLimit
   if(!layers.length){
    item(root,'p','箔を埋めたり、光の帯やジェルのしずくを重ねたりできます。')
    return
@@ -84,7 +85,7 @@ export function materialTools(ctx){
   const edit=(label='素材を調整')=>save(layers.map((e,i)=>i===active?m:e),active,label)
   const controls=row()
   menu(controls,'調整する素材',layers.map((l,i)=>(i+1)+'・'+materials[l.kind]),active,i=>{active=Number(i);render()})
-  button(controls,'複製',()=>save([...layers,m],layers.length,'素材を複製'))
+  button(controls,'複製',()=>save([...layers,m],layers.length,'素材を複製')).disabled=layers.length>=layerLimit
   button(controls,'削除',()=>save(layers.filter((_,i)=>i!==active),Math.max(0,active-1),'素材を削除'))
   if(layers.length>1){
    const swap=offset=>{

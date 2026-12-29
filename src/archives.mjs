@@ -195,6 +195,9 @@ export async function readArchive(file,newId,verify,skipped){
    skipped.push(i+1)
   }
  }
+ // The library sorts by newest first. Decode time must not reverse a batch.
+ const importedAt=Date.now()
+ rows.forEach(({meta},i)=>{meta.created=meta.updated=importedAt-i})
  if(!rows.length)reject('爪か画像の記録を確認できません。元のファイルを選び直してください。')
  return rows
 }

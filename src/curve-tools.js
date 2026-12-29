@@ -7,6 +7,7 @@ export function curveTools(ctx){
  const root=ctx.root
  root.innerHTML=`
  <div class="toolrow"><select name="lines" aria-label="編集する線"></select><button data-add>追加</button><button data-copy>複製</button><button data-remove>削除</button></div>
+ <small data-curve-count></small>
  <div class="drawing-grid"><canvas width="480" height="660" aria-label="なぞって描く。丸い点を動かして形を変える"></canvas>
  <div class="drawing-nav"><select name="kind" aria-label="線の種類"></select>
  <button data-draw>なぞる</button><button data-fork>枝を足す</button>
@@ -217,6 +218,10 @@ export function curveTools(ctx){
   $('[data-snap]').disabled=!q||!ctx.guide()||!k&&q.parent!=null
   $('[data-hideguide]').disabled=!ctx.guide()
   $('[data-back]').disabled=!i||!q;$('[data-front]').disabled=i>=l.length-1
+  $('[data-curve-count]').textContent='線 '+l.length+' / '+maxCurves+'本　点 '+(q?.points.length||0)+' / 48点　'+(q?'選んだ線の調整はすぐに反映されます。':'なぞって指を離すと線を追加します。')
+  $('[data-plus]').disabled=!q||q.points.length>=48
+  $('[data-add]').disabled=l.length>=maxCurves
+  for(const selector of ['[data-copy]','[data-fork]'])$(selector).disabled=!q||l.length>=maxCurves
   $('[data-minus]').disabled=!q||q.points.length<=2||!k&&q.parent!=null
   $('[data-unlink]').hidden=q?.parent==null
   $('[data-draw]').textContent=draw?(q?'点を動かす':'なぞる'):'描き直す'

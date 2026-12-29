@@ -1,7 +1,7 @@
 /* Order: layout holds sizes and places, and the section after it holds the look of
    every button. The look stands outside the layer, so it wins without long selectors. */
 @layer layout{
-*{box-sizing:border-box}html{--ink:#37272e;--rose:#96385b;--muted:#806971;--bg:#f5edee;--line:#e8dadf;color:var(--ink);background:#fffcfb;font-family:'Hiragino Sans','Yu Gothic','Noto Sans CJK JP',sans-serif;font-size:16px;-webkit-text-size-adjust:100%}
+*{box-sizing:border-box}html{--ink:#37272e;--rose:#96385b;--muted:#806971;--bg:#f5edee;--line:#e8dadf;color:var(--ink);background:#fffcfb;font-family:'Hiragino Sans','Yu Gothic','Noto Sans CJK JP',sans-serif;font-size:100%;-webkit-text-size-adjust:100%}
 body,h1,h2,p{margin:0}button,input{font:inherit;color:inherit}button{display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;background:none;font-size:.875rem;min-height:40px;border:0;border-radius:12px;padding:7px 12px;touch-action:manipulation;transition:background .16s,color .16s}button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--rose);outline-offset:2px}i{display:inline-flex;align-items:center;justify-content:center}header,.logo,.tools,.line,.seg,#float,.playrow{display:flex;align-items:center}
 #stage{container-type:inline-size;position:relative;isolation:isolate;overflow:hidden;background:#fff}#viewport{position:absolute;inset:0;touch-action:none}#viewport canvas{width:100%;height:100%;display:block;cursor:grab;filter:drop-shadow(0 2px 5px #3a1d2738)}
 #viewport canvas:active{cursor:grabbing}
@@ -1293,7 +1293,7 @@ body .ns-tiny{border-radius:50%;width:44px;height:44px;flex:none;padding:0}
 .ns-quick{gap:3px;padding:6px 0;justify-content:space-around}
 body .ns-quick .ns-link{font-size:.88rem;color:#364769}
 body:not([data-page=home]) header>.ns-link,body:not([data-ns=D]) .ns-reopen{display:none!important}
-body[data-page=home] header{height:auto;padding:max(16px,env(safe-area-inset-top)) 20px 4px;max-width:790px;margin:auto;border:0;background:transparent}
+body[data-page=home] header{height:auto;padding:max(16px,env(safe-area-inset-top)) 20px 4px;max-width:790px;margin:auto;border:0;background:#fff}
 body[data-page=home] .logo{color:var(--ns);font:italic 2rem/1 Georgia,'Times New Roman',serif;letter-spacing:-1px}
 #home{max-width:790px;padding:12px 20px 36px}#home .lead,#home .doors{display:none!important}
 .ns-banner{position:relative;width:100%;display:grid;place-items:center;border-radius:24px;background:radial-gradient(ellipse at 80% 23%,#fff4f1,transparent 60%),linear-gradient(118deg,#dce7ff,#f5f3ff 54%,#f3dadf);margin:0 0 17px;height:clamp(192px,33dvh,357px);overflow:hidden}
@@ -1378,32 +1378,32 @@ body #artGrid button i{height:auto;flex:none}
 }
 
 
-body[data-ns=B]{background:#141621;--ns:#dff99f;--soft:#373d33;--nt:#f6f7ff;--pale:#bfc6d8}
+body[data-ns=B]{background:white;--ns:#214bc4;--soft:#edf2ff;--nt:#151c32;--pale:#55617a}
 body[data-ns=B] .ns-root{pointer-events:none;background:transparent;grid-template-rows:56px 50px minmax(0,1fr) 143px}
 body[data-ns=B] .ns-root :is(button,input,.ns-foot,.ns-nav,.ns-top,.ns-brushsize,.ns-bside){pointer-events:auto}
-body[data-ns=B] .ns-nav{background:#303345}
-body[data-ns=B] .ns-nav .ns-b[aria-pressed=true],body[data-ns=B] .ns-controls .ns-b[aria-pressed=true]{background:var(--ns);color:#171e22}
+body[data-ns=B] .ns-nav{background:#edf0f8}
+body[data-ns=B] .ns-nav .ns-b[aria-pressed=true],body[data-ns=B] .ns-controls .ns-b[aria-pressed=true]{background:white;color:var(--ns)}
 body[data-ns=B] .ns-zone{overflow:visible;padding:0 15px}
 body[data-ns=B] main{display:block!important;overflow:hidden!important;position:fixed!important;inset:var(--top) 0 var(--base)!important;margin:auto!important;height:auto!important;width:min(100%,900px)!important;min-height:0!important;max-height:none!important}
-body[data-ns=B] main #stage{width:100%!important;height:100%!important;min-height:0!important;position:relative!important;display:block!important;background:radial-gradient(ellipse at center,#414258,#141621 76%)!important}
+body[data-ns=B] main #stage{width:100%!important;height:100%!important;min-height:0!important;position:relative!important;display:block!important;background:radial-gradient(ellipse at center,#fff,#eef2fb)!important}
 body[data-ns=B] #viewport{position:absolute!important;inset:0!important;width:100%!important;height:100%!important}
 body[data-ns=B] #stage :is(#float,#handling,#zoom,#viewbar,#actionRow,#hud,#viewMenu),body[data-ns=B] main>:is(#tabs,#statusDock,#panel){display:none!important}
 body[data-ns=B] .ns-foot{height:143px;padding:5px 15px 9px;gap:6px}
 body[data-ns=B] .ns-controls{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
-body[data-ns=B] .ns-controls .ns-stack{color:white;background:transparent;font-size:.8rem;min-width:0;height:64px}
+body[data-ns=B] .ns-controls .ns-stack{color:var(--pale);background:transparent;font-size:.8rem;min-width:0;height:64px}
 .ns-rail{height:59px;width:100%;padding:3px;background:#ffffff0d;border-radius:22px;min-height:0}
 .ns-rail .ns-mini{border-radius:19px;padding:3px}.ns-rail .ns-name{display:none}
 .ns-btop{height:56px}.ns-target.ns-b,.ns-detail.ns-b{font-size:.88rem;padding:3px 7px}
 .ns-brushsize,.ns-bside{position:absolute;display:flex;flex-direction:column;align-items:center;background:#ffffff10;border-radius:27px;top:52%;transform:translateY(-50%);right:14px}
 .ns-brushsize{padding:12px 0 3px;width:51px;max-height:calc(100% - 77px);top:calc(50% + 14px)}
 .ns-brushsize output{font-size:.81rem;line-height:1.18;text-align:center;width:39px;color:var(--ns);font-weight:700}
-.ns-brushsize input[type=range]{writing-mode:vertical-lr;direction:rtl;height:clamp(32px,14dvh,132px);min-height:23px;flex:1;width:42px;accent-color:#dff99f;margin:0;touch-action:none}
+.ns-brushsize input[type=range]{writing-mode:vertical-lr;direction:rtl;height:clamp(32px,14dvh,132px);min-height:23px;flex:1;width:42px;accent-color:#214bc4;margin:0;touch-action:none}
 .ns-bside{left:14px;right:auto;width:48px;top:calc(50% + 14px)}
 .ns-bside .ns-b.ns-stack{height:61px;font-size:.8rem}
 .ns-dot{border:1px solid #ffffff99;border-radius:50%;display:block}
-body[data-ns=C]{--ns:#782e49;--soft:#f8e9ef;--nt:#3a222e;--pale:#684a56}
-body[data-ns=C] .ns-root{background:#fffcfa}
-body[data-ns=C] .ns-nav{background:#f1e9ec}
+body[data-ns=C]{--ns:#214bc4;--soft:#edf2ff;--nt:#151c32;--pale:#55617a}
+body[data-ns=C] .ns-root{background:white}
+body[data-ns=C] .ns-nav{background:#edf0f8}
 body[data-ns=C] .ns-zone{padding:0;margin:10px 12px 0;border-radius:25px;background:radial-gradient(ellipse at 36% 37%,#f0f2fc,#c2cfee);overflow:hidden}
 .ns-picture{width:100%;height:100%;position:relative;display:grid;place-items:center;overflow:hidden}
 .ns-photo{width:auto;max-width:100%;height:auto;max-height:100%;display:block;position:absolute;aspect-ratio:4/5;filter:drop-shadow(4px 5px 6px #25244825);cursor:pointer}
@@ -1453,8 +1453,8 @@ body[data-ns=C] .ns-foot{padding:5px 17px 15px;gap:7px}
 
 
 /* Fixed rails need their own opaque surface on WebKit when the hidden header collapses. */
-html:has(body[data-ns=B]),html body[data-page=make][data-ns=B],body[data-ns=B] :is(.ns-top,.ns-foot){background:#141621!important}
-body[data-ns=B] .ns-root{background:linear-gradient(#141621 var(--top),transparent var(--top) calc(100% - var(--base)),#141621 calc(100% - var(--base)))}
+html:has(body[data-ns=B]),html body[data-page=make][data-ns=B],body[data-ns=B] :is(.ns-top,.ns-foot){background:white!important}
+body[data-ns=B] .ns-root{background:linear-gradient(white var(--top),transparent var(--top) calc(100% - var(--base)),white calc(100% - var(--base)))}
 body[data-ns=B] #stage #actionRow:has(#aimBar:not([hidden])){display:flex!important;justify-content:center}
 body[data-ns=B] #stage #actionRow :is(#sides,#panelToggle,#partBar){display:none!important}
 body[data-ns=B] .ns-brushsize input[type=range]{-webkit-appearance:slider-vertical;writing-mode:vertical-lr;direction:rtl;min-height:48px;flex:1 1 auto}
@@ -1465,7 +1465,7 @@ body .ns-b:focus:not(:focus-visible){outline:none}
 body[data-ns=B] .ns-top .ns-b:disabled{color:#abc1da}
 @media (orientation:landscape) and (max-height:560px){
  body[data-ns=B] .ns-root{background:transparent}
- body[data-ns=B] .ns-foot{background:#141621}
+ body[data-ns=B] .ns-foot{background:white}
 }
 
 
@@ -1482,10 +1482,10 @@ body[data-ns=C] .ns-picture{width:min(100cqw,80cqh);height:min(125cqw,100cqh);fl
 
 body[data-ns] .ns-root .ns-b:not(.ns-tip),body[data-ns] .ns-root .ns-rail .ns-b{min-height:44px!important}
 body[data-ns] .ns-root .ns-b:disabled{background:transparent!important;box-shadow:none}
-body[data-ns=B] .ns-top .ns-b:disabled{color:#b7c6de!important;opacity:.45!important}
+body[data-ns=B] .ns-top .ns-b:disabled{color:#56617c!important;opacity:.45!important}
 body[data-ns=B] .ns-brushsize input[type=range]{width:44px}
 body[data-ns=B] .ns-rail{min-height:50px}
-body[data-ns=B] :is(.ns-bside,.ns-brushsize){background:#2b2f42eb}
+body[data-ns=B] .ns-bside{background:#fffffff2;box-shadow:0 2px 10px #1523491f;color:var(--ns)}
 @media (max-height:560px) and (orientation:landscape){
  body[data-ns=B] .ns-rail{gap:1px}
 }
@@ -1586,3 +1586,220 @@ body .sc-dialog{--nt:#192141;--ns:#304cb3;--soft:#edf1fc;color:#1b284a;backgroun
 .sc-leaf input[type=color]{width:100%;min-height:44px;margin:9px 0}
 .nl-modal .sc-warning:not([hidden]){color:#923022;background:#fff2e9;white-space:normal;min-height:46px}
 .sc-warning[hidden]{display:none!important}
+
+.seal-decision[open],:is(#saveConflict,#failedSave,#confirmLoss) .archiveBox{display:grid;gap:10px}
+.seal-decision .ns-b,#saveConflict button,#failedSave button,#confirmLoss button{min-height:46px;border-radius:14px}
+#retrySave,#forkWork,#keepEditing{background:#214bc4;color:#fff}
+#discardWork,#confirmLossNow{color:#b0283e;background:#fff0f2}
+@media(min-height:540px){.nl-preview{position:sticky;top:58px;z-index:2}.nl-modal{scroll-padding-block:230px 80px}}
+
+body[data-ns]{--ns:#214bc4;--nt:#151c32}
+.ns-root .ns-nav,.ns-nav .ns-b,.ns-b.ns-outline,.ns-b.ns-fill{border-radius:14px}
+.ns-top .ns-tiny,.ns-btop .ns-b,.ns-bside .ns-b{color:var(--ns)}
+.ns-btop{height:48px}
+body[data-ns=B] .ns-foot{border-top:1px solid #dce2ee;padding:10px 12px;justify-content:space-around}
+.ns-drawing,.ns-angles{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.ns-drawing .ns-b,.ns-angles .ns-b{height:44px;min-width:0;padding:2px 3px;font-size:.88rem;gap:4px;white-space:normal}
+.ns-drawing .ns-dot{border:1px solid #17203b33}
+.ns-width .ns-line input[type=range]{flex:1;min-width:0;min-height:44px;accent-color:var(--ns)}
+.ns-width input[type=number]{width:5em;min-height:44px}
+.ns-width-sample{flex:1;border-radius:15px;box-shadow:0 0 0 1px #161e3820}
+.ns-root .ns-drawing+.ns-controls{border-top:1px solid #e8ebf3;padding-top:5px}
+body[data-ns=B] .ns-controls .ns-stack[aria-pressed=true]{color:var(--ns);background:var(--soft)}
+.ns-root:not(.ns-wide) .ns-reveal,.ns-wide :is(.ns-foot,.ns-bside,.ns-top,.ns-nav,.ns-btop){display:none!important}
+.ns-wide .ns-reveal{position:absolute;bottom:10px;right:10px}
+body[data-ns=B]:has(.ns-wide) main{inset:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)!important}
+body[data-ns=B] .ns-wide .ns-zone{grid-area:1 / 1 / -1 / -1}
+.ns-wide.ns-root{background:transparent!important}
+.ns-picktools{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ns-picktools .ns-outline{height:auto;min-width:0;flex-direction:column}
+body[data-ns=D] .ns-reopen{min-width:44px;min-height:44px;padding-inline:4px}
+body[data-ns=D] .ns-reopen .ns-ico{display:none}
+body[data-ns=D] :is(#viewbar,#actionRow,#tabs,#handling,#float,#fingers,#lr,#tools,#shapes) button{min-height:44px;min-width:44px}
+body[data-ns=D] #fingers{overflow-x:auto}
+.seal-decision[open]{inset:0;margin:auto;width:min(90vw,370px);border-radius:22px;text-align:center;padding:22px}
+.seal-decision .ns-b:first-of-type{background:#214bc4;color:white}
+.seal-decision .nl-danger{color:#b0283e}
+body .ns-modal :is(.ns-menu,.ns-acts,.ns-penlist,.ns-five) .ns-b{white-space:normal;overflow-wrap:anywhere;height:auto;min-height:48px}
+@media(max-width:365px){
+ .ns-drawing .ns-ico:not(.ns-dot){display:none}
+ .ns-drawing .ns-b{font-size:.8rem}
+ .ns-quickMode .ns-foot .ns-line .ns-b{font-size:.78rem;padding-inline:4px}
+}
+@media(orientation:landscape) and (max-height:560px){
+ body[data-ns=B] .ns-foot{padding:3px;gap:4px}
+ body[data-ns=B] .ns-controls{grid-template-columns:repeat(5,minmax(0,1fr));gap:1px}
+ body[data-ns=B] .ns-controls .ns-stack{height:auto;font-size:.73rem;padding:1px}
+ .ns-drawing{gap:2px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ns-drawing .ns-b{font-size:.76rem}
+ .ns-btop{margin-inline:-10px}
+ .ns-bside{left:4px}
+}
+@media(prefers-reduced-motion:reduce){
+ body[data-ns] *,#home *,#learn *{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+}
+
+.ns-partlist{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:6px}
+.ns-partlist button.ns-stack{height:auto;min-height:76px;background:#f2f5fb;white-space:normal;font-size:.8rem;border-radius:12px}
+.ns-partlist svg{width:32px;height:32px}
+.ns-live{width:auto;height:clamp(78px,16dvh,144px);border-radius:16px;background:#f4f6fa}
+.ns-single .ns-scroll{margin:0;min-width:0;overflow:auto;padding:4px}
+.ns-single .ns-chip{flex:none}
+.ns-single>.ns-line{flex-wrap:wrap}
+.ns-single .ns-help{max-width:40%}
+body .ns-single[open]{grid-template-columns:minmax(0,1fr)}
+
+#home:has(#resume:not([hidden])) .ns-banner{display:none}
+#home #resume{margin:0 auto 15px}
+#home button,#learn button,#home input,#workDlg button,body>header button{min-height:44px}
+.ns-title[data-status=warning] small{color:#b0283e}
+.ns-example .nl-row{height:140px}
+.ns-example .nl-row img{max-height:100%;width:17%;object-fit:contain}
+body[data-ns=B] .ns-foot .ns-observe{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ns-observe .ns-help{grid-column:1/-1;text-align:center}
+body[data-ns=B] #statusDock:has(#referenceDock:not([hidden])){display:contents!important}
+body[data-ns=B] #statusDock>:not(#referenceDock){display:none!important}
+body[data-ns=B] #statusDock #referenceDock:not([hidden]){position:fixed;z-index:17;background:#fff;border-radius:15px;box-shadow:0 3px 16px #16204b30;display:grid;grid-template-columns:repeat(3,44px);padding:4px;top:clamp(155px,var(--ref-y,160px),calc(100dvh - 250px));left:clamp(6px,var(--ref-x,calc(100vw - 154px)),calc(100vw - 150px))}
+body[data-ns=B] #statusDock #referenceDock.left{left:6px}
+body[data-ns=B] #openReference{grid-column:1/-1;justify-content:center;touch-action:none}
+body[data-ns=B] #pinPhoto{width:auto;height:54px}
+.photo-badge{display:inline-grid;place-items:center;background:#214bc4;color:white;border-radius:50%;height:24px;width:24px}
+@media(orientation:landscape) and (max-height:560px){
+ body[data-ns=B] #statusDock #referenceDock:not([hidden]){top:clamp(50px,var(--ref-y,55px),calc(100dvh - 120px));left:clamp(5px,var(--ref-x,55px),calc(100vw - 396px))}
+}
+@media(max-width:360px){
+ .ns-single .ns-line{gap:4px}
+ body .ns-single .ns-b{font-size:.83rem}
+}
+
+#artResults{display:flex;align-items:center;gap:6px;color:var(--nt)}
+#artResults button{min-height:44px;flex:none;margin-left:auto;color:var(--ns)}
+#artGrid button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ns);background:#edf3ff}
+#artGrid button{color:var(--nt);border-color:#d9dfef;border-radius:14px}
+#photoOrder select,#statusDock #referenceDock button{min-height:44px;min-width:44px}
+body[data-ns=B] #statusDock #referenceDock.small #pinPhoto{height:26px}
+
+/* Respect the reader's font size. Wrap labels before they reach adjacent nails. */
+.ns-root{container:workspace / inline-size;font-size:1rem}
+.ns-root .ns-name{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.ns-root .ns-title b{font-size:min(1rem,21px)}
+.ns-root .ns-title small{font-size:min(.75rem,16px)}
+.ns-root .ns-title{line-height:1.15}
+.ns-root .ns-zone>.ns-line{flex-shrink:0}
+.ns-root .ns-zone>.ns-line .ns-outline{flex:none;max-width:46%;white-space:normal;overflow-wrap:anywhere;height:auto}
+.ns-root .ns-zone>.ns-line h1{font-size:min(1.32rem,6.7cqw)}
+.ns-root .ns-zone .ns-name{font-size:min(.85rem,20px);line-height:1.2}
+.ns-root .ns-tip .ns-holder{min-height:32px}
+.ns-root button.ns-target,.ns-root .ns-btop .ns-link{min-width:0;white-space:normal}
+.ns-root .ns-drawing button{line-height:1.1}
+.ns-root .ns-controls .ns-stack{white-space:normal;line-height:1.12}
+.ns-root .ns-foot .ns-acts .ns-b{white-space:normal;overflow-wrap:anywhere;height:auto;min-height:50px}
+.ns-root .ns-floats .ns-b{white-space:normal;min-width:44px;line-height:1.14;height:auto;max-width:73%}
+.ns-root .ns-floats .ns-b:first-child{flex:none}
+@container workspace (width < 18rem){
+ .ns-root .ns-nav .ns-b,.ns-root .ns-zone>.ns-line .ns-outline{padding-inline:2px}
+ .ns-root :is(.ns-acts,.ns-nav,.ns-zone>.ns-line,.ns-btop,.ns-floats) .ns-ico{display:none!important}
+ .ns-root .ns-zone>.ns-line h1{font-size:.88rem}
+ .ns-root .ns-tip .ns-name{font-size:min(.8rem,21px);line-height:1.2}
+ .ns-root .ns-zone>.ns-line .ns-outline{flex:none;font-size:min(.8rem,20px);padding:4px 6px;line-height:1.1}
+ .ns-root .ns-acts .ns-b{font-size:min(.87rem,21px);line-height:1.18}
+ .ns-root .ns-btop .ns-b{font-size:min(.9rem,7cqw);padding-inline:1px}
+ .ns-root .ns-controls .ns-stack{font-size:min(.78rem,5.2cqw)!important}
+ .ns-root .ns-drawing .ns-b{font-size:min(.84rem,5.5cqw);padding:0}
+ .ns-root .ns-drawing .ns-b:nth-child(3){font-size:min(.82rem,4.6cqw)}
+ .ns-root .ns-acts .ns-b .ns-ico,.ns-root .ns-line .ns-outline>.ns-ico{display:none!important}
+ .ns-root .ns-zone>.ns-line h1{font-size:min(.92rem,6.5cqw)}
+ .ns-root .ns-section .ns-side{font-size:min(1rem,22px)}
+ .ns-root .ns-name{min-height:2.35em;display:grid;place-items:center}
+ .ns-root .ns-schemes .ns-stack{font-size:min(.86rem,6.1cqw);line-height:1.1}
+ .ns-root .ns-floats .ns-b{padding-inline:4px;font-size:min(.82rem,5.4cqw)}
+ .ns-root .ns-foot .ns-line :is(h2,button){font-size:min(.9rem,6.1cqw)}
+ .ns-root .ns-foot .ns-line button{padding-inline:2px}
+}
+@media(orientation:landscape) and (max-height:560px){
+ .ns-root .ns-foot{justify-content:safe center}
+ .ns-root .ns-foot .ns-acts .ns-b{min-height:44px}
+ @container workspace (width < 30rem){
+  .ns-root :is(.ns-acts,.ns-nav,.ns-zone>.ns-line,.ns-btop,.ns-floats,.ns-foot>.ns-line) .ns-ico{display:none}
+  .ns-root .ns-nav .ns-b{font-size:min(.86rem,22px)}
+  .ns-root .ns-zone>.ns-line .ns-outline{flex:none;font-size:min(.86rem,20px)}
+  .ns-root .ns-zone>.ns-line h1{font-size:min(1rem,21px)}
+  .ns-root .ns-tip .ns-name{font-size:min(.86rem,19px);line-height:1.16}
+  .ns-root .ns-btop .ns-b{font-size:min(.9rem,23px)}
+  .ns-root .ns-foot .ns-line :is(h2,button),.ns-root .ns-schemes .ns-stack{font-size:min(.86rem,18px)!important}
+  .ns-root .ns-floats .ns-b{font-size:min(.84rem,20px)}
+  .ns-root .ns-acts .ns-b{font-size:min(.84rem,18px)!important;line-height:1.15}
+  .ns-root .ns-controls .ns-stack{font-size:min(.86rem,19px)!important}
+ }
+}
+/* Work management and recovery share the studio's controls. */
+#workDlg,.archiveDialog{
+ width:min(100vw,448px);max-width:100%;max-height:94dvh;
+ margin:auto auto 0;padding:0 0 env(safe-area-inset-bottom);
+ color:#17213e;background:#fff;border:0;border-radius:22px 22px 0 0;
+ overflow:auto;overscroll-behavior:contain
+}
+:is(#workDlg,.archiveDialog)::backdrop{background:#131f394d}
+:is(#workDlg,.archiveDialog) .svhead{position:sticky;inset-block-start:0;z-index:1;background:#fff;gap:10px;padding:10px 16px;border-bottom:1px solid #e2e7f2}
+:is(#workDlg,.archiveDialog) .svhead h2{min-width:0;overflow-wrap:anywhere;font-size:1.1rem}
+:is(#workDlg,.archiveDialog) .svhead button{flex-shrink:0}
+:is(#workDlg,.archiveDialog) :is(button,input,a,select){
+ min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;line-height:1.4;
+ border-radius:13px;font-size:.96rem
+}
+:is(#workDlg,.archiveDialog) button:not(.primary):not([data-sure="1"]):not(:disabled){color:#1e419a;background:#f1f4fc;border:0;box-shadow:none}
+#workDlg #workForm,.archiveDialog .archiveBox{padding:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;overflow:visible}
+#workDlg #workForm .archiveTools{background:transparent;padding:0;margin:0;gap:8px}
+#workForm .archiveTools:not(:has(>button:not([hidden])),:has(>p:not([hidden]))){display:none}
+#workForm label{display:flex;align-items:center;justify-content:space-between;font-weight:600}
+#workForm :is(#workNameCount,.archiveTools .exportName,.archiveTools .archiveInfo),.archiveDialog .archiveBox small{color:#515e78;line-height:1.5}
+#workForm #workNameInput{margin:0;border-color:#c9d2e6;font-size:1rem}
+#workForm #workNameInput[aria-invalid=true]{border-color:#bc2846}
+#workForm #workNameInput[aria-invalid=true]~.archiveTools .exportName,#workExtra #dropWork:not([data-sure="1"]){color:#b0243f;background:#fff4f6}
+#workForm #workExtra{margin-top:0;padding-top:12px}
+#workForm button:disabled{opacity:.52}
+#workForm #workExtra[hidden],.archiveDialog [hidden]{display:none!important}
+#archiveScope small,#archiveDownload p{white-space:pre-line;overflow-wrap:anywhere}
+#archiveDownload a,#restoreBefore{background:#244bc7;color:#fff;font-weight:650}
+@media(min-width:640px) and (min-height:550px){#workDlg,.archiveDialog{margin:auto;border-radius:22px}}
+@media(max-height:440px){:is(#workDlg,.archiveDialog) .svhead{position:static}}
+
+#workDlg #workForm button,#home .archiveTools button,.archiveDialog :is(a,button){min-height:44px}
+#workDlg .svhead button,.archiveDialog .svhead button{min-width:44px;min-height:44px}
+#workDlg #workForm #renameWork,#importProblem #importAgain,#priorDlg #restoreBefore{color:#fff;background:#244bc7}
+#home .pageHead{flex-wrap:wrap}
+#home .archiveTools{gap:8px}
+
+body .nl-modal .ns-b,body .sc-cord .ns-b,body .ns-modal .ns-menu .ns-b{min-height:44px}
+.nl-modal .nl-count{font-size:.9rem;font-weight:650;line-height:1.45;color:#455271}
+.nl-modal .nl-layers small{font-size:.8rem;font-weight:500}
+.nl-modal .nl-controls .ns-line{flex-wrap:wrap}
+.nl-modal .nl-controls .ns-line .ns-b{white-space:normal;overflow-wrap:anywhere;height:auto;min-width:0}
+.nl-modal .nl-controls .nl-danger[data-sure="1"]{background:#fff0f1;border:1px solid #ce5263}
+.nl-modal .nl-range output{font-variant-numeric:tabular-nums}
+@media(max-height:600px),(max-width:350px){
+ body .nl-modal .nl-preview{position:relative;top:auto}
+ body .ns-modal.nl-modal{scroll-padding-block:66px 78px}
+}
+
+#shoot #retryShot{margin:10px auto;min-height:44px}
+#shoot #retryShot[hidden]{display:none}
+#shoot #memoCount{white-space:nowrap;color:#475678}
+#shoot #shotHint{color:#49556e}
+#shoot #memoStatus{overflow-wrap:anywhere}
+#shoot .shootChoices button,#shoot #endShoot,#posePicker button{min-height:44px}
+#shoot #shotStatus,#shoot h2,#shoot #sheetOptions #memoStatus{color:#42536f}
+#shoot .shootChoices button:not([aria-pressed=true]){border-color:#d7deef;color:#283b6a}
+#shoot .shootChoices button[aria-pressed=true]{background:#eef3ff;color:#183ca7;border-color:#3655c4}
+#shoot,#shoot .line,#shoot #shotMode{background:white}
+#shoot #shotMode{gap:5px}
+#shoot #shotMode button,#shoot #sheetOptions button,#shoot #poseTitle{white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+#shoot #sheetOptions .sheetActions button{flex:1}
+#shoot #saveMemo{color:#fff;background:#244bc7}
+#memoExit #discardMemo{color:#b0243f}
+
+#learn .filmProblem:not([hidden]){display:grid;gap:8px;border-radius:14px;background:#fff1f2;padding:12px;line-height:1.6}
+#learn .filmProblem p{color:#942139}
+#learn .filmProblem button,#learn .filmControls :is(button,select){min-height:44px}
+#learn .filmProblem button{white-space:normal}
+#learn .filmControls .filmExample{white-space:normal;overflow-wrap:anywhere}

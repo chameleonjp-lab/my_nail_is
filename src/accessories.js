@@ -258,7 +258,7 @@ export function rack({$,list,buttons,on,items,save,mesh,redraw,note,undoNote,cla
   const p=nestle(mesh().geometry,next,i,span(),9)
   if(!p){note('単独で置ける場所がありません。');return}
   next[i]=p
-  review(next,i,old,()=>{selected=i;save(next);refresh()},i,'この1個を土台から外して、表示した場所に置きます。')
+  review(next,i,old,()=>{selected=i;save(next);refresh()},i,'選んだ'+types[old.kind]+'の固定を外し、表示した場所に置きます。土台とほかの飾りは残ります。')
  }
  list('jFine',['標準','高精細'],k=>replace({fine:k===1}))
  list('jOpacity',['不透明','半透明','透明'],k=>replace({clarity:[0,.46,.82][k]}))
@@ -294,9 +294,11 @@ export function rack({$,list,buttons,on,items,save,mesh,redraw,note,undoNote,cla
  $('jNew').onclick=()=>pick(-1)
  function take(){
   const old=items()[selected];if(!old)return
-  const parts=removePart(items(),selected);group.clear();selected=-1;save(parts);refresh();undoNote(types[old.kind]+'を外しました')
+  const parts=removePart(items(),selected)
+  if(items().length-parts.length>1&&!confirm('土台と固定した飾りの合計'+(items().length-parts.length)+'個を外しますか？'))return
+  group.clear();selected=-1;save(parts);refresh();undoNote(types[old.kind]+'を外しました')
  }
- $('jClear').onclick=()=>{const n=items().length;if(!n)return;unstack();selected=-1;save([]);refresh();undoNote('パーツを'+n+'個外しました')}
+ $('jClear').onclick=()=>{const n=items().length;if(!n||!confirm('この面のパーツを'+n+'個すべて外しますか？'))return;unstack();selected=-1;save([]);refresh();undoNote('パーツを'+n+'個外しました')}
  lines.forEach(([name],i)=>$('jLine').add(new Option(name,i)))
  $('jRow').onclick=()=>{
   const g=mesh().geometry,at=g.attributes,size=style.size,placed=items(),added=[];let spots=[]

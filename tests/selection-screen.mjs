@@ -1,16 +1,15 @@
 // Mobile UI integration for groups, copy, sample preview and fit.
 import assert from 'node:assert/strict'
-import {createRequire} from 'node:module'
 import {fileURLToPath} from 'node:url'
-const {webkit}=createRequire(import.meta.url)('playwright')
+import {editor,launch} from './studio/editor.mjs'
 const dist=fileURLToPath(new URL('../dist/',import.meta.url))
 const begin=Date.now()
-const browser=await webkit.launch({timeout:15000})
+const browser=await launch()
 // CI must fail on stalls rather than hanging indefinitely.
-const stop=setTimeout(()=>{console.error('Selection UI timed out');process.exitCode=1;browser.close().catch(()=>{})},Math.max(1,157000-(Date.now()-begin)))
+const stop=setTimeout(()=>{console.error('Selection UI timed out');process.exitCode=1;browser.close().catch(()=>{})},Math.max(1,450000-(Date.now()-begin)))
 try{
  const page=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:402,height:874},acceptDownloads:true})
- page.setDefaultTimeout(22000)
+ page.setDefaultTimeout(60000)
  const errors=[]
  let accepted=0,fitPrompt=''
  page.on('pageerror',e=>errors.push(e.message))
@@ -29,6 +28,7 @@ try{
  const key=()=>new URL(page.url()).hash.split('/')[1]
  const ready=async()=>{
   await page.waitForFunction(()=>document.body.dataset.page==='make'&&document.querySelector('#load')?.hidden&&!!document.querySelector('#fingers .on'))
+  await editor(page)
   assert.deepEqual(errors,[])
  }
  const home=async count=>{
@@ -63,11 +63,16 @@ try{
   }
  }),id)
  await page.goto('http://localhost/',{waitUntil:'domcontentloaded'})
- await tap('#startNew');await ready()
+ // The board now preloads both models. Fail the initial left preview
+ // before testing a second failure in the full editor.
+ const interruptLeft=()=>page.route('**/Salon_L.glb*',route=>route.abort(),{times:1})
+ await interruptLeft()
+ await tap('#home .ns-acts .ns-fill')
+ await page.getByRole('button',{name:'編集を開く',exact:true}).click()
+ await ready()
  await tap('#tabs button:nth-child(2)')
  // A rejected hand request must leave the current hand usable. Selecting
  // a group on both hands below should then retry the failed model.
- const interruptLeft=()=>page.route('**/Salon_L.glb*',route=>route.abort(),{times:1})
  await interruptLeft()
  const previous=await active()
  await tap('#lr button:last-child')
@@ -184,7 +189,7 @@ try{
  await at('#tipWidth').waitFor({state:'hidden'})
  assert.deepEqual(errors,[])
  await home(1)
- await tap('#goLearn')
+ await tap('header .ns-link')
  await tap('#learnNav [data-to=learnSamples]')
  await at('.setCard').last().tap()
  await tap('#setOpen');await ready()

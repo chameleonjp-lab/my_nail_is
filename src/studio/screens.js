@@ -762,7 +762,7 @@ function openCollection(){
   const range=j?('0'+(j*5-4)).slice(-2)+' – '+('0'+(j*5)).slice(-2):'A1 – A5'
   b.dataset.group=j;b.replaceChildren(box('ns-line',el('b','',name),el('small','',range)),stills(j));return b
  })
- sheet('見本から作る',[button('従来の見本・作り方を見る',()=>{close();examples()},'ns-outline','book'),el('p','ns-help','5本を選ぶと、両手に同じ柄を入れて新しい作品を開きます。'),...choices],'nl-modal')
+ sheet('見本から作る',[button('9作品の作り方と基本の見本',()=>{close();examples()},'ns-outline','book'),el('p','ns-help','5本を選ぶと、両手に同じ柄を入れて新しい作品を開きます。'),...choices],'nl-modal')
  modal.scrollTop=0
 }
 

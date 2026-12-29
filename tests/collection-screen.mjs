@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {fileURLToPath} from 'node:url'
+import {editor} from './studio/editor.mjs'
 import {collections} from '../src/collections.js'
 const pw=createRequire(import.meta.url)('playwright')
 const root=fileURLToPath(new URL('../dist/',import.meta.url))
@@ -22,7 +23,7 @@ try{
  })
  const tap=s=>page.locator(s).tap()
  await page.goto('http://localhost/',{waitUntil:'domcontentloaded'})
- await tap('#goLearn')
+ await page.getByRole('button',{name:'使い方・練習',exact:true}).tap()
  await page.waitForSelector('#learn:visible')
  assert.equal(await page.locator('.setCard').count(),collections.length)
  assert.equal(await page.locator('.filmControls label + select option').count(),35)
@@ -49,24 +50,34 @@ try{
  for(const [width,height] of [[320,568],[390,844],[430,932],[402,874]]){
   await page.setViewportSize({width,height})
   for(const [i,set] of collections.entries()){
+   const tile=page.locator('.setCard').nth(i)
+   await tile.scrollIntoViewIfNeeded()
+   await tile.locator('img').evaluate(img=>img.decode())
    const ready=await page.evaluate(async i=>{
     const button=document.querySelectorAll('.setCard')[i]
     button.click()
     const img=document.querySelector('#setPhoto img')
     await img.decode()
-    const frames=[]
+    const thumb=button.querySelector('img')
+    if(thumb.naturalWidth!==650||thumb.naturalHeight!==260)throw Error('invalid thumbnail')
+    const frames=[],notes=[]
     for(const control of document.querySelectorAll('#setStages button')){
      control.click()
      if(control.getAttribute('aria-pressed')!=='true')throw Error(control.textContent)
      frames.push(img.style.transform)
+     notes.push(document.getElementById('setNote').textContent)
     }
     const box=document.getElementById('setDialog')
     const valid=img.naturalWidth===1000&&img.naturalHeight===1600&&new Set(frames).size===4&&box.scrollWidth<=box.clientWidth+1
-    const result=valid&&document.getElementById('setTitle').textContent
+    const result=valid&&{
+     title:document.getElementById('setTitle').textContent,
+     notes,images:[thumb,img].map(el=>new URL(el.src).pathname)
+    }
     document.getElementById('setClose').click()
     return result
    },i)
-   assert.equal(ready,set.name)
+   assert.deepEqual(ready,{title:set.name,notes:[...set.stages,set.stages[2]],
+    images:['/sets/'+set.key+'-small.webp','/sets/'+set.key+'.webp']})
   }
   console.log(width,height,'9 sets / 4 views')
  }
@@ -74,7 +85,10 @@ try{
   await tap('#learnNav [data-to=learnSamples]')
   await page.locator('.setCard').first().tap()
   await tap('#setOpen')
-  const opened=()=>page.waitForFunction(()=>document.body.dataset.page==='make'&&document.getElementById('load').hidden)
+  const opened=async()=>{
+   await page.waitForFunction(()=>document.body.dataset.page==='make'&&document.getElementById('load').hidden)
+   await editor(page)
+  }
   await opened()
   const name=await page.locator('#workName').textContent()
   assert(name.includes(collections[0].name))
@@ -82,7 +96,7 @@ try{
   await page.waitForSelector('#learn:visible')
   await tap('#back')
   assert.equal(await page.locator('#worksList .work').count(),0)
-  await tap('#goLearn')
+  await page.getByRole('button',{name:'使い方・練習',exact:true}).tap()
   await tap('#learnNav [data-to=learnSamples]')
   await page.locator('.setCard').first().tap()
   await tap('#setOpen')
@@ -93,6 +107,7 @@ try{
   await tap('#back')
   await page.waitForSelector('#learn:visible')
   await tap('#back')
+  await page.locator('#worksList .work').first().scrollIntoViewIfNeeded()
   await page.waitForFunction(()=>document.querySelector('#worksList .work img')?.naturalWidth>0)
   await page.reload({waitUntil:'domcontentloaded'})
   await tap('#resume')

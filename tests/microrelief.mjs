@@ -81,15 +81,18 @@ for(const [j,c] of collections.entries()){
  })
  if(c.key==='tweed')assert(energy[2]>3*energy[1])
  if(c.key==='silk'){
-  assert(energy[0]>2*energy[1])
-  const s=nails[0]
-  assert.deepEqual(relief({...s,seals:[]},0),relief({...s,seals:s.seals.map(v=>({...v,opacity:0}))},0))
+  const s=nails[2]
+  const ground={...s,seals:[]}
+  assert(energy[2]>2*rms(relief(ground,2)))
+  assert.deepEqual(relief(ground,2),relief({...s,seals:s.seals.map(v=>({...v,opacity:0}))},2))
  }
  if(c.key==='navy'){
   const s=nails[1],p=tipSpec(R[1],s)
   const powder=bakePowder(s.layer.optics.powders,p.W,p.L+s.E)
   assert.deepEqual(relief(s,1,powder),relief(s,1))
-  assert(rms(relief(s,1),0,.68)===0)
+  const dust=relief({...s,seals:[]},1)
+  assert(rms(dust,0,.48)>0)
+  assert.equal(rms(dust,.52,1),0)
  }
  assert(energy.every(x=>x>0&&x<110),c.key+' invalid or flat normal map')
  seen.push(c.key)

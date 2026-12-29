@@ -32,7 +32,7 @@ require('./local.cjs').suite(async({p,ready,assert,tap,snap,wait,base})=>{
   await click('.ns-top button');await page('home');await wait(200);assert.equal(await p.locator('#worksList .work').count(),0)
   await tap('見本から作る')
  }
- await tap('従来の見本・作り方を見る');await page('learn');await wait(220);await snap('L04')
+ await tap('9作品の作り方と基本の見本');await page('learn');await wait(220);await snap('L04')
  const visible=async s=>{const y=(await first(s).boundingBox()).y;assert(y>45&&y<480,'heading at '+y)}
  await visible('#learnSamples')
  assert.equal(await p.locator('#setList button').count(),9)

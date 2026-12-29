@@ -66,7 +66,7 @@ try{
  await wait(()=>document.querySelector('#worksList .work img')?.naturalWidth>0)
  assert(await page.evaluate(()=>testPhoto.rigsFree()))
  const burst=()=>page.evaluate(()=>{
-  testPhoto.hold('read')
+  testPhoto.hold('readWork')
   for(let n=0;n<12;n++)document.querySelector('.workPhoto').click()
  })
  await burst()

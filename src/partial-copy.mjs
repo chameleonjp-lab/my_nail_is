@@ -3,7 +3,7 @@ import {designFor,cloneDesign} from './designs.mjs'
 import {revealSeals} from './layers.mjs'
 export const fields={
  color:['col','label','hex','sheer'],
- pattern:['art','band','second','weave','gradient','patternFlip','curves'],
+ pattern:['art','band','second','weave','gradient','patternFlip','curves','atelier'],
  ink:['layer','artBase','chosen','seq'],
  seals:['seals'],parts:['parts'],finish:['reflection','coat','finish','materials'],
  shape:['j','E','file','rise','peak','round','smile','pinch'],back:['back']
@@ -20,6 +20,13 @@ export function transferDesign(source,target,from,to,groups,exact=false){
  // the height less its own extension, so resolve both heights first.
  const partial=groups&&!groups.includes('all')
  const fit=exact||partial?cloneDesign(source):designFor(source,from,to)
+ // A copied pattern owns its paths and petal overrides. History snapshots
+ // still share unchanged records, which the undo comparison relies on.
+ if(!partial||groups.includes('pattern')||groups.includes('back')){
+  for(const f of [fit,fit.natural,fit.back]){
+   if(f?.atelier)f.atelier=structuredClone(f.atelier)
+  }
+ }
  if(partial&&!exact){
   const height=s=>s.cap?s.E:.6
   const length=target.tipSize?.length??(to.L+height(groups.includes('shape')?source:target))

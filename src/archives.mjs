@@ -1,3 +1,4 @@
+import {valid as validStudio} from './studio/recipes.mjs'
 import {validStrands} from './thread-tools.mjs'
 import {maxPartSize,validForm} from './shape-data.mjs'
 import {validMaterials} from './material-layers.mjs'
@@ -77,6 +78,7 @@ function checkHands(sel){
      const {rows,columns}=f.band
      if(!Number.isInteger(rows)||!Number.isInteger(columns)||rows<1||rows>5||columns<2||columns>20)reject()
     }
+    if(f.atelier!=null&&!validStudio(f.atelier))reject()
     if(f.gradient?.stops&&(!Array.isArray(f.gradient.stops)||f.gradient.stops.length>6))reject()
    }
   }

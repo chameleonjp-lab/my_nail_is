@@ -260,6 +260,7 @@ function polish(s,an=false,ratio=1,baseOnly=false,spec){
   }
   c.globalAlpha=1
   if(s.gradient)paintGradient(c,s.gradient)
+  if(s.atelier)studioPaint(c,s,colors[s.col])
   if(s.finish===2){let g=c.createLinearGradient(0,0,512,240);['#26074933','#ffccfb55','#fff9dba0','#58c4ff49','#92369845'].forEach((v,i)=>g.addColorStop(i/4,v));c.fillStyle=g;c.fillRect(0,0,512,896)}
   if(s.band)foundation(c,s.band)
   if(!baseOnly)placeInk(c,s,s.layer,ratio/1.75)
@@ -344,7 +345,12 @@ function cap(p,s,an=false,material=null,open=false){
  if(!material&&s.cap)applyOptics(mat,sealedOptics(clippedLight(s.layer?.optics,s,sizing),s.seals,sizing),[p.W,p.L+(s.naturalBase?.6:s.E)])
  if(!material&&!an&&s.cap)applyMicrorelief(mat,s,p.W,p.L+(s.naturalBase?.6:s.E),p,powderPixels(mat))
  if(s.cap&&sheer)fitGel(g,mat,s,v)
- const n=new T.Mesh(g,mat);n.userData.tip=tip;n.userData.loose=!!s.tipSize;addWire(n)
+ const n=new T.Mesh(g,mat)
+ if(!material&&s.atelier){
+  studioLighting(mat,s)
+  mountStudio(n,s,v,uv,p,{Geometry:T.BufferGeometry,Attr:T.Float32BufferAttribute,Mesh:T.Mesh,Physical:T.MeshPhysicalMaterial})
+ }
+ n.userData.tip=tip;n.userData.loose=!!s.tipSize;addWire(n)
  if(sheer)n.renderOrder=1
  if(inner)n.add(n.userData.lining=lining(p,s,inner,!!material))
  if(!an)wearCoat(n,s.coat)
@@ -964,8 +970,8 @@ function fitMode(loose,carry=false){
    const len=t.tipSize?.length??(spec.L+(t.cap?t.E:.6))
    const clipped=edgeParts(faceOf(next).parts||[],{width:b.W,length:len})
    const resize=Math.abs(a.W/oldLength-b.W/len)>.01
-   const face=faceOf(next),pattern=face.art||face.layer||face.seals?.length||face.weave||face.band||face.curves?.length||face.materials?.length
-    const crop=pattern?'　輪郭の外の'+[face.art||face.weave||face.band||face.curves?.length||face.materials?.length?'柄':'',face.layer?'絵':'',face.seals?.length?'シール':''].filter(Boolean).join('・')+'は隠れます':''
+   const face=faceOf(next),pattern=face.art||face.layer||face.seals?.length||face.weave||face.band||face.curves?.length||face.materials?.length||face.atelier?.length
+    const crop=pattern?'　輪郭の外の'+[face.art||face.weave||face.band||face.curves?.length||face.materials?.length||face.atelier?.length?'柄':'',face.layer?'絵':'',face.seals?.length?'シール':''].filter(Boolean).join('・')+'は隠れます':''
     checks.push(names[k]+'　幅 '+a.W.toFixed(1)+' → '+b.W.toFixed(1)+' mm'+(resize&&pattern?'（柄の比率が変わります）':'')+crop+(clipped.length?'　縁の飾り '+clipped.join('、')+' 番':''))
    fitted[k]=next
   }
@@ -1755,7 +1761,7 @@ function finisher(){
    if(all||what==='seals')if(s.seals)keepSeals(s,[])
    if(all||what==='art'){delete s.curves;delete s.artBase;freeCoat(s,null);s.layer=null;if(s.seals?.length)s.seals=revealSeals(s.seals)}
    if(all){
-    s.coat=null;s.art=0;delete s.second;delete s.weave;delete s.band;delete s.gradient;delete s.reflection;delete s.materials
+    s.coat=null;s.art=0;delete s.second;delete s.weave;delete s.band;delete s.gradient;delete s.reflection;delete s.materials;delete s.atelier
     if(!under){s.finish=0;if(s.naturalBase)s.sheer=3}else delete s.finish
     if(under&&!adorned(s))delete nailOf(targetKey(k)).back
    }
@@ -3218,6 +3224,7 @@ async function openWork(key){
   saveNote(statusText())
   if(o.sel)touched()
   if(o.coach){foldPanel(false);guide.start()}
+  else window.dispatchEvent(new Event('nail:open'))
  }
  await mount()
 }
@@ -3348,3 +3355,51 @@ click('filters',i=>{
 });
 $('openbook').onclick=async()=>{$('book').showModal();if(!book){try{book=await fetch('./book.json?v=29').then(r=>r.json());find()}catch{$('items').textContent='資料を読み込めませんでした。'}}}
 $('close').onclick=()=>$('book').close()
+
+
+// Live editor state stays in this module. Views read it at the time of each action.
+import {attachStudioViews} from './studio/screens.js'
+import {paint as studioPaint,lighting as studioLighting} from './studio/finish.mjs'
+import {mount as mountStudio} from './studio/solid.mjs'
+attachStudioViews({
+ shown,seals,closeMenus,size,wake,editKeys,foldPanel,openTab,
+ panel,guide,getHand,cap,work,dispose,load,titleOf,
+ nailOf,broad,hands,changeSide,show,writable,machine,aim,
+ refreshTools,placeOf,toolNames,setUnder,current,colors,labels,ownColors,
+ savedNails,saveState,updateCap,unmount,mountSolo,rackUI,makeTool,syncWorkbench,
+ listColors,sync,pageUI,adopt,update,
+ get $(){return $},
+ get id(){return id},set id(value){id=value},
+ get render(){return render},set render(value){render=value},
+ get tab(){return tab},set tab(value){tab=value},
+ get mode(){return mode},set mode(value){mode=value},
+ get guideUI(){return guideUI},
+ get renderer(){return renderer},
+ get scene(){return scene},
+ get shell(){return shell},
+ get artMode(){return artMode},
+ get editedCap(){return editedCap},set editedCap(value){editedCap=value},
+ get under(){return under},set under(value){under=value},
+ get previousScope(){return previousScope},set previousScope(value){previousScope=value},
+ get all(){return all},set all(value){all=value},
+ get fullHand(){return fullHand},set fullHand(value){fullHand=value},
+ get nailGroup(){return nailGroup},set nailGroup(value){nailGroup=value},
+ get merging(){return merging},set merging(value){merging=value},
+ get want(){return want},set want(value){want=value},
+ get bend(){return bend},set bend(value){bend=value},
+ get buttons(){return buttons},
+ get turn(){return turn},set turn(value){turn=value},
+ get anchor(){return anchor},set anchor(value){anchor=value},
+ get alignPlaced(){return alignPlaced},set alignPlaced(value){alignPlaced=value},
+ get armed(){return armed},set armed(value){armed=value},
+ get picking(){return picking},set picking(value){picking=value},
+ get leavingCheck(){return leavingCheck},
+ get history(){return history},
+ get sel(){return sel},
+ get side(){return side},
+ get room(){return room},
+ get stroke(){return stroke},
+ get visit(){return visit},
+ get tool(){return tool},
+ get ink(){return ink},
+})

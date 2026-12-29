@@ -4,7 +4,7 @@ import {softwareRenderer} from './cpu.js'
 import {renderStudio} from './gel.js'
 import {fitBed} from './bed.mjs'
 import {backgrounds,layoutSheet,photoName} from './sheet-layout.mjs'
-const BOARD=9
+export const BOARD=9
 
 export const styles=['指先をそろえる','軽く曲げる','扇形に開く','横からの艶','一本に寄る','両手で魅せる','10本すべて見せる','両手を軽く握る','裏側を見せる']
 // These poses hold both hands: one above the other, or side by side with the
@@ -441,6 +441,10 @@ export function showcase(api){
   $('memoStatus').textContent=$('saveMemo').hidden?'練習中は画像だけに反映します。':'作品に保存するまでは、今回の画像だけに反映します。'
   const current=from.current(),key=[source.key?.(),current.side,current.digit].join('/')
   if(key!==origin){digit=current.digit;side=current.side;origin=key}
+  const view=document.body?.dataset
+  if(view?.ns==='C'&&view.nsSide){
+   side=view.nsSide;style=+view.nsPose;turn=0;output=0;origin=null
+  }
   dialog.showModal();update()
   dialog.scrollTop=choices.scrollTop=0
  }

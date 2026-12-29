@@ -140,7 +140,7 @@ export function flipDesign(source){
   if(!s)return
   if(s.curves)s.curves=reflectCurves(s.curves)
   if(s.materials)s.materials=mirrorMaterials(s.materials)
-  if(s.art)toggle(s,'patternFlip')
+  if(s.art||s.atelier)toggle(s,'patternFlip')
   if(s.file)s.file.reverse()
   if(s.pinch)swap(s.pinch,'left','right')
   if(s.polishWear)rows(s.polishWear,128)

@@ -170,7 +170,7 @@ function nail(c,i,step){
 export function collectionHand(index,step=2){
  return Array.from({length:5},(_,i)=>nail(collections[index],i,step))
 }
-function bothHands(R){
+export function bothHands(R){
  // Paint is immutable, just as in undo history. Only the records and movable
  // decorations must be separate; a brush stroke replaces the covered layer.
  const L=R.map(({layer,...info})=>{

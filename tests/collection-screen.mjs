@@ -107,8 +107,14 @@ try{
   await tap('#back')
   await page.waitForSelector('#learn:visible')
   await tap('#back')
-  await page.locator('#worksList .work').first().scrollIntoViewIfNeeded()
-  await page.waitForFunction(()=>document.querySelector('#worksList .work img')?.naturalWidth>0)
+  // A freshly saved card is replaced when the thumbnail arrives. Requery it
+  // on every frame, and scroll the lazy image into view before checking it.
+  await page.waitForFunction(()=>{
+   const img=document.querySelector('#worksList .workOpen img')
+   if(!img)return false
+   if(!img.naturalWidth)img.scrollIntoView({block:'center',behavior:'instant'})
+   return img.naturalWidth>0&&document.querySelector('#resumePhoto img')?.naturalWidth>0
+  })
   await page.reload({waitUntil:'domcontentloaded'})
   await tap('#resume')
   await opened()
